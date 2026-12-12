@@ -4,6 +4,13 @@ import type { Tone, TonePlayer } from "../core/sonify";
  * Web Audio tone player. The core owns tone compilation; this adapter only
  * schedules each tone. Browsers that block or lack Web Audio get a silent
  * no-op so authoring never depends on audio being available.
+ *
+ * Lifecycle contract:
+ *  - `stop()` silences whatever is sounding right now (short fade so it does
+ *    not click) and settles pending work, but leaves the context open and
+ *    reusable: a stop followed by another play must still make sound.
+ *  - `close()` is terminal. It stops playback, settles pending work and closes
+ *    the context; afterwards every play is a silent no-op.
  */
 
 type AudioContextLike = {
@@ -19,10 +26,23 @@ type AudioContextLike = {
 
 export type TonePlayerHandle = TonePlayer & { supported: boolean; close(): void };
 
+/** Fade applied on an explicit stop so the cut does not click. */
+const STOP_FADE_S = 0.02;
+/** Scheduled lifetime of one tone: 12 ms attack / 110 ms decay. */
+const TONE_LIFE_S = 0.12;
+
+type Voice = {
+  oscillator: OscillatorNode;
+  gain: GainNode;
+  nodes: AudioNode[];
+  settle: () => void;
+};
+
 export function createWebAudioPlayer(options: { context?: AudioContextLike | null } = {}): TonePlayerHandle {
   let context: AudioContextLike | null = options.context ?? null;
   let closed = false;
-  let resolveActive: (() => void) | null = null;
+  /** Voices currently sounding; every entry settles exactly once. */
+  const voices = new Set<Voice>();
 
   function ensureContext(): AudioContextLike | null {
     if (context || closed) return context;
@@ -39,61 +59,119 @@ export function createWebAudioPlayer(options: { context?: AudioContextLike | nul
     return context;
   }
 
+  /**
+   * Builds and starts one tone. `resolve` is called exactly once, either when
+   * the tone ends naturally or when it is silenced by stop()/close().
+   */
+  function startVoice(ctx: AudioContextLike, tone: Tone, resolve: () => void): Voice {
+    const now = ctx.currentTime;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = tone.frequencyHz;
+    const peak = Math.min(0.25, Math.max(0.01, tone.gain * 0.25));
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    const nodes: AudioNode[] = [oscillator, gain];
+    let tail: AudioNode = gain;
+    if (ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = tone.pan;
+      gain.connect(panner);
+      tail = panner;
+      nodes.push(panner);
+    }
+    oscillator.connect(gain);
+    tail.connect(ctx.destination);
+
+    let settled = false;
+    const voice = {
+      oscillator,
+      gain,
+      nodes,
+      settle: () => {
+        if (settled) return;
+        settled = true;
+        voices.delete(voice);
+        // Tear the graph down so long sessions cannot accumulate nodes.
+        for (const node of nodes) {
+          try {
+            node.disconnect();
+          } catch {
+            // A node that was never connected is harmless.
+          }
+        }
+        resolve();
+      },
+    };
+
+    oscillator.onended = () => voice.settle();
+    oscillator.start(now);
+    oscillator.stop(now + TONE_LIFE_S);
+    return voice;
+  }
+
+  /** Silence one sounding voice with a short fade instead of a hard cut. */
+  function silence(voice: Voice): void {
+    const ctx = context;
+    const now = ctx ? ctx.currentTime : 0;
+    try {
+      voice.gain.gain.cancelScheduledValues?.(now);
+      voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
+      voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + STOP_FADE_S);
+    } catch {
+      // A partially scheduled envelope must never block the stop.
+    }
+    try {
+      voice.oscillator.stop(now + STOP_FADE_S);
+    } catch {
+      // Already stopped: InvalidStateError is expected and harmless.
+    }
+    voice.settle();
+  }
+
+  function stopVoices(): void {
+    for (const voice of [...voices]) silence(voice);
+    voices.clear();
+  }
+
   function play(tone: Tone): Promise<void> {
     const ctx = ensureContext();
     if (!ctx) return Promise.resolve();
-    try {
-      if (ctx.state === "suspended") void ctx.resume?.();
-      const now = ctx.currentTime;
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = tone.frequencyHz;
-      const peak = Math.min(0.25, Math.max(0.01, tone.gain * 0.25));
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(peak, now + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-      let tail: AudioNode = gain;
-      if (ctx.createStereoPanner) {
-        const panner = ctx.createStereoPanner();
-        panner.pan.value = tone.pan;
-        gain.connect(panner);
-        tail = panner;
+    return new Promise<void>((resolve) => {
+      try {
+        if (ctx.state === "suspended") void ctx.resume?.();
+        voices.add(startVoice(ctx, tone, resolve));
+      } catch {
+        resolve();
       }
-      oscillator.connect(gain);
-      tail.connect(ctx.destination);
-      oscillator.start(now);
-      oscillator.stop(now + 0.12);
-      return new Promise<void>((resolve) => {
-        resolveActive = resolve;
-        oscillator.onended = () => {
-          resolveActive = null;
-          resolve();
-        };
-      });
-    } catch {
-      return Promise.resolve();
-    }
+    });
   }
 
   return {
     get supported() {
-      return context !== null || !closed;
+      return !closed;
     },
     play,
     stop() {
+      // Non-terminal: the context stays open so playback can resume.
+      stopVoices();
+      try {
+        if (context?.state === "suspended") void context.resume?.();
+      } catch {
+        // Resuming a dead context is harmless.
+      }
+    },
+    close() {
+      stopVoices();
       closed = true;
-      resolveActive?.();
-      resolveActive = null;
       try {
         void context?.close?.();
       } catch {
         // An already-closed context is harmless.
       }
       context = null;
-    },
-    close() {
-      this.stop();
     },
   };
 }
