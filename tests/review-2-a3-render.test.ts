@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { StaveTree } from "../src/core/types";
 import { NODE_KINDS } from "../src/core/types";
 import { buildKindShowcase, buildQuadratic, createTree, insertChild } from "../src/core/tree";
-import { nodeLabel } from "../src/ui/describe";
+import { nodeLabelInPlace } from "../src/ui/describe";
 import { renderMath } from "../src/ui/math";
 
 /**
@@ -152,7 +152,7 @@ describe("review-2 A3: all 16 node kinds render", () => {
     const rendered = elementsByNodeId(render(tree));
     for (const node of Object.values(tree.nodes)) {
       expect(rendered.get(node.id)?.getAttribute("aria-label"), `label for ${node.kind}`).toBe(
-        nodeLabel(node),
+        nodeLabelInPlace(tree, node),
       );
     }
   });
@@ -218,7 +218,8 @@ describe("review-2 A3: rendering surface contract", () => {
     // technology, so the surface owns the only keyboard stop.
     expect(node.getAttribute("role")).toBeNull();
     expect(node.getAttribute("tabindex")).toBeNull();
-    expect(node.getAttribute("aria-label")).toBe(nodeLabel(buildQuadratic().nodes.lhsTerm));
+    const tree = buildQuadratic();
+    expect(node.getAttribute("aria-label")).toBe(nodeLabelInPlace(tree, tree.nodes.lhsTerm));
   });
 
   it("renders the instructor mirror read-only", () => {
@@ -293,7 +294,9 @@ describe("review-11 a11y: one keyboard stop, descriptive nodes", () => {
     expect(current).toHaveLength(1);
     expect(current[0].dataset.nodeId).toBe("frac");
     for (const node of Object.values(tree.nodes)) {
-      expect(rendered.get(node.id)?.getAttribute("aria-label"), node.id).toBe(nodeLabel(node));
+      expect(rendered.get(node.id)?.getAttribute("aria-label"), node.id).toBe(
+        nodeLabelInPlace(tree, node),
+      );
     }
   });
 });

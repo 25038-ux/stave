@@ -31,13 +31,60 @@ export function nodeLabel(node: Node): string {
   return value ? `${LABEL_WORDS[node.kind]} ${value}` : LABEL_WORDS[node.kind];
 }
 
+/**
+ * Kinds whose children are positional: a child's meaning comes from its index,
+ * not from its own kind. A Frac's first child is the numerator and its second is
+ * the denominator, so "inside fraction" leaves two different operands sounding
+ * identical (measured, Pass 36: both announced "depth 4, inside fraction").
+ * The alt-text exporter already said "fraction numerator 5 over denominator 1",
+ * so speech and export disagreed about the same node. One table now feeds the
+ * removal refusal (app.ts), the live announcement and the breadcrumb.
+ */
+export const OPERAND_SLOTS: Partial<Record<Node["kind"], readonly string[]>> = {
+  Frac: ["numerator", "denominator"],
+};
+
+export type OperandSlot = { parentLabel: string; slot: string };
+
+/** Named slot of a positional operand, or null when the parent has none. */
+export function operandSlot(tree: StaveTree, nodeId: string): OperandSlot | null {
+  const node = findNode(tree, nodeId);
+  if (!node?.parent) return null;
+  const parent = findNode(tree, node.parent);
+  if (!parent) return null;
+  const slots = OPERAND_SLOTS[parent.kind];
+  if (!slots) return null;
+  // Only trust positional names when the parent has its documented arity. A
+  // partially repaired fraction no longer records which slot survived, so say
+  // "operand" rather than misname it.
+  if (parent.children.length !== slots.length) {
+    return { parentLabel: nodeLabel(parent), slot: "operand" };
+  }
+  const index = parent.children.indexOf(node.id);
+  if (index < 0) return null;
+  return { parentLabel: nodeLabel(parent), slot: slots[index] };
+}
+
+/**
+ * Node name as it should be read *where it stands*: positional operands get
+ * their slot name ("numerator term 5"), everything else keeps `nodeLabel`.
+ * Used by the rendered surface's aria-label so browse-mode reading and the
+ * live announcement agree with the alt-text export.
+ */
+export function nodeLabelInPlace(tree: StaveTree, node: Node): string {
+  const slot = operandSlot(tree, node.id);
+  return slot ? `${slot.slot} ${nodeLabel(node)}` : nodeLabel(node);
+}
+
 /** Root-to-node breadcrumb, e.g. "row, term x, exponent 2". */
 export function pathLabel(tree: StaveTree, cursor: CursorState): string {
   const labels: string[] = [];
   for (const id of cursor.path) {
     const node = findNode(tree, id);
     if (!node) continue;
-    const label = nodeLabel(node);
+    const slot = OPERAND_SLOTS[node.kind] ? null : operandSlot(tree, node.id);
+    // Name the slot the author is actually standing on, not just its kind.
+    const label = slot ? `${slot.slot} ${nodeLabel(node)}` : nodeLabel(node);
     // Structural rows can nest; do not say "row, row".
     if (labels[labels.length - 1] !== label) labels.push(label);
   }
@@ -53,10 +100,13 @@ export function describeCursor(tree: StaveTree, cursor: CursorState, register: R
   if (!node) return "Cursor lost. Press Home or Tab to return to the document.";
   const speech = compileNode({ kind: node.kind, value: node.value }, register).text;
   const parent = node.parent ? findNode(tree, node.parent) : undefined;
+  const slot = operandSlot(tree, node.id);
   const position =
     cursor.depth === 0
       ? "at the root"
-      : `depth ${cursor.depth}, inside ${parent ? nodeLabel(parent) : "unknown"}`;
+      : `depth ${cursor.depth}, inside ${parent ? nodeLabel(parent) : "unknown"}${
+          slot ? `, as the ${slot.slot}` : ""
+        }`;
   return `${speech}. ${position}. Path: ${pathLabel(tree, cursor)}.`;
 }
 

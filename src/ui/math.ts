@@ -1,5 +1,5 @@
 import type { Node, StaveTree } from "../core/types";
-import { nodeLabel } from "./describe";
+import { nodeLabelInPlace } from "./describe";
 
 /**
  * Native DOM renderer for the shared tree. No MathML, fonts or remote assets:
@@ -33,7 +33,7 @@ function element(tag: string, className: string, id: string): HTMLElement {
 }
 
 function renderNode(tree: StaveTree, node: Node, options: MathRenderOptions): HTMLElement {
-  const label = nodeLabel(node);
+  const label = nodeLabelInPlace(tree, node);
   const el = element("span", "m-node", node.id);
   el.setAttribute("aria-label", label);
   if (node.id === options.selectedId) {

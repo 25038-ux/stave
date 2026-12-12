@@ -16,7 +16,7 @@ import { hapticForNode } from "../core/haptic";
 import type { AnnouncementMode, Register } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
-import { describeCursor, nodeLabel } from "./describe";
+import { describeCursor, nodeLabel, operandSlot } from "./describe";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
 import { undoGuidance } from "./value-draft";
@@ -121,32 +121,10 @@ const DIRECT_CONTAINERS: readonly NodeKind[] = ["Row", "Group", "Root", "Func"];
  * renderer and all three exporters then read as the numerator. Deleting the
  * numerator of 5/1 silently turned it into 1/blank and validation still said
  * "No structural errors". Removal of a required slot is now refused with a
- * recovery cue (Pass 31); the shape itself is unchanged.
+ * recovery cue (Pass 31); the shape itself is unchanged. The slot table lives
+ * in `describe.ts` (OPERAND_SLOTS) so refusal, speech, breadcrumb and the
+ * rendered accessible name cannot drift apart (Pass 36).
  */
-const REQUIRED_OPERANDS: Partial<Record<NodeKind, readonly string[]>> = {
-  Frac: ["numerator", "denominator"],
-};
-
-function requiredOperand(
-  tree: StaveTree,
-  nodeId: string,
-): { parentLabel: string; slot: string } | null {
-  const node = findNode(tree, nodeId);
-  if (!node?.parent) return null;
-  const parent = findNode(tree, node.parent);
-  if (!parent) return null;
-  const slots = REQUIRED_OPERANDS[parent.kind];
-  if (!slots) return null;
-  // Only trust positional names when the parent has its documented arity. A
-  // partially repaired fraction no longer records which slot survived, so say
-  // "operand" rather than misname it.
-  if (parent.children.length !== slots.length) {
-    return { parentLabel: nodeLabel(parent), slot: "operand" };
-  }
-  const index = parent.children.indexOf(node.id);
-  if (index < 0) return null;
-  return { parentLabel: nodeLabel(parent), slot: slots[index] };
-}
 
 /** Where a new sibling of the selected node should live. */
 function insertionParent(tree: StaveTree, nodeId: string): string {
@@ -388,7 +366,7 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
           "error",
         );
       }
-      const required = requiredOperand(state.tree, node.id);
+      const required = operandSlot(state.tree, node.id);
       if (required) {
         return transition(
           state,
