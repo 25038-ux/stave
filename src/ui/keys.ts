@@ -15,6 +15,8 @@ export type Shortcut =
   | "shiftTab"
   | "next-operand"
   | "previous-operand"
+  | "next-named-point"
+  | "previous-named-point"
   | "speak-coordinates"
   | "play-graph"
   | "stop-audio"
@@ -83,6 +85,11 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
       return "next-operand";
     case "N":
       return "previous-operand";
+    // Brackets step between exact named points (roots, vertex, intercept).
+    case "]":
+      return "next-named-point";
+    case "[":
+      return "previous-named-point";
     case "s":
     case "S":
       return "speak-coordinates";

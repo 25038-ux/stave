@@ -1,3 +1,14 @@
+
+## review-12 — exact named-point navigation (F900-1)
+
+The sweep grid (61 samples) never lands on the demo roots (nearest 2.05 / 2.95), so
+`[` / `]` and the two "named point" buttons now step the marker onto the exact
+coordinate-table points (left root, vertex, right root, y intercept), announced as
+"Named point 2 of 4: Vertex, x equals 2.5, y equals -0.25." The anchor is held by row
+label, so an edit refreshes the exact values and a point that stops existing is dropped
+rather than shown stale. Stepping does not wrap; the ends announce first/last. Verified
+in headless Chromium against `dist/` (marker cx 275.89 at the 2.05 sample vs 273.21 at
+x = 2) with no page errors; gate axe findings stayed empty.
 # STAVE status — acceptance tests A1–A20
 
 Evidence base: `npm test` → 22 files, 211 tests passing; `npm run build` →

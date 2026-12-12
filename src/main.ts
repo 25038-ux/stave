@@ -31,7 +31,7 @@ import {
   piecewiseGraphModel,
   piecewiseTableRows,
 } from "./ui/piecewise";
-import { QUADRATIC_DEMO } from "./ui/graph";
+import { QUADRATIC_DEMO, nearestSampleIndex, stepNamedPoint } from "./ui/graph";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
@@ -169,6 +169,13 @@ function bootStudentWindow(): void {
   });
   let graphModel: DrawableModel = buildGraphModel(state.tree);
   let scrubIndex = 0;
+  /**
+   * F900-1: label of the exact named point the marker is parked on, or null
+   * while the user is free-scrubbing samples. Anchoring by label (not index or
+   * coordinates) keeps the readout exact after a coefficient edit and drops it
+   * honestly when that point no longer exists (for example a complex root).
+   */
+  let namedPointLabel: string | null = null;
   /** A7 fallback: piecewise documents are read exactly, never swept. */
   let piecewiseMode = false;
   let lastHaptic = "";
@@ -414,6 +421,9 @@ function bootStudentWindow(): void {
     el("graph-expression").textContent = model.expression;
     scrub.max = String(Math.max(0, model.points.length - 1));
     if (scrubIndex > model.points.length - 1) scrubIndex = 0;
+    if (namedPointLabel !== null && !model.coordinateRows.some((row) => row.label === namedPointLabel)) {
+      namedPointLabel = null;
+    }
   }
 
   /** Quadratic models always carry coefficients; piecewise rows use renderCoordinateRows. */
@@ -485,8 +495,28 @@ function bootStudentWindow(): void {
     );
   }
 
-  function currentPoint() {
+  /** The exact named point the marker is parked on, if any. */
+  function currentNamedPoint(): CoordinateRow | null {
+    if (namedPointLabel === null) return null;
+    return graphModel.coordinateRows.find((row) => row.label === namedPointLabel) ?? null;
+  }
+
+  function currentPoint(): GraphPoint | null {
+    // A named point wins over the sample grid so roots stay exact.
+    const named = currentNamedPoint();
+    if (named) return { x: named.x, y: named.y };
+    if (graphModel.points.length === 0) return null;
     return graphModel.points[Math.max(0, Math.min(scrubIndex, graphModel.points.length - 1))];
+  }
+
+  /** Slider text: exact named point when parked, sample index otherwise. */
+  function markerReadout(point: GraphPoint): string {
+    const named = currentNamedPoint();
+    if (!named) {
+      return `point ${scrubIndex + 1} of ${graphModel.points.length} · ${coordinateSpeech(point)}`;
+    }
+    const index = graphModel.coordinateRows.indexOf(named);
+    return `named point ${index + 1} of ${graphModel.coordinateRows.length} · ${named.label} · x equals ${formatExact(named.x)}, y equals ${formatExact(named.y)}`;
   }
 
   function updateMarker(): void {
@@ -502,7 +532,35 @@ function bootStudentWindow(): void {
     circle.setAttribute("r", "7");
     marker.append(circle);
     scrub.value = String(scrubIndex);
-    scrubOutput.textContent = `point ${scrubIndex + 1} of ${graphModel.points.length} · ${coordinateSpeech(point)}`;
+    scrubOutput.textContent = markerReadout(point);
+  }
+
+  /**
+   * F900-1: step through the exact named points. The slider only moves to the
+   * nearest sample for visual continuity; speech and the readout stay exact.
+   * At the first/last point the step is a no-op that says so, never a wrap.
+   */
+  function moveNamedPoint(direction: 1 | -1): void {
+    const step = stepNamedPoint(graphModel.coordinateRows, namedPointLabel, direction);
+    if (!step) {
+      announce("This graph has no named points to step through.");
+      return;
+    }
+    if (step.atEdge) {
+      announce(
+        direction === 1
+          ? `Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}.`
+          : `First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}.`,
+      );
+      return;
+    }
+    namedPointLabel = step.row.label;
+    const nearest = nearestSampleIndex(graphModel.points, step.row.x);
+    if (nearest >= 0) scrubIndex = nearest;
+    updateMarker();
+    announce(
+      `Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}.`,
+    );
   }
 
   function syncSettingInputs(): void {
@@ -682,6 +740,14 @@ function bootStudentWindow(): void {
   function speakCurrentPoint(): void {
     const point = currentPoint();
     if (!point) return;
+    const named = currentNamedPoint();
+    if (named) {
+      const index = graphModel.coordinateRows.indexOf(named);
+      announce(
+        `Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${coordinateSpeech(point)}.`,
+      );
+      return;
+    }
     announce(
       `Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${coordinateSpeech(point)}.`,
     );
@@ -691,6 +757,7 @@ function bootStudentWindow(): void {
   function togglePiecewise(): void {
     piecewiseMode = !piecewiseMode;
     scrubIndex = 0;
+    namedPointLabel = null;
     const button = el<HTMLButtonElement>("piecewise-button");
     button.textContent = piecewiseMode ? "Back to quadratic graph" : "Piecewise example";
     button.setAttribute("aria-pressed", String(piecewiseMode));
@@ -835,6 +902,12 @@ function bootStudentWindow(): void {
       case "previous-operand":
         apply({ type: "scan-operand", direction: "previous" });
         return;
+      case "next-named-point":
+        moveNamedPoint(1);
+        return;
+      case "previous-named-point":
+        moveNamedPoint(-1);
+        return;
       case "speak-coordinates":
         speakCurrentPoint();
         return;
@@ -921,6 +994,8 @@ function bootStudentWindow(): void {
   el("stop-button").addEventListener("click", stopAudio);
   el("coords-button").addEventListener("click", speakCurrentPoint);
   el("vertex-cue-button").addEventListener("click", vertexCue);
+  el("named-prev-button").addEventListener("click", () => moveNamedPoint(-1));
+  el("named-next-button").addEventListener("click", () => moveNamedPoint(1));
   el("piecewise-button").addEventListener("click", togglePiecewise);
   el("mirror-open").addEventListener("click", openMirrorWindow);
   el("mirror-show").addEventListener("click", togglePreview);
@@ -932,6 +1007,7 @@ function bootStudentWindow(): void {
   el("reset-button").addEventListener("click", () => {
     const fresh = resetState(store);
     scrubIndex = 0;
+    namedPointLabel = null;
     piecewiseMode = false;
     const piecewiseButton = el<HTMLButtonElement>("piecewise-button");
     piecewiseButton.textContent = "Piecewise example";
@@ -958,6 +1034,7 @@ function bootStudentWindow(): void {
 
   scrub.addEventListener("input", () => {
     const next = Number(scrub.value);
+    namedPointLabel = null;
     if (Number.isFinite(next)) scrubIndex = Math.max(0, Math.min(next, graphModel.points.length - 1));
     updateMarker();
   });

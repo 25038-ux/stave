@@ -163,3 +163,50 @@ export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
   if (coeffs.a === 0) return { ...QUADRATIC_DEMO.coefficients };
   return coeffs;
 }
+
+/**
+ * F900-1: the sweep samples a fixed grid, so exact roots such as x = 2 fall
+ * between samples (nearest 2.05). This index is only the visual slider
+ * position; spoken and read values stay exact.
+ */
+export function nearestSampleIndex(points: GraphPoint[], x: number): number {
+  if (points.length === 0) return -1;
+  let best = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    if (Math.abs(points[index].x - x) < Math.abs(points[best].x - x)) best = index;
+  }
+  return best;
+}
+
+export type NamedPointStep = {
+  row: CoordinateRow;
+  /** Zero-based position in the coordinate-table order. */
+  index: number;
+  count: number;
+  /** True when the requested direction ran past the first or last named point. */
+  atEdge: boolean;
+};
+
+/**
+ * Next or previous exact named point, in coordinate-table order so that
+ * "named point 2 of 4" matches row 2 of the exact table. Never wraps: at the
+ * ends it reports the edge instead of trapping a keyboard user in a cycle.
+ * With no current point the step starts at the near edge.
+ */
+export function stepNamedPoint(
+  rows: CoordinateRow[],
+  currentLabel: string | null,
+  direction: 1 | -1,
+): NamedPointStep | null {
+  if (rows.length === 0) return null;
+  const current = currentLabel ? rows.findIndex((row) => row.label === currentLabel) : -1;
+  if (current < 0) {
+    const index = direction === 1 ? 0 : rows.length - 1;
+    return { row: rows[index], index, count: rows.length, atEdge: false };
+  }
+  const next = current + direction;
+  if (next < 0 || next >= rows.length) {
+    return { row: rows[current], index: current, count: rows.length, atEdge: true };
+  }
+  return { row: rows[next], index: next, count: rows.length, atEdge: false };
+}
