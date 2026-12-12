@@ -105,6 +105,40 @@ export function createAppState(options: CreateAppOptions = {}): AppState {
 /** Kinds that accept authored children directly. */
 const DIRECT_CONTAINERS: readonly NodeKind[] = ["Row", "Group", "Root", "Func"];
 
+/**
+ * Positional operand slots that a structural kind needs in order to keep its
+ * meaning. A Frac's first child is the numerator and its second is the
+ * denominator; removing one used to leave the survivor as child 0, which the
+ * renderer and all three exporters then read as the numerator. Deleting the
+ * numerator of 5/1 silently turned it into 1/blank and validation still said
+ * "No structural errors". Removal of a required slot is now refused with a
+ * recovery cue (Pass 31); the shape itself is unchanged.
+ */
+const REQUIRED_OPERANDS: Partial<Record<NodeKind, readonly string[]>> = {
+  Frac: ["numerator", "denominator"],
+};
+
+function requiredOperand(
+  tree: StaveTree,
+  nodeId: string,
+): { parentLabel: string; slot: string } | null {
+  const node = findNode(tree, nodeId);
+  if (!node?.parent) return null;
+  const parent = findNode(tree, node.parent);
+  if (!parent) return null;
+  const slots = REQUIRED_OPERANDS[parent.kind];
+  if (!slots) return null;
+  // Only trust positional names when the parent has its documented arity. A
+  // partially repaired fraction no longer records which slot survived, so say
+  // "operand" rather than misname it.
+  if (parent.children.length !== slots.length) {
+    return { parentLabel: nodeLabel(parent), slot: "operand" };
+  }
+  const index = parent.children.indexOf(node.id);
+  if (index < 0) return null;
+  return { parentLabel: nodeLabel(parent), slot: slots[index] };
+}
+
 /** Where a new sibling of the selected node should live. */
 function insertionParent(tree: StaveTree, nodeId: string): string {
   const node = findNode(tree, nodeId);
@@ -330,6 +364,15 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         return transition(
           state,
           "The root row cannot be removed. Select a child node and try again.",
+          node.id,
+          "error",
+        );
+      }
+      const required = requiredOperand(state.tree, node.id);
+      if (required) {
+        return transition(
+          state,
+          `The ${required.slot} is required in a ${required.parentLabel}. Nothing was removed. Change its value in the value field, or press Escape to select the whole ${required.parentLabel} and remove that.`,
           node.id,
           "error",
         );

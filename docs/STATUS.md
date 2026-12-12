@@ -344,3 +344,35 @@ NOTRUN: screen-reader announcement of the return, and real AT/browser matrix.
   documents, and any user testing of whether one long utterance is preferable to
   node-by-node reading. The reading is unbounded in length by design; a
   sentence-by-sentence mode is the follow-up if long documents prove tiring.
+
+## Pass 31 — a fraction cannot lose an operand (authoring correctness)
+
+- Reproduced defect: the quadratic's `frac` children are positional. Selecting
+  `num` (5) and pressing `Remove` left `den` (1) as child 0, so MathML exported
+  `<mfrac><mrow><mn>1</mn></mrow><mrow/></mfrac>`, LaTeX `x^{2}-x\frac{1}{}+6=0`,
+  alt text "fraction numerator 1 over denominator end fraction" — and the status
+  line still said "No structural errors. No warnings." Authoring a quadratic
+  includes editing its fraction, which is exactly where this bites.
+- Fix (two layers): `requiredOperand` in `src/ui/app.ts` refuses the removal of a
+  `Frac` numerator/denominator with `The numerator is required in a fraction.
+  Nothing was removed. Change its value in the value field, or press Escape to
+  select the whole fraction and remove that.` (error haptic, history untouched,
+  tree identity unchanged). If the fraction arity is already wrong, the slot is
+  named "operand" instead of guessing which survivor remains. A new
+  `validateFractionOperands` in `src/core/validate.ts` reports any `Frac` whose
+  child count is not 2 as a `fraction-operands` warning anchored on the fraction,
+  so restored/imported trees can still be found with `E` and repaired.
+- Tests: `tests/review-37-fraction-operands.test.ts` (10 cases) covers refusal of
+  both slots, whole-fraction removal still allowed, the "operand" wording for a
+  pre-broken tree, warning text/`nodeId` for 0/1/3 children, `validateDocument`
+  surfacing the warning without failing the document, the export difference that
+  motivates the guard, and an ordinary sibling removal + undo that restores
+  byte-identical exports.
+- Verified: `npm test` → 57 files / 528 tests; `npm run build` OK (92.62 kB JS);
+  gate (with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) →
+  `coldMs 62`, `desktop 0`, `narrow 0`, `visibleEditing 0`, `nav true`,
+  `errors []`, `external []`, `axe []`.
+- NOTRUN: real screen-reader delivery of the refusal announcement, and no user
+  test of whether authors prefer the refusal to an automatic scaffolding of a
+  placeholder operand. Same arity guard for `Sup`/`Sub`/`Root`/`Group`/`Func` is
+  the next candidate; today only `Frac` has positional slots declared.

@@ -176,6 +176,38 @@ function usesPack(tree: StaveTree, pack: PackId): boolean {
  * Full document report: structural errors first, then chemistry, mechanics and
  * unit warnings. `ok` ignores warnings so authoring is never blocked.
  */
+/**
+ * Structural completeness for positional operands. The tree invariants only
+ * check links and order, so a Frac that lost a child still passed as "No
+ * structural errors" while the exporter read the survivor as the numerator
+ * and emitted an empty denominator. Editor removal now refuses to create this
+ * shape, but a replaced or restored tree can still carry one, so report it and
+ * give E a node to jump to. This is a warning: authoring stays open.
+ */
+export function validateFractionOperands(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  for (const id of Object.keys(tree.nodes).sort()) {
+    const node = tree.nodes[id];
+    if (node.kind !== "Frac" || node.children.length === 2) continue;
+    const count = node.children.length;
+    const message =
+      count === 0
+        ? "Fraction has no numerator or denominator; it needs both."
+        : count === 1
+          ? "Fraction has only one operand; it needs both a numerator and a denominator."
+          : `Fraction has ${count} operands; only the first two are read as numerator and denominator.`;
+    issues.push({
+      code: "fraction-operands",
+      severity: "warning",
+      nodeId: id,
+      message,
+      accessibleMessage:
+        "This fraction is incomplete: it needs exactly a numerator and a denominator. Press Escape to select the fraction, then rebuild it, or remove the whole fraction. You can keep editing.",
+    });
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
 export function validateDocument(tree: StaveTree): ValidationReport {
   const issues: ValidationIssue[] = [];
   const invariants = validateTreeInvariants(tree);
@@ -188,6 +220,7 @@ export function validateDocument(tree: StaveTree): ValidationReport {
       accessibleMessage: `Structure error: ${error.detail}. Fix this before export.`,
     });
   }
+  issues.push(...validateFractionOperands(tree).issues);
   issues.push(...validateDepthBound(tree).issues);
   if (usesPack(tree, "chem")) issues.push(...validateChemistry(tree).issues);
   if (usesPack(tree, "mech")) {
