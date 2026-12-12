@@ -1,8 +1,24 @@
 {
-  "name": "stave-bootstrap",
+  "name": "stave",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "scripts": {"dev": "vite", "build": "tsc -b && vite build", "test": "vitest run"},
-  "devDependencies": {"typescript": "5.9.3", "vite": "7.2.2", "vitest": "4.0.15"}
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/d3-shape": "3.2.0",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "7.2.2",
+    "vitest": "4.0.15"
+  },
+  "dependencies": {
+    "d3-shape": "3.2.1",
+    "lucide": "1.91.0",
+    "motion": "15.0.2",
+    "three": "0.187.0"
+  }
 }
