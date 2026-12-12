@@ -321,6 +321,25 @@ describe("review-4 A18: student boot", () => {
     expect((byId.get("status") as StubElement).textContent).toMatch(/Quadratic demo loaded/);
   });
 
+  it("names the quadrant or axis of the scrubbed point in the visible read-out", async () => {
+    // review-16 / F003-1: the same boot path that ships in dist/ must put the
+    // axis-relative location in the <output>, not only in derived unit data.
+    const { byId } = await boot();
+    const scrub = byId.get("scrub") as StubElement;
+    const output = byId.get("scrub-output") as StubElement;
+    expect(scrub.max).toBe("60");
+    // The demo boots parked on the sample nearest the vertex, x = 2.5.
+    expect(output.textContent).toContain("point 31 of 61");
+    expect(output.textContent).toContain("x equals 2.5, y equals -0.25");
+    expect(output.textContent).toContain("quadrant IV");
+
+    scrub.value = "40";
+    scrub.dispatch("input");
+    // Sample 41 is x = 4, y = 2: right of the y-axis and above the x-axis.
+    expect(output.textContent).toContain("x equals 4, y equals 2");
+    expect(output.textContent).toContain("quadrant I");
+  });
+
   it("announces through exactly one live region and keeps reduced motion off by default", async () => {
     const { byId, documentElement } = await boot();
     expect((byId.get("announcer") as StubElement).getAttribute("aria-live")).toBe("off");

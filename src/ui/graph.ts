@@ -1,4 +1,5 @@
 import type { StaveTree } from "../core/types";
+import { coordinateSpeech } from "../core/sonify";
 
 /** Quadratic demo view model. Pure and DOM-free so it can be unit tested. */
 
@@ -41,14 +42,59 @@ export function coordinateRows(
     const root = Math.sqrt(discriminant);
     const left = (-coeffs.b - root) / (2 * coeffs.a);
     const right = (-coeffs.b + root) / (2 * coeffs.a);
-    rows.push(...labeled("Left root", left, evaluateQuadratic(coeffs, left)));
+    // A root is on the x-axis by definition; do not let float noise in the
+    // evaluated value (e.g. 1e-16) turn it into a quadrant point.
+    rows.push(...labeled("Left root", left, 0));
     rows.push(...labeled("Vertex", vertexOf(coeffs).x, vertexOf(coeffs).y));
-    rows.push(...labeled("Right root", right, evaluateQuadratic(coeffs, right)));
+    rows.push(...labeled("Right root", right, 0));
   } else {
     rows.push(...labeled("Vertex", vertexOf(coeffs).x, vertexOf(coeffs).y));
   }
   rows.push(...labeled("Y intercept", 0, coeffs.c));
   return rows;
+}
+
+/**
+ * F003-1: where an exact point sits relative to the axes. Blind users get a
+ * spatial name in addition to the two numbers, without inferring a quadrant
+ * from signs. A point on an axis has no quadrant; it gets a side instead, so
+ * "on the x-axis, right of the origin" is never called "quadrant IV".
+ */
+export type GraphRegion = {
+  /** 1-4 away from both axes, null when the point lies on an axis. */
+  quadrant: 1 | 2 | 3 | 4 | null;
+  /** Read-out wording, e.g. "quadrant IV" or "at the origin". */
+  label: string;
+};
+
+const QUADRANT_WORDS = ["I", "II", "III", "IV"] as const;
+
+export function graphRegion(point: GraphPoint): GraphRegion {
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) {
+    return { quadrant: null, label: "position unavailable" };
+  }
+  if (point.x === 0 && point.y === 0) {
+    return { quadrant: null, label: "at the origin" };
+  }
+  if (point.y === 0) {
+    return {
+      quadrant: null,
+      label: `on the x-axis, ${point.x > 0 ? "right" : "left"} of the origin`,
+    };
+  }
+  if (point.x === 0) {
+    return {
+      quadrant: null,
+      label: `on the y-axis, ${point.y > 0 ? "above" : "below"} the origin`,
+    };
+  }
+  const quadrant = point.x > 0 ? (point.y > 0 ? 1 : 4) : point.y > 0 ? 2 : 3;
+  return { quadrant, label: `quadrant ${QUADRANT_WORDS[quadrant - 1]}` };
+}
+
+/** Exact coordinates first, then the axis-relative location. */
+export function graphPointSpeech(point: GraphPoint): string {
+  return `${coordinateSpeech(point)}, ${graphRegion(point).label}`;
 }
 
 function labeled(label: string, x: number, y: number): CoordinateRow[] {

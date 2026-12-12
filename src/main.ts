@@ -31,7 +31,7 @@ import {
   piecewiseGraphModel,
   piecewiseTableRows,
 } from "./ui/piecewise";
-import { QUADRATIC_DEMO, nearestSampleIndex, stepNamedPoint } from "./ui/graph";
+import { QUADRATIC_DEMO, graphPointSpeech, graphRegion, nearestSampleIndex, stepNamedPoint } from "./ui/graph";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
@@ -513,10 +513,10 @@ function bootStudentWindow(): void {
   function markerReadout(point: GraphPoint): string {
     const named = currentNamedPoint();
     if (!named) {
-      return `point ${scrubIndex + 1} of ${graphModel.points.length} · ${coordinateSpeech(point)}`;
+      return `point ${scrubIndex + 1} of ${graphModel.points.length} · ${graphPointSpeech(point)}`;
     }
     const index = graphModel.coordinateRows.indexOf(named);
-    return `named point ${index + 1} of ${graphModel.coordinateRows.length} · ${named.label} · x equals ${formatExact(named.x)}, y equals ${formatExact(named.y)}`;
+    return `named point ${index + 1} of ${graphModel.coordinateRows.length} · ${named.label} · x equals ${formatExact(named.x)}, y equals ${formatExact(named.y)} · ${graphRegion(named).label}`;
   }
 
   function updateMarker(): void {
@@ -744,12 +744,12 @@ function bootStudentWindow(): void {
     if (named) {
       const index = graphModel.coordinateRows.indexOf(named);
       announce(
-        `Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${coordinateSpeech(point)}.`,
+        `Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.`,
       );
       return;
     }
     announce(
-      `Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${coordinateSpeech(point)}.`,
+      `Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.`,
     );
   }
 

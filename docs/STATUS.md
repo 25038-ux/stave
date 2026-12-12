@@ -179,3 +179,23 @@ logic is unit-tested.
   (23.27 kB gzip), 11.34 kB CSS (3.15 kB gzip). A2 keyboard-only/AT walkthrough
   and all screen-reader/hardware/user checks remain **NOTRUN**.
 
+
+## review-16 — axis-relative graph read-out (F003-1)
+
+The scrub `<output>` and the spoken current point now name where the selected point
+sits: "x equals 2.5, y equals -0.25, quadrant IV"; the demo roots read "on the
+x-axis, right of the origin"; the y intercept reads "on the y-axis, above the
+origin". This is additive wording on the existing slider and `[` / `]` named
+points — no new key, tree, export or sonification range changed, and the exact
+coordinates still come first. `graphRegion` / `graphPointSpeech` live in
+`src/ui/graph.ts`; the coordinate table keeps its compact speech.
+`coordinateRows` now records roots with y = 0 exactly instead of an evaluated
+floating-point residual (observed 1.11e-16 for x² − 3x + 1), which would
+otherwise have been labelled as a quadrant.
+
+Verified: `npm test` → 39 files / 337 tests passing; `npm run build` → OK
+(74.69 kB JS / 24.32 kB gzip). The real boot path writes the region into
+`#scrub-output` (stub-DOM test). NOTRUN: browser paint and the Playwright gate
+(no browser binary in this workspace and downloads are disallowed), screen-reader
+delivery, and axe for this pass. Manual check still needed: scrub with NVDA/JAWS
+and confirm the added words do not double-speak the slider's own value echo.

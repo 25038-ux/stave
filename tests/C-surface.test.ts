@@ -103,7 +103,10 @@ describe("C surface: authoring controls", () => {
 
   it("renders the exact coordinate table from the shared view model", () => {
     expect(main).toContain("coordinateTable(model.coefficients)");
-    expect(main).toContain("coordinateSpeech(point)");
+    // review-16: the read-out now composes exact coordinates with the
+    // quadrant/axis name; graphPointSpeech is the shared formatter and still
+    // delegates the numbers to coordinateSpeech (asserted in review-16).
+    expect(main).toContain("graphPointSpeech(point)");
     expect(html).toContain("<caption");
   });
 });
