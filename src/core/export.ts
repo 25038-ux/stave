@@ -57,6 +57,7 @@ export function escapeXml(value: string): string {
 const LATEX_ESCAPES: Record<string, string> = {
   "\\": "\\textbackslash{}", "{": "\\{", "}": "\\}", $: "\\$", "&": "\\&",
   "#": "\\#", "%": "\\%", _: "\\_", "^": "\\^{}", "~": "\\textasciitilde{}",
+  "<": "\\textless{}", ">": "\\textgreater{}", "|": "\\textbar{}",
 };
 export function escapeLatex(value: string): string {
   return [...sanitizeText(value)].map((ch) => LATEX_ESCAPES[ch] ?? ch).join("");
@@ -100,6 +101,7 @@ const OP_LATEX: Record<string, string> = {
   "\u00d7": "\\times", "\u00f7": "\\div", "\u2264": "\\leq", "\u2265": "\\geq",
   "\u2260": "\\neq", "\u00b1": "\\pm", "\u00b7": "\\cdot", "\u2212": "-",
   "\u221e": "\\infty", "\u2211": "\\sum", "\u222b": "\\int",
+  "<": "\\lt", ">": "\\gt",
 };
 
 const KIND_WORDS: Record<NodeKind, string> = {
@@ -154,7 +156,7 @@ function mathmlTokens(value: string, text = false): string {
       ? `<mtext>${escapeXml(run.text)}</mtext>`
       : `<mi>${escapeXml(run.text)}</mi>`;
     if (run.text.trim() === "") return "<mspace width=\"0.25em\"/>";
-    return `<mo>${escapeXml(run.text)}</mo>`;
+    return `<mo>${escapeXml(run.text.trim())}</mo>`;
   }).join("");
 }
 
@@ -165,7 +167,7 @@ function unitSideMathML(side: string): string {
   const baseMl = runs(base).map((run) => {
     if (run.text.trim() === "") return "<mspace width=\"0.25em\"/>";
     if (run.type === "digits") return `<mn>${escapeXml(run.text)}</mn>`;
-    if (run.type === "other") return `<mo>${escapeXml(run.text)}</mo>`;
+    if (run.type === "other") return `<mo>${escapeXml(run.text.trim())}</mo>`;
     return `<mi mathvariant="normal">${escapeXml(run.text)}</mi>`;
   }).join("") || EMPTY;
   return exponent === "" ? baseMl : `<msup>${baseMl}${mathmlTokens(exponent)}</msup>`;
@@ -193,6 +195,38 @@ function chargeScript(node: Node, tree: StaveTree): string {
   return `<mrow><mo>${match[1]}</mo><mn>${escapeXml(match[2])}</mn></mrow>`;
 }
 
+/** Split "x^2 + 1" into base, script and remainder so carets become real scripts. */
+function splitScript(value: string): { base: string; marker: string; script: string; rest: string } | undefined {
+  const i = value.search(/[\^_]/);
+  if (i <= 0) return undefined;
+  const base = value.slice(0, i);
+  const marker = value[i]!;
+  const after = value.slice(i + 1);
+  const braced = /^\s*\{([^}]*)\}/.exec(after);
+  const script = braced ? braced[1]! : (after.trim().slice(0, 1) ?? "");
+  const rest = braced ? after.slice(braced[0].length) : after.trim().slice(script.length);
+  if (base.trim() === "" || script === "") return undefined;
+  // Only a genuinely scripted token counts: "a_b%c" is literal text, not a subscript.
+  if (!braced && rest !== "" && !/^[\s+\-=<>),;:.]/.test(rest)) return undefined;
+  return { base, marker, script, rest };
+}
+
+function mathmlForValue(value: string): string {
+  const parts = splitScript(value);
+  if (!parts) return mathmlTokens(value);
+  const tag = parts.marker === "^" ? "msup" : "msub";
+  const tail = parts.rest.trim() === "" ? "" : mathmlTokens(parts.rest);
+  return `<${tag}>${mathmlTokens(parts.base)}${mathmlTokens(parts.script)}</${tag}>${tail}`;
+}
+
+function latexForValue(value: string): string {
+  const parts = splitScript(value);
+  if (!parts) return escapeLatex(value);
+  const script = parts.marker === "^" ? "^{" : "_{";
+  const tail = parts.rest.trim() === "" ? "" : escapeLatex(parts.rest);
+  return `${escapeLatex(parts.base)}${script}${escapeLatex(parts.script)}}${tail}`;
+}
+
 function scriptContent(node: Node, tree: StaveTree): string {
   if (node.value !== undefined && node.value.trim() !== "") return mathmlTokens(node.value);
   const kids = childrenOf(tree, node);
@@ -206,7 +240,7 @@ function mathmlForTerm(tree: StaveTree, node: Node): string {
   const charge = kids.find((k) => k.kind === "Charge");
   const rest = kids.filter((k) => k !== sup && k !== sub && k !== charge);
   const base = node.value !== undefined && node.value.trim() !== ""
-    ? mathmlTokens(node.value)
+    ? mathmlForValue(node.value)
     : rest.length > 0 ? mathmlFor(tree, rest[0]) : EMPTY;
   const others = node.value !== undefined && node.value.trim() !== "" ? rest : rest.slice(1);
   let core = base;
@@ -224,7 +258,7 @@ function mathmlForTerm(tree: StaveTree, node: Node): string {
 function mathmlForVector(tree: StaveTree, node: Node): string {
   const kids = childrenOf(tree, node);
   const base = node.value !== undefined && node.value.trim() !== ""
-    ? mathmlTokens(node.value)
+    ? mathmlForValue(node.value)
     : kids.length > 0 ? mathmlFor(tree, kids[0]) : EMPTY;
   const rest = node.value !== undefined && node.value.trim() !== "" ? kids : kids.slice(1);
   return wrap("mrow", `<mover>${base}<mo stretchy="true">&#x2192;</mo></mover>` +
@@ -361,7 +395,7 @@ function latexFor(tree: StaveTree, node: Node): string {
       const charge = kids.find((k) => k.kind === "Charge");
       const rest = kids.filter((k) => k !== sup && k !== sub && k !== charge);
       const base = value.trim() !== ""
-        ? escapeLatex(value)
+        ? latexForValue(value)
         : rest.length > 0 ? latexFor(tree, rest[0]!) : "";
       const others = value.trim() !== "" ? rest : rest.slice(1);
       const chargeTex = charge ? `^{${escapeLatex((charge.value ?? "").trim())}}` : "";
@@ -397,7 +431,7 @@ function latexFor(tree: StaveTree, node: Node): string {
     case "Vector": {
       const kids = childrenOf(tree, node);
       const base = node.value !== undefined && node.value.trim() !== ""
-        ? escapeLatex(node.value)
+        ? latexForValue(node.value)
         : kids.length > 0 ? latexFor(tree, kids[0]!) : "";
       const rest = node.value !== undefined && node.value.trim() !== "" ? kids : kids.slice(1);
       return `\\vec{${base}}` + rest.map((k) => latexFor(tree, k)).join("");
@@ -428,8 +462,18 @@ export function toLaTeX(tree: StaveTree, _options: ExportOptions = {}): string {
   return root ? latexFor(tree, root) : "";
 }
 
-function plain(value: string): string {
+/** Spoken form for caret/backslash text that has no pack speech of its own. */
+function speakScripts(value: string): string {
   return value
+    .replace(/\\([A-Za-z]+)/g, " $1 ")
+    .replace(/\^\s*\{?\s*([0-9]+)\s*\}?/g, (_m, n: string) =>
+      n === "2" ? " squared " : n === "3" ? " cubed " : ` to the power of ${n} `)
+    .replace(/\^\s*\{?\s*([A-Za-z]+)\s*\}?/g, " to the power of $1 ")
+    .replace(/_\s*\{?\s*([A-Za-z0-9]+)\s*\}?/g, " sub $1 ");
+}
+
+function plain(value: string): string {
+  return speakScripts(value)
     .replaceAll("<", " less than ")
     .replaceAll(">", " greater than ")
     .replace(/\s+/g, " ")
@@ -524,9 +568,11 @@ function altFor(tree: StaveTree, node: Node, r: Resolved): string {
       return symbolSpeech(node, r) ?? templateAlt(node, r) ?? plain(value);
     case "Unit": {
       const speech = symbolSpeech(node, r);
-      return speech !== undefined
-        ? `unit ${speech}`.replace(/\s+/g, " ").trim()
-        : templateAlt(node, r) ?? `unit ${plain(value)}`.trim();
+      if (speech !== undefined) return `unit ${speech}`.replace(/\s+/g, " ").trim();
+      const templated = templateAlt(node, r);
+      if (templated !== undefined) return templated;
+      const spoken = speakScripts(value).replace(/\s*\/\s*/g, " per ");
+      return `unit ${plain(spoken)}`.replace(/\s+/g, " ").trim();
     }
     case "Vector": {
       const base = value !== ""
@@ -543,8 +589,11 @@ function altFor(tree: StaveTree, node: Node, r: Resolved): string {
       return symbolSpeech(node, r) ?? templateAlt(node, r) ?? `greek ${plain(value)}`.trim();
     case "Charge":
       return symbolSpeech(node, r) ?? templateAlt(node, r) ?? `charge ${plain(value)}`.trim();
-    case "Arrow":
-      return symbolSpeech(node, r) ?? templateAlt(node, r) ?? ARROWS[value]?.speech ?? "arrow";
+    case "Arrow": {
+      const said = symbolSpeech(node, r) ?? templateAlt(node, r) ?? ARROWS[value]?.speech ?? "arrow";
+      // A bare arrow has no operands, so a trailing connector would dangle.
+      return kids.length === 0 ? said.replace(/\s+(with|and|to|of|in)$/i, "").trim() : said;
+    }
     case "State":
       return symbolSpeech(node, r) ?? templateAlt(node, r) ?? `state ${plain(value)}`.trim();
     default: {
