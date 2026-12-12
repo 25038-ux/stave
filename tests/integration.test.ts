@@ -198,7 +198,7 @@ describe("integration: reduced motion and keyboard parity", () => {
 
   it("keeps the authoring keys documented and reachable", () => {
     expect(mainText).toContain("handleShortcut(shortcut)");
-    expect(mainText).toContain("isTextEntryTarget(event.target)");
+    expect(mainText).toContain("isFormControlTarget(event.target)");
     expect(htmlText).toContain('id="help-body"');
   });
 });

@@ -21,6 +21,7 @@ export type Shortcut =
   | "graph-summary"
   | "play-graph"
   | "stop-audio"
+  | "toggle-graph-audio"
   | "repeat-announcement"
   | "read-equation"
   | "next-issue"
@@ -45,20 +46,85 @@ type TargetLike = {
   getAttribute?: (name: string) => string | null;
 };
 
-const TEXT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+/**
+ * Input types that accept typed text. A checkbox, radio button, colour well or
+ * range slider is a form control but not a text field: letters typed there do
+ * nothing natively, so the documented shortcuts must keep working.
+ */
+const TEXT_INPUT_TYPES = new Set([
+  "",
+  "text",
+  "search",
+  "email",
+  "url",
+  "tel",
+  "password",
+  "number",
+]);
+
+/**
+ * Keys a focused range slider already owns. Releasing them keeps native
+ * stepping, Home/End and PageUp/PageDown working on the graph scrub.
+ */
+const SLIDER_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
+
+function elementOf(target: EventTarget | null | undefined): TargetLike | null {
+  if (!target || typeof target !== "object") return null;
+  return target as TargetLike;
+}
+
+function tagOf(element: TargetLike | null): string {
+  if (!element || typeof element.tagName !== "string") return "";
+  return element.tagName.toUpperCase();
+}
+
+function attributeOf(element: TargetLike | null, name: string): string | null {
+  if (!element || typeof element.getAttribute !== "function") return null;
+  return element.getAttribute(name);
+}
+
+function inputTypeOf(element: TargetLike | null): string {
+  // A stub without getAttribute is treated as a plain text input, which was the
+  // behaviour for every INPUT before typed controls were distinguished.
+  return (attributeOf(element, "type") ?? "").trim().toLowerCase();
+}
 
 /** True for editable controls and contenteditable surfaces. */
 export function isTextEntryTarget(target: EventTarget | null | undefined): boolean {
-  if (!target || typeof target !== "object") return false;
-  const element = target as TargetLike;
-  const tag = typeof element.tagName === "string" ? element.tagName.toUpperCase() : "";
-  if (TEXT_TAGS.has(tag)) return true;
+  const element = elementOf(target);
+  if (!element) return false;
+  const tag = tagOf(element);
+  // A native select owns both letter keys (type-ahead) and the arrow keys.
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") return TEXT_INPUT_TYPES.has(inputTypeOf(element));
   if (element.isContentEditable === true) return true;
-  if (typeof element.getAttribute === "function") {
-    const role = element.getAttribute("role");
-    if (role === "textbox" || role === "searchbox") return true;
-  }
+  const role = attributeOf(element, "role");
+  if (role === "textbox" || role === "searchbox") return true;
   return false;
+}
+
+/** True for a range slider, which keeps its own arrow and page stepping. */
+export function isSliderTarget(target: EventTarget | null | undefined): boolean {
+  const element = elementOf(target);
+  return tagOf(element) === "INPUT" && inputTypeOf(element) === "range";
+}
+
+/**
+ * Any form control. Escape returns focus to the equation from all of them,
+ * including the slider and the checkboxes that are not text-entry targets.
+ */
+export function isFormControlTarget(target: EventTarget | null | undefined): boolean {
+  const tag = tagOf(elementOf(target));
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
 function hasCommandModifier(event: KeyLike): boolean {
@@ -70,6 +136,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
   if (hasCommandModifier(event)) return null;
   const inText = isTextEntryTarget(event.target);
   if (inText) return event.key === "Escape" ? "escape" : null;
+  if (isSliderTarget(event.target)) {
+    // The graph scrub remains a native slider; Space is unbound natively, so it
+    // carries the play/stop promise in the help table instead of scrolling.
+    if (SLIDER_KEYS.has(event.key)) return null;
+    if (event.key === " ") return "toggle-graph-audio";
+  }
 
   switch (event.key) {
     case "ArrowLeft":

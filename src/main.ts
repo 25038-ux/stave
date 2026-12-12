@@ -52,7 +52,7 @@ import { symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
-import { expressionExit, isTextEntryTarget, shortcutForEvent } from "./ui/keys";
+import { expressionExit, isFormControlTarget, isTextEntryTarget, shortcutForEvent } from "./ui/keys";
 import { createFocusReturn } from "./ui/focus-return";
 import { leaveValueField } from "./ui/value-draft";
 import type { Shortcut } from "./ui/keys";
@@ -201,6 +201,8 @@ function bootStudentWindow(): void {
   let namedPointLabel: string | null = null;
   /** A7 fallback: piecewise documents are read exactly, never swept. */
   let piecewiseMode = false;
+  // Tracks a running sweep so Space on the graph scrub can truly play or stop.
+  let sweepPlaying = false;
   let lastHaptic = "";
   /** Last mirror payload actually posted, so one change does not publish twice. */
   let lastMirrorPayload = "";
@@ -869,6 +871,7 @@ function bootStudentWindow(): void {
       // A7: a sweep would imply values the function does not have, so the
       // fallback replaces it with exact speech and the coordinate table.
       const plan = piecewiseFallback(PIECEWISE_DEMO);
+      sweepPlaying = false;
       void presenter.stop();
       status.textContent = plan.reason;
       announce(plan.speech);
@@ -881,6 +884,7 @@ function bootStudentWindow(): void {
     }
     const tones = compileSeries(graphModel.points, { viewport: graphModel.viewport });
     status.textContent = `Playing ${tones.length} tones left to right.`;
+    sweepPlaying = true;
     void presenter
       .play(tones)
       .then((started) => {
@@ -888,6 +892,9 @@ function bootStudentWindow(): void {
       })
       .catch(() => {
         status.textContent = "Sonification is unavailable in this browser.";
+      })
+      .finally(() => {
+        sweepPlaying = false;
       });
   }
 
@@ -916,6 +923,7 @@ function bootStudentWindow(): void {
   }
 
   function stopAudio(): void {
+    sweepPlaying = false;
     void presenter.stop();
     status.textContent = "Playback stopped.";
     announce("Playback stopped.");
@@ -1079,6 +1087,7 @@ function bootStudentWindow(): void {
         return;
       case "escape":
         // The help table promises Escape stops playback as well as leveling up.
+        sweepPlaying = false;
         void presenter.stop();
         apply({ type: "move", command: "escape" });
         return;
@@ -1108,6 +1117,11 @@ function bootStudentWindow(): void {
         return;
       case "play-graph":
         playSweep();
+        return;
+      // Space on the focused graph scrub, exactly as the help table says.
+      case "toggle-graph-audio":
+        if (sweepPlaying) stopAudio();
+        else playSweep();
         return;
       case "stop-audio":
         stopAudio();
@@ -1160,7 +1174,13 @@ function bootStudentWindow(): void {
       return;
     }
 
-    if (isTextEntryTarget(event.target)) {
+    // Text fields swallow named shortcuts entirely; a slider or checkbox is a
+    // form control but not text entry, so it only borrows the Escape exit and
+    // lets letters and Space reach the shared router above.
+    if (
+      isTextEntryTarget(event.target) ||
+      (shortcut === "escape" && isFormControlTarget(event.target))
+    ) {
       if (shortcut === "escape") {
         event.preventDefault();
         const field = event.target as HTMLElement;
@@ -1179,11 +1199,17 @@ function bootStudentWindow(): void {
                 selected ? nodeLabel(selected) : "the selected node",
               )
             : null;
-        if (leaving) valueInput.value = leaving.field;
-        if (leaving?.message) announce(leaving.message);
-        status.textContent = leaving?.message
-          ? `${leaving.message} Left the value field and returned to the equation.`
-          : "Left the value field and returned to the equation.";
+        if (field === valueInput) {
+          if (leaving) valueInput.value = leaving.field;
+          if (leaving?.message) announce(leaving.message);
+          status.textContent = leaving?.message
+            ? `${leaving.message} Left the value field and returned to the equation.`
+            : "Left the value field and returned to the equation.";
+        } else {
+          // A slider or checkbox is not a value field: say what actually happened.
+          status.textContent = "Left the control and returned to the equation.";
+          announce(status.textContent);
+        }
       }
       return;
     }

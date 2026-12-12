@@ -95,7 +95,7 @@ describe("C surface: authoring controls", () => {
   });
 
   it("keeps named shortcuts out of text fields and Tab out of normal focus movement", () => {
-    expect(main).toContain("isTextEntryTarget(event.target)");
+    expect(main).toContain("isFormControlTarget(event.target)");
     expect(main).toContain('closest("#expression")');
     expect(main).toContain('if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;');
     expect(main).toContain("event.preventDefault()");
