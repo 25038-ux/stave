@@ -159,7 +159,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Escape", action: "Level up; stop sonification; in the value field it returns to the equation and discards text you typed but did not commit" },
     { keys: "Tab / Shift+Tab (equation surface)", action: "Next or previous node in document order; at the last or first node it leaves the editor for the next or previous control, so the editor is never a keyboard trap; elsewhere Tab moves focus normally" },
     { keys: "N / Shift+N", action: "Next or previous operand (leaf token), e.g. a fraction numerator; jumps past container levels and announces the full path" },
-    { keys: "[ / ]", action: "Previous or next exact named point on the graph: roots, vertex, y intercept. Speaks the exact x and y without rounding" },
+    { keys: "[ / ]", action: "Previous or next exact named point on the graph: roots, vertex, y intercept. Speaks the exact x and y without rounding, then names the landmark: on the x-axis or y-axis with the intersection tick, or a minimum or maximum with the rising or falling earcon" },
     { keys: "S", action: "Speak the exact coordinates of the selected graph point" },
     { keys: "G", action: "Describe the whole graph shape: opens up or down, turning point, roots, and where the curve is positive or negative" },
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },

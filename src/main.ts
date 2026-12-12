@@ -48,6 +48,7 @@ import {
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
+import { landmarkCue, landmarkPhrase } from "./ui/landmark";
 import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { renderMath } from "./ui/math";
@@ -665,11 +666,17 @@ function bootStudentWindow(): void {
       announce("This graph has no named points to step through.");
       return;
     }
+    // F018-2: each exact landmark also says what kind of point it is, and an
+    // axis crossing or a turning point confirms itself with the haptic/earcon
+    // vocabulary the encoder already defines. Edge steps move nothing, so they
+    // speak the cue but fire no pulse.
+    const cue = landmarkCue(step.row, graphModel.coefficients);
+    const tail = landmarkPhrase(cue);
     if (step.atEdge) {
       announce(
         direction === 1
-          ? `Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}.`
-          : `First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}.`,
+          ? `Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`
+          : `First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
       );
       return;
     }
@@ -678,8 +685,10 @@ function bootStudentWindow(): void {
     if (nearest >= 0) scrubIndex = nearest;
     updateMarker();
     announce(
-      `Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}.`,
+      `Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+      cue?.haptic ?? "",
     );
+    if (cue?.earcon) void presenter.play(compileEarcon(cue.earcon));
   }
 
   function syncSettingInputs(): void {
