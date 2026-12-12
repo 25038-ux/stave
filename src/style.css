@@ -53,6 +53,31 @@
   display: none !important;
 }
 
+/*
+ * Offline-first mirror guard. `?mirror=1` is resolved by the inline head script
+ * in index.html before first paint, so this rule holds even when the app module
+ * never executes (offline file:// has no module CORS) or is still loading.
+ * Without it, seven enabled student fields were visible in the read-only
+ * window until src/ui/mirror.ts ran. Keep this selector list in step with
+ * STUDENT_ONLY_SELECTORS in src/ui/mirror.ts; a test enforces that.
+ */
+html[data-mirror="1"] .skip-link,
+html[data-mirror="1"] .site-header,
+html[data-mirror="1"] #app,
+html[data-mirror="1"] .site-footer,
+html[data-mirror="1"] #help-dialog {
+  display: none !important;
+}
+
+/*
+ * With no script running, the mirror window would otherwise stay `hidden` and
+ * show an empty page. Revealing it keeps the polite `role="status"` waiting
+ * line readable instead of a blank viewport.
+ */
+html[data-mirror="1"] #mirror-window {
+  display: block !important;
+}
+
 html {
   background: var(--canvas);
   color: var(--ink);

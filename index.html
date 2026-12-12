@@ -10,6 +10,25 @@
       content="STAVE is a keyboard-led notation editor whose structural cursor can be heard, felt and inspected with exact coordinates. Local quadratic demo; no accounts or network."
     />
     <title>STAVE — notation you can hear</title>
+    <script>
+      /*
+       * Mirror guard, resolved before first paint and before the deferred app
+       * module runs. `src/ui/mirror.ts` still adds inert/aria-hidden and moves
+       * focus, but this attribute is what keeps the student chrome out of the
+       * read-only window when the module never executes at all (offline
+       * file:// use has no module CORS) or is slow to arrive.
+       */
+      (function () {
+        try {
+          if (new URLSearchParams(window.location.search).get("mirror") === "1") {
+            document.documentElement.setAttribute("data-mirror", "1");
+            document.title = "STAVE — instructor mirror (read only)";
+          }
+        } catch (error) {
+          /* No URLSearchParams: fall back to the scripted hide in src/main.ts. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#editor">Skip to the equation editor</a>
@@ -291,6 +310,7 @@
     <section
       id="mirror-window"
       class="mirror-window"
+      role="main"
       aria-labelledby="mirror-window-heading"
       tabindex="-1"
       hidden
