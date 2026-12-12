@@ -32,6 +32,7 @@ import {
   piecewiseTableRows,
 } from "./ui/piecewise";
 import { QUADRATIC_DEMO, graphPointSpeech, graphRegion, nearestSampleIndex, stepNamedPoint } from "./ui/graph";
+import { summarizeQuadratic } from "./ui/summary";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
@@ -416,6 +417,9 @@ function bootStudentWindow(): void {
     const description = model.description ?? graphDescription(model);
     el("graph-desc").textContent = description;
     el("graph-title").textContent = `Graph of ${model.expression}`;
+    el("graph-summary").textContent = model.coefficients
+      ? summarizeQuadratic(model.coefficients).readout
+      : "Piecewise example: no single quadratic shape. Press T for exact branch values.";
     el("graph-caption").textContent = `${model.expression}. Named points: ${model.coordinateRows
       .map((row) => `${row.label.toLowerCase()} (${formatExact(row.x)}, ${formatExact(row.y)})`)
       .join("; ")}.`;
@@ -795,6 +799,25 @@ function bootStudentWindow(): void {
       });
   }
 
+  /**
+   * Whole-shape summary. The exact-point shortcuts answer "what is here"; this
+   * answers "what does the curve do", in the same speech channel, without
+   * depending on a screen reader's graphics mode.
+   */
+  function speakGraphSummary(): void {
+    if (piecewiseMode) {
+      status.textContent = "No single shape: piecewise example.";
+      announce(
+        "The piecewise example has no single quadratic shape. Press T for its exact branch values, or leave the piecewise example to summarize the document.",
+      );
+      return;
+    }
+    const summary = summarizeQuadratic(graphModel.coefficients ?? QUADRATIC_DEMO.coefficients);
+    el("graph-summary").textContent = summary.readout;
+    status.textContent = "Graph shape summary spoken.";
+    announce(summary.speech);
+  }
+
   function stopAudio(): void {
     void presenter.stop();
     status.textContent = "Playback stopped.";
@@ -912,6 +935,9 @@ function bootStudentWindow(): void {
       case "speak-coordinates":
         speakCurrentPoint();
         return;
+      case "graph-summary":
+        speakGraphSummary();
+        return;
       case "play-graph":
         playSweep();
         return;
@@ -1010,6 +1036,7 @@ function bootStudentWindow(): void {
   el("play-button").addEventListener("click", playSweep);
   el("stop-button").addEventListener("click", stopAudio);
   el("coords-button").addEventListener("click", speakCurrentPoint);
+  el("summary-button").addEventListener("click", speakGraphSummary);
   el("vertex-cue-button").addEventListener("click", vertexCue);
   el("named-prev-button").addEventListener("click", () => moveNamedPoint(-1));
   el("named-next-button").addEventListener("click", () => moveNamedPoint(1));

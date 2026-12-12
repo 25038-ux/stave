@@ -96,6 +96,7 @@ export function helpRows(): HelpRow[] {
     { keys: "N / Shift+N", action: "Next or previous operand (leaf token), e.g. a fraction numerator; jumps past container levels and announces the full path" },
     { keys: "[ / ]", action: "Previous or next exact named point on the graph: roots, vertex, y intercept. Speaks the exact x and y without rounding" },
     { keys: "S", action: "Speak the exact coordinates of the selected graph point" },
+    { keys: "G", action: "Describe the whole graph shape: opens up or down, turning point, roots, and where the curve is positive or negative" },
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
     { keys: "R", action: "Repeat the current node announcement" },
     { keys: "M", action: "Show or hide the local instructor mirror" },

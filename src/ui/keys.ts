@@ -18,6 +18,7 @@ export type Shortcut =
   | "next-named-point"
   | "previous-named-point"
   | "speak-coordinates"
+  | "graph-summary"
   | "play-graph"
   | "stop-audio"
   | "repeat-announcement"
@@ -93,6 +94,9 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "s":
     case "S":
       return "speak-coordinates";
+    case "g":
+    case "G":
+      return "graph-summary";
     case "p":
     case "P":
       return "play-graph";
