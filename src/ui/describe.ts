@@ -70,6 +70,21 @@ export function severityCounts(report: ValidationReport): { errors: number; warn
   return { errors, warnings };
 }
 
+/**
+ * Design cue for the validation line. Errors outrank warnings, and a clean
+ * report stays neutral so repair is not shouted at. The rendered text still
+ * names the severity ("1 structural error", "3 warnings"), so this state only
+ * reinforces meaning with colour and weight; it is never the sole signal.
+ */
+export type ValidationState = "ok" | "warning" | "error";
+
+export function validationState(report: ValidationReport): ValidationState {
+  const { errors, warnings } = severityCounts(report);
+  if (errors > 0) return "error";
+  if (warnings > 0) return "warning";
+  return "ok";
+}
+
 /** Short status line; warnings never block authoring. */
 export function validationSummary(report: ValidationReport): string {
   const { errors, warnings } = severityCounts(report);

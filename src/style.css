@@ -18,6 +18,21 @@
   --danger: #ff8f8f;
   --radius: 0.5rem;
   --gap: clamp(0.75rem, 1.6vw, 1.25rem);
+  /*
+   * Type scale: one step per role, so small text sits on a rhythm instead of
+   * one-off rem values (0.68/0.72/0.78/0.82/0.85/0.88/0.9/0.92/0.98rem all
+   * used to coexist). Display sizes stay fluid clamps.
+   */
+  --text-2xs: 0.6875rem; /* 11px: palette speech captions */
+  --text-xs: 0.75rem; /* 12px: eyebrows, table heads, badges */
+  --text-sm: 0.8125rem; /* 13px: captions, notes, small buttons */
+  --text-base: 0.875rem; /* 14px: hints, labels, body controls, table */
+  --text-md: 1rem; /* 16px: body copy, mirror speech, readouts */
+  --text-lg: 1.125rem; /* 18px: inline mirror surface */
+  --text-xl: 1.5rem; /* 24px: brand mark */
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-body: 1.55;
   --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, "Times New Roman", serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
@@ -49,7 +64,7 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 1rem;
+  font-size: var(--text-md);
   line-height: 1.55;
   overflow-wrap: break-word;
 }
@@ -67,7 +82,7 @@ figure {
 h1,
 h2,
 h3 {
-  line-height: 1.2;
+  line-height: var(--leading-tight);
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -82,7 +97,7 @@ h2 {
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: var(--text-md);
 }
 
 a {
@@ -153,7 +168,7 @@ button {
 
 .brand-mark {
   color: var(--structure);
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
 }
 
 .tagline {
@@ -168,7 +183,7 @@ button {
   padding-left: 0.75rem;
   border-left: 2px solid var(--structure);
   color: var(--ink-faint);
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 
 .site-footer {
@@ -182,7 +197,7 @@ button {
   padding: 1.5rem var(--gap) 2.5rem;
   border-top: 1px solid var(--hairline);
   color: var(--ink-faint);
-  font-size: 0.88rem;
+  font-size: var(--text-base);
 }
 
 .site-footer p {
@@ -239,20 +254,20 @@ button {
 
 .eyebrow {
   color: var(--structure);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .hint {
   color: var(--ink-faint);
-  font-size: 0.85rem;
+  font-size: var(--text-base);
 }
 
 .status {
   min-height: 1.4em;
   color: var(--ink-dim);
-  font-size: 0.85rem;
+  font-size: var(--text-base);
 }
 
 /* Equation surface and native DOM math */
@@ -355,7 +370,7 @@ button {
   border-left: 2px solid var(--structure);
   background: rgba(34, 224, 200, 0.06);
   color: var(--ink-dim);
-  font-size: 0.9rem;
+  font-size: var(--text-base);
   font-family: var(--serif);
 }
 
@@ -363,7 +378,7 @@ button {
 .insert-row label {
   display: block;
   margin-bottom: 0.3rem;
-  font-size: 0.85rem;
+  font-size: var(--text-base);
   color: var(--ink-dim);
 }
 
@@ -400,7 +415,7 @@ select:focus {
   border: 1px solid var(--hairline);
   border-radius: 0.35rem;
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 
 .button:hover {
@@ -457,7 +472,7 @@ select:focus {
   border-radius: 0.35rem;
   color: var(--ink);
   font-family: var(--serif);
-  font-size: 1rem;
+  font-size: var(--text-md);
 }
 
 .palette button:hover {
@@ -468,7 +483,7 @@ select:focus {
   display: block;
   color: var(--ink-faint);
   font-family: var(--sans);
-  font-size: 0.68rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.02em;
 }
 
@@ -514,12 +529,6 @@ select:focus {
   fill: var(--structure);
 }
 
-#graph .axis-label {
-  fill: var(--ink-faint);
-  font-family: var(--sans);
-  font-size: 11px;
-}
-
 #graph-caption {
   margin-top: 0.5rem;
 }
@@ -539,7 +548,7 @@ select:focus {
 }
 
 .scrub-row label {
-  font-size: 0.85rem;
+  font-size: var(--text-base);
   color: var(--ink-dim);
 }
 
@@ -551,7 +560,7 @@ select:focus {
 
 .scrub-row output {
   color: var(--structure);
-  font-size: 0.85rem;
+  font-size: var(--text-base);
 }
 
 /* Exact coordinate table */
@@ -564,7 +573,7 @@ select:focus {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: var(--text-base);
 }
 
 caption {
@@ -572,7 +581,7 @@ caption {
   padding-bottom: 0.5rem;
   text-align: left;
   color: var(--ink-faint);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 th,
@@ -585,14 +594,14 @@ td {
 
 thead th {
   color: var(--ink-dim);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 td.coordinate-value {
   font-family: var(--serif);
-  font-size: 1.05rem;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
 
@@ -603,7 +612,31 @@ td.coordinate-speak {
 td.coordinate-speak button {
   min-height: 2.2rem;
   padding: 0.2rem 0.55rem;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
+}
+
+
+/* Validation cue: the line's text already names the severity, so colour and
+   weight only reinforce it and are never the sole signal. --danger existed but
+   was unused; a blocking structural error now reads differently from clean. */
+#validation {
+  padding-left: 0.6rem;
+  border-left: 2px solid transparent;
+}
+
+#validation[data-state="ok"] {
+  border-left-color: var(--hairline);
+}
+
+#validation[data-state="warning"] {
+  border-left-color: var(--accent);
+  color: var(--ink);
+}
+
+#validation[data-state="error"] {
+  border-left-color: var(--danger);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Preferences, choices and visible haptics */
@@ -618,7 +651,7 @@ fieldset {
 legend {
   margin-bottom: 0.35rem;
   color: var(--ink-dim);
-  font-size: 0.85rem;
+  font-size: var(--text-base);
 }
 
 .choice-list {
@@ -637,7 +670,7 @@ legend {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 
 .choice-list input[type="radio"] {
@@ -651,7 +684,7 @@ legend {
   align-items: flex-start;
   gap: 0.6rem;
   margin: 0.6rem 0;
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 
 .switch-row input[type="checkbox"] {
@@ -668,7 +701,7 @@ legend {
   border: 1px solid var(--hairline);
   border-radius: 999px;
   color: var(--ink-faint);
-  font-size: 0.85rem;
+  font-size: var(--text-base);
 }
 
 .haptic-chip[data-active="true"] {
@@ -684,7 +717,7 @@ legend {
   border: 1px solid rgba(34, 224, 200, 0.4);
   border-radius: 999px;
   color: var(--structure);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -701,7 +734,7 @@ legend {
   border-left: 2px solid var(--accent);
   background: rgba(198, 242, 78, 0.06);
   font-family: var(--serif);
-  font-size: 0.98rem;
+  font-size: var(--text-md);
 }
 
 .mirror-facts {
@@ -719,13 +752,13 @@ legend {
 
 .mirror-facts dt {
   color: var(--ink-faint);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .mirror-facts dd {
-  font-size: 0.9rem;
+  font-size: var(--text-base);
 }
 
 .mirror-surface {
@@ -734,7 +767,7 @@ legend {
   background: var(--panel-raised);
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
 }
 
 .mirror-window {
@@ -765,7 +798,7 @@ legend {
   border-radius: 0.35rem;
   color: var(--ink-dim);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
   resize: vertical;
 }
@@ -778,7 +811,7 @@ legend {
 .export-note {
   margin-top: 0.4rem;
   color: var(--ink-faint);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 /* Help dialog */

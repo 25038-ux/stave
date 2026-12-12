@@ -1,7 +1,14 @@
 import "./style.css";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
-import { describeCursor, helpRows, nodeLabel, severityCounts, validationSummary } from "./ui/describe";
+import {
+  describeCursor,
+  helpRows,
+  nodeLabel,
+  severityCounts,
+  validationState,
+  validationSummary,
+} from "./ui/describe";
 import {
   INSERTABLE_KINDS,
   PACK_OPTIONS,
@@ -721,6 +728,7 @@ function bootStudentWindow(): void {
 
     const report = reportFor(state);
     el("validation").textContent = validationSummary(report);
+    el("validation").dataset.state = validationState(report);
     refreshExport();
     el("mirror-badge").textContent = mirror.supported ? "local · channel" : "local preview";
 
