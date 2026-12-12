@@ -20,6 +20,7 @@ export type Shortcut =
   | "speak-coordinates"
   | "graph-summary"
   | "play-graph"
+  | "zero-line-sweep"
   | "stop-audio"
   | "toggle-graph-audio"
   | "repeat-announcement"
@@ -176,6 +177,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "p":
     case "P":
       return "play-graph";
+    // Same samples, but anchored on y = 0 so the sign of y is audible.
+    case "z":
+    case "Z":
+      return "zero-line-sweep";
     case "r":
     case "R":
       return "repeat-announcement";

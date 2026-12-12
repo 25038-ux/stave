@@ -65,7 +65,7 @@ import {
   saveState,
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
-import { compileEarcon, compileSeries, coordinateSpeech } from "./core/sonify";
+import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech } from "./core/sonify";
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
 import { readWholeEquation } from "./ui/read-all";
@@ -899,6 +899,52 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Pass 29 (F013-1, sign-aware half): the plain sweep normalises pitch across
+   * the curve's own minimum and maximum, so a curve that dips below zero and
+   * one that never does can start on the same pitch. This mode holds pitch as
+   * the y channel but anchors y = 0 on a spoken-about reference tone, then
+   * keeps every below-zero sample under it and every above-zero sample over
+   * it, so "below the x-axis" is audible without consulting the picture.
+   */
+  function playZeroLineSweep(): void {
+    if (piecewiseMode) {
+      const plan = piecewiseFallback(PIECEWISE_DEMO);
+      sweepPlaying = false;
+      void presenter.stop();
+      status.textContent = plan.reason;
+      announce(plan.speech);
+      return;
+    }
+    if (equationIsEmpty()) {
+      status.textContent = "No zero-line sweep: the equation is empty.";
+      announce("The equation is empty, so there is no graph to play yet.");
+      return;
+    }
+    const tones = compileSignAwareSeries(graphModel.points);
+    const below = graphModel.points.filter((point) => point.y < 0).length;
+    const above = graphModel.points.filter((point) => point.y > 0).length;
+    const onAxis = graphModel.points.length - below - above;
+    status.textContent =
+      `Zero-line sweep: ${below} samples below the x-axis, ${above} above, ${onAxis} on it. ` +
+      "The first tone is y equals zero.";
+    announce(
+      `Zero-line sweep. The first tone is y equals zero. ${below} of ${graphModel.points.length} samples are below the x-axis and sound lower; ${above} are above it and sound higher; ${onAxis} sit exactly on it.`,
+    );
+    sweepPlaying = true;
+    void presenter
+      .play(tones)
+      .then((started) => {
+        status.textContent = `Zero-line sweep finished: ${started} of ${tones.length} tones started.`;
+      })
+      .catch(() => {
+        status.textContent = "Sonification is unavailable in this browser.";
+      })
+      .finally(() => {
+        sweepPlaying = false;
+      });
+  }
+
+  /**
    * Whole-shape summary. The exact-point shortcuts answer "what is here"; this
    * answers "what does the curve do", in the same speech channel, without
    * depending on a screen reader's graphics mode.
@@ -1118,6 +1164,9 @@ function bootStudentWindow(): void {
       case "play-graph":
         playSweep();
         return;
+      case "zero-line-sweep":
+        playZeroLineSweep();
+        return;
       // Space on the focused graph scrub, exactly as the help table says.
       case "toggle-graph-audio":
         if (sweepPlaying) stopAudio();
@@ -1259,6 +1308,7 @@ function bootStudentWindow(): void {
     apply({ type: "settings", patch: { reducedMotion: (event.target as HTMLInputElement).checked } });
   });
   el("play-button").addEventListener("click", playSweep);
+  el("zero-sweep-button").addEventListener("click", playZeroLineSweep);
   el("stop-button").addEventListener("click", stopAudio);
   el("coords-button").addEventListener("click", speakCurrentPoint);
   el("summary-button").addEventListener("click", speakGraphSummary);

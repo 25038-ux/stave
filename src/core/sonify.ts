@@ -122,6 +122,103 @@ export const EARCON_DEFAULTS = {
 } as const;
 
 /**
+ * Zero-line ("sign-aware") sweep defaults.
+ *
+ * The standard sweep normalises pitch across the curve's own minimum and
+ * maximum, so the whole 400-1400 Hz band is always used. That keeps the shape
+ * audible but hides the x-axis: a curve entirely above zero and a curve that
+ * dips below it can produce the same descending contour. This second mapping
+ * keeps pitch as the y channel and pan as x, reserves the middle of the band
+ * for y = 0 and gives each sign its own side of it, so "below the x-axis" is
+ * audible as "below the reference tone". Multi-reference pitch mappings for
+ * negative coordinates are the technique described in the packet-013
+ * literature; the exact frequencies are engineering defaults, not validated
+ * optima, and the standard sweep is unchanged.
+ */
+export const SIGN_SWEEP = {
+  /** Reference tone and the pitch of a sample that sits exactly on the axis. */
+  anchorHz: 900,
+  /** Highest pitch a below-zero sample can take: still below the anchor. */
+  belowMaxHz: 820,
+  /** Lowest pitch an above-zero sample can take: still above the anchor. */
+  aboveMinHz: 980,
+  /** The reference gets a touch more gain so it is easy to hold in memory. */
+  referenceGain: 0.6,
+  /** Sampling gain; the standard sweep leaves gain to the delta channel. */
+  sampleGain: 0.5,
+} as const;
+
+/**
+ * Compiles a zero-line sweep: one reference tone at y = 0, then one tone per
+ * point. Points below zero fall in 400-820 Hz, points above zero in
+ * 980-1400 Hz, and a point exactly on the axis sounds the anchor. Within each
+ * side, pitch still rises with y. Every value is clamped to the hard band, so
+ * an out-of-range or non-finite sample can never leave 400-1400 Hz.
+ */
+export function compileSignAwareSeries(
+  points: GraphPoint[],
+  options: { sampleIntervalMs?: number } = {},
+): Tone[] {
+  const interval = options.sampleIntervalMs ?? SONIFY_LIMITS.sampleIntervalMs;
+  if (
+    !Number.isFinite(interval) ||
+    interval < SONIFY_LIMITS.minSampleIntervalMs ||
+    interval > SONIFY_LIMITS.maxSampleIntervalMs
+  ) {
+    throw new RangeError(
+      `sampleIntervalMs must be within ${SONIFY_LIMITS.minSampleIntervalMs}-${SONIFY_LIMITS.maxSampleIntervalMs} ms`,
+    );
+  }
+  if (points.length === 0) return [];
+
+  const xs = points.map((point) => point.x).filter((x) => Number.isFinite(x));
+  const xMin = xs.length > 0 ? Math.min(...xs) : 0;
+  const xMax = xs.length > 0 ? Math.max(...xs) : 0;
+  // Each side of zero gets its own scale, so a tall positive branch cannot
+  // squash the resolution of the negative one (and vice versa).
+  const belowMagnitude = Math.max(
+    0,
+    ...points.map((point) => (Number.isFinite(point.y) && point.y < 0 ? -point.y : 0)),
+  );
+  const aboveMagnitude = Math.max(
+    0,
+    ...points.map((point) => (Number.isFinite(point.y) && point.y > 0 ? point.y : 0)),
+  );
+
+  const tones: Tone[] = [
+    {
+      index: 0,
+      startMs: 0,
+      frequencyHz: SIGN_SWEEP.anchorHz,
+      pan: 0,
+      gain: SIGN_SWEEP.referenceGain,
+    },
+  ];
+
+  points.forEach((point, offset) => {
+    const index = offset + 1;
+    let frequencyHz = SIGN_SWEEP.anchorHz;
+    if (Number.isFinite(point.y) && point.y > 0) {
+      const share = aboveMagnitude > 0 ? clamp(point.y / aboveMagnitude, 0, 1) : 1;
+      frequencyHz = SIGN_SWEEP.aboveMinHz + share * (SONIFY_LIMITS.maxHz - SIGN_SWEEP.aboveMinHz);
+    } else if (Number.isFinite(point.y) && point.y < 0) {
+      const share = belowMagnitude > 0 ? clamp(-point.y / belowMagnitude, 0, 1) : 1;
+      frequencyHz = SIGN_SWEEP.belowMaxHz - share * (SIGN_SWEEP.belowMaxHz - SONIFY_LIMITS.minHz);
+    }
+    const pan = Number.isFinite(point.x) ? normalizeTo(point.x, xMin, xMax) * 2 - 1 : 0;
+    tones.push({
+      index,
+      startMs: index * interval,
+      frequencyHz: clampFrequency(frequencyHz),
+      pan: clamp(pan, SONIFY_LIMITS.panMin, SONIFY_LIMITS.panMax),
+      gain: SIGN_SWEEP.sampleGain,
+    });
+  });
+
+  return tones;
+}
+
+/**
  * Compiles the spec's three earcons: rising for a minimum, falling for a
  * maximum, and a single pop for an intersection. Frequencies and pan are
  * clamped to the same hard limits as swept samples.

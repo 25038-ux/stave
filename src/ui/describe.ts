@@ -113,6 +113,7 @@ export function helpRows(): HelpRow[] {
     { keys: "S", action: "Speak the exact coordinates of the selected graph point" },
     { keys: "G", action: "Describe the whole graph shape: opens up or down, turning point, roots, and where the curve is positive or negative" },
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
+    { keys: "Z", action: "Play the zero-line sweep: a reference tone at y = 0, then one tone per sample; lower pitches are below the x-axis and higher pitches are above it" },
     { keys: "R", action: "Repeat the current node announcement" },
     { keys: "W", action: "Read the whole equation once in reading order, exactly as the alt-text export reads it, then say which node has focus and its depth" },
     { keys: "E", action: "Go to the next validation issue: move the cursor to that node and hear the problem and its path; after the last one it wraps to the first" },
