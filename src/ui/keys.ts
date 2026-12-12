@@ -22,6 +22,7 @@ export type Shortcut =
   | "play-graph"
   | "stop-audio"
   | "repeat-announcement"
+  | "next-issue"
   | "toggle-mirror"
   | "coordinate-table"
   | "help";
@@ -103,6 +104,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "r":
     case "R":
       return "repeat-announcement";
+    // Jumps the structural cursor to the next node validation complained about.
+    case "e":
+    case "E":
+      return "next-issue";
     case "m":
     case "M":
       return "toggle-mirror";

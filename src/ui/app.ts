@@ -16,6 +16,7 @@ import type { AnnouncementMode, Register } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
 import { describeCursor, nodeLabel } from "./describe";
+import { issueAnnouncement, stepIssue } from "./issue-nav";
 
 /**
  * Pure application model. The DOM layer owns speech, audio and storage; this
@@ -35,6 +36,7 @@ export type AppState = {
 export type AppAction =
   | { type: "move"; command: CursorCommand }
   | { type: "scan-operand"; direction: OperandDirection }
+  | { type: "go-to-issue"; direction: OperandDirection }
   | { type: "select"; nodeId: string }
   | { type: "insert"; kind: NodeKind; value?: string; pack?: PackId }
   | { type: "remove" }
@@ -232,6 +234,23 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         `${base}${edge}`,
         cursor.nodeId,
         node ? hapticClassFor(state.tree, node.id) : null,
+      );
+    }
+    case "go-to-issue": {
+      const step = stepIssue(state.tree, state.cursor, validateDocument(state.tree), action.direction);
+      if (!step) {
+        return transition(
+          state,
+          "No issues to fix. Validation found nothing to jump to.",
+          state.cursor.nodeId,
+          null,
+        );
+      }
+      return transition(
+        { ...state, cursor: step.cursor },
+        issueAnnouncement(state.tree, step),
+        step.cursor.nodeId,
+        step.stop.issue.severity === "error" ? "error" : null,
       );
     }
     case "select": {

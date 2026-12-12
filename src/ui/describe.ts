@@ -99,6 +99,7 @@ export function helpRows(): HelpRow[] {
     { keys: "G", action: "Describe the whole graph shape: opens up or down, turning point, roots, and where the curve is positive or negative" },
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
     { keys: "R", action: "Repeat the current node announcement" },
+    { keys: "E", action: "Go to the next validation issue: move the cursor to that node and hear the problem and its path; after the last one it wraps to the first" },
     { keys: "M", action: "Show or hide the local instructor mirror" },
     { keys: "T", action: "Jump to the exact coordinate table" },
     { keys: "?", action: "Open or close this help panel" },

@@ -940,6 +940,18 @@ function bootStudentWindow(): void {
     returnHelpFocus();
   }
 
+  /**
+   * Pass 17: validation said what was wrong but never where. E (and the
+   * "Go to next issue" button) land the structural cursor on the node behind
+   * the next issue and speak the problem with its path, so revision needs no
+   * arrow-key hunting. Focus follows the cursor so the next arrow key edits
+   * the node that was just announced.
+   */
+  function goToNextIssue(): void {
+    expression.focus({ preventScroll: true });
+    apply({ type: "go-to-issue", direction: "next" });
+  }
+
   function handleShortcut(shortcut: Shortcut): void {
     switch (shortcut) {
       case "left":
@@ -991,6 +1003,9 @@ function bootStudentWindow(): void {
         return;
       case "stop-audio":
         stopAudio();
+        return;
+      case "next-issue":
+        goToNextIssue();
         return;
       case "repeat-announcement":
         announce(
@@ -1118,6 +1133,7 @@ function bootStudentWindow(): void {
   el("export-latex-button").addEventListener("click", () => showExport("latex"));
   el("export-alt-button").addEventListener("click", () => showExport("altText"));
   el("export-copy-button").addEventListener("click", () => void copyExport());
+  el("issue-next-button").addEventListener("click", goToNextIssue);
   el("validation-speak").addEventListener("click", () => {
     const summary = validationSummary(reportFor(state));
     status.textContent = summary;
