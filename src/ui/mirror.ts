@@ -26,6 +26,60 @@ export function createMirrorRequest(): MirrorRequest {
   return { type: MIRROR_REQUEST_TYPE, version: 1 };
 }
 
+/**
+ * The student window publishes a heartbeat on this cadence while its page is
+ * visible, so the mirror can tell "connected and quiet" from "gone".
+ */
+export const MIRROR_HEARTBEAT_MS = 800;
+
+/** Three missed heartbeats plus slack: silence, not a slow frame. */
+export const MIRROR_STALE_MS = MIRROR_HEARTBEAT_MS * 3 + 200;
+
+export type MirrorLiveness = "waiting" | "live" | "stale";
+
+export const MIRROR_LIVE_TEXT =
+  "Live. Receiving the student document from this device.";
+
+/**
+ * Honest stale wording. It must not claim the student window is closed (a
+ * backgrounded or sleeping tab also stops beating) and must not claim the
+ * document shown is current.
+ */
+export function mirrorStaleText(silentMs: number): string {
+  const seconds = Math.max(1, Math.round(silentMs / 1000));
+  const unit = seconds === 1 ? "second" : "seconds";
+  return `No updates from the student window for ${seconds} ${unit}. Showing the last document received; reopen or focus the student window to reconnect.`;
+}
+
+/**
+ * Tracks how long the mirror has been quiet. DOM-free so the wording and the
+ * threshold can be unit-tested without a browser or fake timers.
+ */
+export class MirrorLivenessClock {
+  private lastMessageAt: number | null = null;
+  readonly staleMs: number;
+
+  constructor(staleMs: number = MIRROR_STALE_MS) {
+    this.staleMs = staleMs;
+  }
+
+  /** Records a received snapshot or heartbeat at `now` (ms, same clock). */
+  noteMessage(now: number): void {
+    this.lastMessageAt = now;
+  }
+
+  /** Milliseconds since the last message, or null before the first one. */
+  silentFor(now: number): number | null {
+    return this.lastMessageAt === null ? null : Math.max(0, now - this.lastMessageAt);
+  }
+
+  state(now: number): MirrorLiveness {
+    const silent = this.silentFor(now);
+    if (silent === null) return "waiting";
+    return silent >= this.staleMs ? "stale" : "live";
+  }
+}
+
 export type MirrorBridgeOptions = {
   factory?: (name: string) => MirrorChannel | null;
   onMessage?: (message: MirrorMessage) => void;

@@ -62,7 +62,14 @@ import {
 import { createFocusReturn } from "./ui/focus-return";
 import { leaveValueField } from "./ui/value-draft";
 import type { Shortcut } from "./ui/keys";
-import { MirrorBridge, hideStudentSurface } from "./ui/mirror";
+import {
+  MIRROR_HEARTBEAT_MS,
+  MIRROR_LIVE_TEXT,
+  MirrorBridge,
+  MirrorLivenessClock,
+  hideStudentSurface,
+  mirrorStaleText,
+} from "./ui/mirror";
 import {
   MIRROR_CHANNEL,
   createMirrorMessage,
@@ -129,15 +136,24 @@ function hideForMirror(): void {
   }
 }
 
+/**
+ * Liveness of the received stream. The student publishes a heartbeat every
+ * 800 ms while its page is visible, so prolonged silence is evidence the mirror
+ * is no longer showing the student's current document.
+ */
+const mirrorLiveness = new MirrorLivenessClock();
+
 /** Renders one received mirror message into the read-only second window. */
 function renderMirrorWindow(message: MirrorMessage): void {
   const snapshot: MirrorSnapshot = mirrorSnapshotModel(message);
   // Keep the status line in the accessibility tree: it is the live region that
-  // tells a screen-reader user the mirror is now receiving updates.
+  // tells a screen-reader user the mirror is now receiving updates. A message
+  // also clears a previous "stale" claim, so reopening or focusing the student
+  // window restores the live wording without a reload.
+  mirrorLiveness.noteMessage(Date.now());
   const wait = el("mirror-wait");
-  if (wait.textContent !== "Live. Receiving the student document from this device.") {
-    wait.textContent = "Live. Receiving the student document from this device.";
-  }
+  if (wait.textContent !== MIRROR_LIVE_TEXT) wait.textContent = MIRROR_LIVE_TEXT;
+  if (wait.dataset.state !== "live") wait.dataset.state = "live";
   el("mirror-w-cursor").textContent = snapshot.cursorLabel;
   el("mirror-w-haptic").textContent = snapshot.hapticLabel;
   el("mirror-w-issues").textContent = snapshot.issueLabel;
@@ -160,6 +176,18 @@ function bootMirrorWindow(): void {
   // BUILD-SPEC-v1 §10: a mirror opened late (or reloaded) asks the student for
   // the current document rather than showing "waiting" until the next heartbeat.
   bridge.requestSnapshot();
+  // A "Live" claim must expire. Without this the mirror kept saying "Live" over
+  // a frozen snapshot after the student window closed (measured in Chromium):
+  // the watchdog flips the polite status to honest stale wording, once, and the
+  // next real heartbeat flips it back through `renderMirrorWindow`.
+  window.setInterval(() => {
+    const now = Date.now();
+    if (mirrorLiveness.state(now) !== "stale") return;
+    const wait = el("mirror-wait");
+    if (wait.dataset.state === "stale") return; // announce the change once
+    wait.dataset.state = "stale";
+    wait.textContent = mirrorStaleText(mirrorLiveness.silentFor(now) ?? 0);
+  }, MIRROR_HEARTBEAT_MS);
   window.addEventListener("pagehide", () => bridge.close());
 }
 
