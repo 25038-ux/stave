@@ -376,3 +376,37 @@ NOTRUN: screen-reader announcement of the return, and real AT/browser matrix.
   test of whether authors prefer the refusal to an automatic scaffolding of a
   placeholder operand. Same arity guard for `Sup`/`Sub`/`Root`/`Group`/`Func` is
   the next candidate; today only `Frac` has positional slots declared.
+
+## Pass 35 — redo after undo (feature discovery)
+
+- Reproduced gap: `U` implemented undo by taking the newest snapshot off
+  `state.history` and discarding it. One extra press, or an undo made only to
+  compare two versions of a term, left the author re-authoring the edit node by
+  node (verified in the real browser: after Remove → U → a second U said "No
+  earlier edit is left to undo." and there was no path forward).
+- Change: `AppState.future` is a second bounded `EditSnapshot` stack. Undo pushes
+  the post-edit state (tree, cursor, label, and — only for whole-document
+  replacements — the lexicon/settings it installed) onto it; `reduce({type:
+  "redo"})` restores that state, puts the pre-redo state back on the undo stack
+  under the same label, and announces `Redone: …` plus what remains. Any new
+  edit clears the redo branch via `remember`, so a redo can never overwrite newer
+  work. `Y`/`y` is the shortcut; the button beside Undo shows `Redo (n)` and is
+  disabled when the stack is empty. Help's U row now points at Y and a Y row was
+  added; the 9-chip hero legend was left alone because an existing regression
+  test pins that affordance row.
+- Tests: `tests/review-38-redo.test.ts` (12 cases) — byte-identical export
+  round-trip through U/Y, U/Y toggling, empty-stack no-op, branch clearing on a
+  new edit, refused edit preserving redo, value commit redo, lexicon/settings
+  restored only for whole-document edits and surviving a pack switch after an
+  ordinary undo, HISTORY_LIMIT bound, key mapping (incl. text fields and chords),
+  single help row, and HTML/main wiring.
+- Verified: `npm test` → 60 files / 551 tests; `npm run build` OK (94.90 kB JS);
+  gate (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) → `coldMs 61`, `desktop 0`,
+  `narrow 0`, `visibleEditing 0`, `nav true`, `errors []`, `external []`,
+  `axe []`. Browser script against `dist/`: LaTeX
+  `x^{2}-x\frac{5}{1}+6=0` → remove → `-x\frac{5}{1}+6=0` → U restores it
+  byte-for-byte (`Undo (1)`→`Redo (1)`) → Y removes it again; no page errors.
+- NOTRUN: screen-reader delivery of the U/Y announcements, and no human test of
+  whether authors expect Y (rather than Ctrl+Y) as the redo key. The export
+  panel still shows the last-exported LaTeX until the export button is pressed
+  again; that is pre-existing and unchanged.

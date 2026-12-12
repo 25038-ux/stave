@@ -768,6 +768,11 @@ function bootStudentWindow(): void {
     const undoButton = el<HTMLButtonElement>("undo-button");
     undoButton.disabled = state.history.length === 0;
     undoButton.textContent = state.history.length === 0 ? "Undo" : `Undo (${state.history.length})`;
+    // Redo is only offered when U has left a branch to return to, so the button
+    // can never promise a redo the reducer would refuse.
+    const redoButton = el<HTMLButtonElement>("redo-button");
+    redoButton.disabled = state.future.length === 0;
+    redoButton.textContent = state.future.length === 0 ? "Redo" : `Redo (${state.future.length})`;
 
     packSelect.value = state.pack;
     const pack = PACK_OPTIONS.find((option) => option.value === state.pack);
@@ -1234,6 +1239,9 @@ function bootStudentWindow(): void {
       case "undo":
         apply({ type: "undo" });
         return;
+      case "redo":
+        apply({ type: "redo" });
+        return;
       case "new-document":
         startNewDocument();
         return;
@@ -1371,6 +1379,7 @@ function bootStudentWindow(): void {
   });
   el("remove-button").addEventListener("click", () => apply({ type: "remove" }));
   el("undo-button").addEventListener("click", () => apply({ type: "undo" }));
+  el("redo-button").addEventListener("click", () => apply({ type: "redo" }));
   packSelect.addEventListener("change", () => {
     apply({ type: "set-pack", pack: packSelect.value as AppState["pack"] });
   });

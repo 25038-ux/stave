@@ -40,6 +40,13 @@ export type AppState = {
    * never persisted: see src/ui/history.ts.
    */
   history: EditSnapshot[];
+  /**
+   * Bounded redo stack of post-edit snapshots, oldest first. Undo moves the
+   * newest undo snapshot here; redo moves it back. Any new edit clears it (see
+   * `remember`), so it can only ever hold the branch the author just stepped
+   * back from. In-memory only; never persisted.
+   */
+  future: EditSnapshot[];
 };
 
 export type AppAction =
@@ -55,6 +62,7 @@ export type AppAction =
   | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
   | { type: "new-document"; pack?: PackId }
   | { type: "undo" }
+  | { type: "redo" }
   | { type: "reset" };
 
 export type Announcement = {
@@ -99,6 +107,7 @@ export function createAppState(options: CreateAppOptions = {}): AppState {
     pack: options.pack ?? "algebra",
     speechLine: describeCursor(tree, cursor, settings.register),
     history: [],
+    future: [],
   };
 }
 
@@ -260,13 +269,19 @@ function remember(
   state: AppState,
   label: string,
   context: Pick<EditSnapshot, "pack" | "settings"> = {},
-): EditSnapshot[] {
-  return pushEdit(state.history, {
-    tree: state.tree,
-    cursorId: state.cursor.nodeId,
-    label,
-    ...context,
-  });
+): Pick<AppState, "history" | "future"> {
+  return {
+    history: pushEdit(state.history, {
+      tree: state.tree,
+      cursorId: state.cursor.nodeId,
+      label,
+      ...context,
+    }),
+    // A new edit replaces the undone branch it was made on, exactly as in a
+    // conventional editor: keeping a redo that would overwrite the new edit
+    // would be worse than losing it.
+    future: [],
+  };
 }
 
 /** Applies one action. Never throws for user input; errors become announcements. */
@@ -349,7 +364,12 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         parent ? nodeLabel(parent) : "the document"
       }. ${describeCursor(tree, cursor, state.settings.register)}`;
       return transition(
-        { ...state, tree, cursor, history: remember(state, `inserted ${inserted ? nodeLabel(inserted) : action.kind}`) },
+        {
+          ...state,
+          tree,
+          cursor,
+          ...remember(state, `inserted ${inserted ? nodeLabel(inserted) : action.kind}`),
+        },
         text,
         id,
         hapticForNode(action.kind)?.class ?? null,
@@ -384,7 +404,7 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       const cursor = focusNode(tree, parentId);
       const detail = descendants > 0 ? ` and ${descendants} nested node${descendants === 1 ? "" : "s"}` : "";
       return transition(
-        { ...state, tree, cursor, history: remember(state, `removed ${label}`) },
+        { ...state, tree, cursor, ...remember(state, `removed ${label}`) },
         `Removed ${label}${detail}. Press U to undo. ${describeCursor(tree, cursor, state.settings.register)}`,
         node.id,
         null,
@@ -408,7 +428,17 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         ? `${nodeLabel(updated)}. Value set to ${trimmed}. ${undoGuidance()}`
         : `${nodeLabel(updated)}. Value cleared. ${undoGuidance()}`;
       return transition(
-        { ...state, tree, cursor, history: remember(state, trimmed ? `changed ${nodeLabel(updated)} to ${trimmed}` : `cleared the value of ${nodeLabel(updated)}`) },
+        {
+          ...state,
+          tree,
+          cursor,
+          ...remember(
+            state,
+            trimmed
+              ? `changed ${nodeLabel(updated)} to ${trimmed}`
+              : `cleared the value of ${nodeLabel(updated)}`,
+          ),
+        },
         text,
         targetId,
         hapticClassFor(tree, targetId),
@@ -448,7 +478,7 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
           pack: action.pack ?? state.pack,
           // Whole-document replacement (the Reset button) is the most
           // destructive action, so it is undoable like any other edit.
-          history: remember(state, "the document was replaced", {
+          ...remember(state, "the document was replaced", {
             pack: state.pack,
             settings: state.settings,
           }),
@@ -480,13 +510,66 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         rest.length === 0
           ? " No earlier edit is left to undo."
           : ` ${rest.length} earlier edit${rest.length === 1 ? "" : "s"} can still be undone.`;
+      // Keep the state the undo replaces so Y can return to it. A whole-document
+      // replacement also owns the lexicon and settings it installed; an ordinary
+      // edit does not, so a pack switch between U and Y survives the redo.
+      const future = pushEdit(state.future, {
+        tree: state.tree,
+        cursorId: state.cursor.nodeId,
+        label: entry.label,
+        ...(entry.pack === undefined
+          ? {}
+          : { pack: state.pack, settings: state.settings }),
+      });
       const text = `Undone: ${entry.label}. ${describeCursor(
         tree,
         cursor,
         settings.register,
-      )}${remaining}`;
+      )}${remaining} Press Y to redo.`;
       return transition(
-        { ...state, tree, cursor, pack, settings, history: rest },
+        { ...state, tree, cursor, pack, settings, history: rest, future },
+        text,
+        cursor.nodeId,
+        hapticClassFor(tree, cursor.nodeId),
+      );
+    }
+    case "redo": {
+      const { entry, rest } = takeEdit(state.future);
+      if (!entry) {
+        return transition(
+          state,
+          "Nothing to redo. No edit has been undone in this session.",
+          state.cursor.nodeId,
+          null,
+        );
+      }
+      const tree = entry.tree;
+      const cursor = findNode(tree, entry.cursorId)
+        ? focusNode(tree, entry.cursorId)
+        : createCursor(tree);
+      const pack = entry.pack ?? state.pack;
+      const settings = entry.settings ?? state.settings;
+      const remaining =
+        rest.length === 0
+          ? " Nothing is left to redo."
+          : ` ${rest.length} more edit${rest.length === 1 ? "" : "s"} can still be redone.`;
+      const text = `Redone: ${entry.label}. ${describeCursor(
+        tree,
+        cursor,
+        settings.register,
+      )}${remaining}`;
+      // Redo is itself undoable: the state it replaces goes back on the undo
+      // stack under the same label, so U and Y toggle one edit indefinitely.
+      const history = pushEdit(state.history, {
+        tree: state.tree,
+        cursorId: state.cursor.nodeId,
+        label: entry.label,
+        ...(entry.pack === undefined
+          ? {}
+          : { pack: state.pack, settings: state.settings }),
+      });
+      return transition(
+        { ...state, tree, cursor, pack, settings, history, future: rest },
         text,
         cursor.nodeId,
         hapticClassFor(tree, cursor.nodeId),
@@ -508,7 +591,7 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
           tree,
           cursor,
           pack,
-          history: remember(state, "started a new equation", {
+          ...remember(state, "started a new equation", {
             pack: state.pack,
             settings: state.settings,
           }),
@@ -527,7 +610,7 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         state.settings.register,
       )}`;
       return transition(
-        { ...state, tree, cursor, pack: "algebra", history: remember(state, "reset the document") },
+        { ...state, tree, cursor, pack: "algebra", ...remember(state, "reset the document") },
         text,
         cursor.nodeId,
         null,
