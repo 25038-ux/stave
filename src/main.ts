@@ -47,6 +47,7 @@ import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
 import { expressionExit, isTextEntryTarget, shortcutForEvent } from "./ui/keys";
 import { createFocusReturn } from "./ui/focus-return";
+import { leaveValueField } from "./ui/value-draft";
 import type { Shortcut } from "./ui/keys";
 import { MirrorBridge, hideStudentSurface } from "./ui/mirror";
 import {
@@ -1063,7 +1064,24 @@ function bootStudentWindow(): void {
         const field = event.target as HTMLElement;
         field.blur();
         expression.focus();
-        status.textContent = "Left the value field and returned to the equation.";
+        // Pass 22: leaving the field used to keep whatever had been typed, so
+        // the visible field and the equation could disagree and a later commit
+        // would write a value the author never chose. The field now shows
+        // exactly what the document holds, and a real discard is announced.
+        const selected = findNode(state.tree, state.cursor.nodeId);
+        const leaving =
+          field === valueInput
+            ? leaveValueField(
+                valueInput.value,
+                selected?.value,
+                selected ? nodeLabel(selected) : "the selected node",
+              )
+            : null;
+        if (leaving) valueInput.value = leaving.field;
+        if (leaving?.message) announce(leaving.message);
+        status.textContent = leaving?.message
+          ? `${leaving.message} Left the value field and returned to the equation.`
+          : "Left the value field and returned to the equation.";
       }
       return;
     }

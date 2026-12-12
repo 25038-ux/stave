@@ -18,6 +18,7 @@ import { DEFAULT_SETTINGS, validateSettings } from "./state";
 import { describeCursor, nodeLabel } from "./describe";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
+import { undoGuidance } from "./value-draft";
 import type { EditSnapshot } from "./history";
 
 /**
@@ -356,9 +357,11 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       else delete updated.value;
       const tree = { ...state.tree, nodes: { ...state.tree.nodes, [targetId]: updated } };
       const cursor = focusNode(tree, targetId);
+      // Pass 22: a value commit is undoable, but the old line said nothing about
+      // it, so the most common edit was the only destructive one with no way out.
       const text = trimmed
-        ? `${nodeLabel(updated)}. Value set to ${trimmed}.`
-        : `${nodeLabel(updated)}. Value cleared.`;
+        ? `${nodeLabel(updated)}. Value set to ${trimmed}. ${undoGuidance()}`
+        : `${nodeLabel(updated)}. Value cleared. ${undoGuidance()}`;
       return transition(
         { ...state, tree, cursor, history: remember(state, trimmed ? `changed ${nodeLabel(updated)} to ${trimmed}` : `cleared the value of ${nodeLabel(updated)}`) },
         text,

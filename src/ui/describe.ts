@@ -106,7 +106,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Left / Right", action: "Previous or next sibling" },
     { keys: "Up / Down", action: "Parent or first child" },
     { keys: "Enter", action: "Descend into the first child; commit a value edit" },
-    { keys: "Escape", action: "Level up; stop sonification; leave a text field" },
+    { keys: "Escape", action: "Level up; stop sonification; in the value field it returns to the equation and discards text you typed but did not commit" },
     { keys: "Tab / Shift+Tab (equation surface)", action: "Next or previous node in document order; at the last or first node it leaves the editor for the next or previous control, so the editor is never a keyboard trap; elsewhere Tab moves focus normally" },
     { keys: "N / Shift+N", action: "Next or previous operand (leaf token), e.g. a fraction numerator; jumps past container levels and announces the full path" },
     { keys: "[ / ]", action: "Previous or next exact named point on the graph: roots, vertex, y intercept. Speaks the exact x and y without rounding" },
