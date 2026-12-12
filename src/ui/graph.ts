@@ -151,6 +151,16 @@ function round2(value: number): number {
 }
 
 /**
+ * True when the document has no expression yet (a bare root row). An empty
+ * document must not borrow the demo coefficients: the graph, the spoken
+ * points and the exact table would describe a curve the author never wrote.
+ */
+export function isBlankEquation(tree: StaveTree): boolean {
+  const root = tree.nodes[tree.root];
+  return !root || root.children.length === 0;
+}
+
+/**
  * Reads coefficients from the shared tree instead of a duplicated constant.
  * Recognises `x`, `5x`, numeric constants, an optional Sup exponent, and the
  * `+`/`-` operator that precedes a term. Falls back to the published demo when

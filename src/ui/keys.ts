@@ -25,6 +25,7 @@ export type Shortcut =
   | "read-equation"
   | "next-issue"
   | "undo"
+  | "new-document"
   | "toggle-mirror"
   | "coordinate-table"
   | "help";
@@ -118,6 +119,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "u":
     case "U":
       return "undo";
+    // C clears the document to one empty row in the current lexicon (undoable).
+    case "c":
+    case "C":
+      return "new-document";
     case "m":
     case "M":
       return "toggle-mirror";

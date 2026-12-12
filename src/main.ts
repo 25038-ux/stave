@@ -38,7 +38,14 @@ import {
   piecewiseGraphModel,
   piecewiseTableRows,
 } from "./ui/piecewise";
-import { QUADRATIC_DEMO, graphPointSpeech, graphRegion, nearestSampleIndex, stepNamedPoint } from "./ui/graph";
+import {
+  QUADRATIC_DEMO,
+  graphPointSpeech,
+  graphRegion,
+  isBlankEquation,
+  nearestSampleIndex,
+  stepNamedPoint,
+} from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { symbolsFor } from "./ui/lexicon";
@@ -455,6 +462,28 @@ function bootStudentWindow(): void {
     }
   }
 
+  /**
+   * Honest empty state. readQuadraticFromTree falls back to the demo
+   * coefficients when the document holds no quadratic, which is right for an
+   * edited-but-unreadable expression and wrong for an empty one: the demo
+   * curve, its named points and its exact rows would describe an equation the
+   * author never wrote. Clear them and say why.
+   */
+  function renderEmptyGraph(): void {
+    el("graph-path").setAttribute("d", "");
+    el("graph-points").replaceChildren();
+    el("graph-marker").replaceChildren();
+    el("graph-title").textContent = "Graph of an empty equation";
+    el("graph-desc").textContent = "The equation is empty, so there is no graph yet.";
+    el("graph-expression").textContent = "";
+    el("graph-summary").textContent = "No graph yet: the equation is empty.";
+    el("graph-caption").textContent = "Add terms to the equation and the graph follows.";
+    el("scrub-output").textContent = "no points yet";
+    scrub.max = "0";
+    scrub.value = "0";
+    renderCoordinateRows([], "The equation is empty, so there are no exact coordinates yet.");
+  }
+
   /** Quadratic models always carry coefficients; piecewise rows use renderCoordinateRows. */
   type CoordinateModel = DrawableModel & { coefficients: QuadraticCoefficients };
 
@@ -570,6 +599,10 @@ function bootStudentWindow(): void {
    * At the first/last point the step is a no-op that says so, never a wrap.
    */
   function moveNamedPoint(direction: 1 | -1): void {
+    if (equationIsEmpty()) {
+      announce("The equation is empty, so this graph has no named points yet.");
+      return;
+    }
     const step = stepNamedPoint(graphModel.coordinateRows, namedPointLabel, direction);
     if (!step) {
       announce("This graph has no named points to step through.");
@@ -719,6 +752,8 @@ function bootStudentWindow(): void {
         piecewiseTableRows(PIECEWISE_DEMO),
         "Exact values for the piecewise example. Open branch ends appear twice with the value the function actually takes, so nothing is inferred across a jump.",
       );
+    } else if (equationIsEmpty()) {
+      renderEmptyGraph();
     } else {
       // A quadratic graph always has coefficients; the fallback keeps the
       // coordinate table exact even if a model omits them.
@@ -780,7 +815,21 @@ function bootStudentWindow(): void {
     render();
   }
 
+  /**
+   * True when the document is an empty equation (nothing but the root row).
+   * The graph, its spoken points and the exact table read coefficients from the
+   * tree and fall back to the demo when they find none, so every graph command
+   * has to say "nothing yet" instead of describing the demo curve.
+   */
+  function equationIsEmpty(): boolean {
+    return !piecewiseMode && isBlankEquation(state.tree);
+  }
+
   function speakCurrentPoint(): void {
+    if (equationIsEmpty()) {
+      announce("The equation is empty, so there is no graph point yet. Insert a term to begin.");
+      return;
+    }
     const point = currentPoint();
     if (!point) return;
     const named = currentNamedPoint();
@@ -825,6 +874,11 @@ function bootStudentWindow(): void {
       announce(plan.speech);
       return;
     }
+    if (equationIsEmpty()) {
+      status.textContent = "No sweep: the equation is empty.";
+      announce("The equation is empty, so there is no graph to play yet.");
+      return;
+    }
     const tones = compileSeries(graphModel.points, { viewport: graphModel.viewport });
     status.textContent = `Playing ${tones.length} tones left to right.`;
     void presenter
@@ -850,6 +904,11 @@ function bootStudentWindow(): void {
       );
       return;
     }
+    if (equationIsEmpty()) {
+      status.textContent = "No graph: the equation is empty.";
+      announce("The equation is empty, so there is no graph shape to describe yet.");
+      return;
+    }
     const summary = summarizeQuadratic(graphModel.coefficients ?? QUADRATIC_DEMO.coefficients);
     el("graph-summary").textContent = summary.readout;
     status.textContent = "Graph shape summary spoken.";
@@ -863,6 +922,10 @@ function bootStudentWindow(): void {
   }
 
   function vertexCue(): void {
+    if (equationIsEmpty()) {
+      announce("The equation is empty, so there is no vertex to cue yet.");
+      return;
+    }
     void presenter.play(compileEarcon("minimum"));
     status.textContent = "Vertex cue: rising minimum earcon.";
     announce("Vertex cue. Rising minimum earcon.");
@@ -874,7 +937,9 @@ function bootStudentWindow(): void {
     table.focus();
     const rowCount = coordinateBody.children.length;
     announce(
-      piecewiseMode
+      equationIsEmpty()
+        ? "Exact coordinate table opened. The equation is empty, so it has no rows yet."
+        : piecewiseMode
         ? `Exact coordinate table opened. ${rowCount} piecewise rows: each branch condition with its start and end value, including both sides of every breakpoint. Values are not rounded.`
         : "Exact coordinate table opened. Four rows: left root, vertex, right root, y intercept. Values are not rounded.",
     );
@@ -976,6 +1041,25 @@ function bootStudentWindow(): void {
     apply({ type: "go-to-issue", direction: "next" });
   }
 
+  /**
+   * Feature discovery (Pass 26): one action, from C or the button, to an empty
+   * equation in the current lexicon. Reset restores the quadratic demo, which
+   * is not a starting point for chemistry or mechanics, and the root row
+   * cannot be removed, so authoring anything but a quadratic meant deleting
+   * twelve demo nodes one at a time.
+   */
+  function startNewDocument(): void {
+    piecewiseMode = false;
+    scrubIndex = 0;
+    namedPointLabel = null;
+    const piecewiseButton = el<HTMLButtonElement>("piecewise-button");
+    piecewiseButton.textContent = "Piecewise example";
+    piecewiseButton.setAttribute("aria-pressed", "false");
+    expression.focus({ preventScroll: true });
+    apply({ type: "new-document", pack: state.pack });
+    status.textContent = "Empty equation ready. Insert a term or palette symbol; U undoes this.";
+  }
+
   function handleShortcut(shortcut: Shortcut): void {
     switch (shortcut) {
       case "left":
@@ -1033,6 +1117,9 @@ function bootStudentWindow(): void {
         return;
       case "undo":
         apply({ type: "undo" });
+        return;
+      case "new-document":
+        startNewDocument();
         return;
       case "repeat-announcement":
         announce(
@@ -1161,6 +1248,7 @@ function bootStudentWindow(): void {
     if (event.target === helpDialog) closeHelp();
   });
   helpDialog.addEventListener("close", returnHelpFocus);
+  el("new-button").addEventListener("click", startNewDocument);
   el("reset-button").addEventListener("click", () => {
     const fresh = resetState(store);
     scrubIndex = 0;

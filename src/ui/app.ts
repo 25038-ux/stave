@@ -2,6 +2,7 @@ import type { CursorState, NodeKind, PackId, StaveTree } from "../core/types";
 import { createCursor, focusNode, moveCursor, scanOperand } from "../core/cursor";
 import type { CursorCommand, OperandDirection } from "../core/cursor";
 import {
+  buildBlank,
   buildQuadratic,
   findNode,
   insertChild,
@@ -52,6 +53,7 @@ export type AppAction =
   | { type: "set-pack"; pack: PackId }
   | { type: "settings"; patch: Partial<Settings> }
   | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
+  | { type: "new-document"; pack?: PackId }
   | { type: "undo" }
   | { type: "reset" };
 
@@ -445,6 +447,32 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         text,
         cursor.nodeId,
         hapticClassFor(tree, cursor.nodeId),
+      );
+    }
+    case "new-document": {
+      // Feature discovery (Pass 26): starting a new equation. Reset restores
+      // the quadratic demo; there was no way to reach an empty document, and
+      // the root row cannot be removed, so authoring anything but a quadratic
+      // meant deleting the demo node by node. The lexicon and reading settings
+      // stay as they are, and the replacement is undoable like Reset.
+      const pack = action.pack ?? state.pack;
+      const tree = buildBlank(pack);
+      const cursor = createCursor(tree);
+      const text = `New empty equation in the ${PACK_LABELS[pack]} lexicon. Insert a term or choose a palette symbol to begin. Press U to undo.`;
+      return transition(
+        {
+          ...state,
+          tree,
+          cursor,
+          pack,
+          history: remember(state, "started a new equation", {
+            pack: state.pack,
+            settings: state.settings,
+          }),
+        },
+        text,
+        cursor.nodeId,
+        null,
       );
     }
     case "reset": {

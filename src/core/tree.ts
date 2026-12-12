@@ -312,6 +312,18 @@ export function buildQuadratic(): StaveTree {
   return tree;
 }
 
+/**
+ * Empty authoring start: one root Row and nothing else, in the chosen lexicon.
+ * "Reset" restores the quadratic demo, which is useful for a talk but useless
+ * for authoring a chemistry or mechanics document: before this, a student had
+ * to delete twelve demo nodes one at a time (the root itself cannot be removed)
+ * to reach a blank equation. The root stays so the document keeps a valid tree
+ * shape and the structural cursor has somewhere to stand.
+ */
+export function buildBlank(pack: PackId): StaveTree {
+  return createTree({ id: "doc", kind: "Row", pack, meta: { label: "blank" } });
+}
+
 /** Fixture containing exactly one node of every NodeKind, for coverage tests. */
 export function buildKindShowcase(): StaveTree {
   const kinds: NodeKind[] = [
