@@ -199,3 +199,14 @@ Verified: `npm test` → 39 files / 337 tests passing; `npm run build` → OK
 (no browser binary in this workspace and downloads are disallowed), screen-reader
 delivery, and axe for this pass. Manual check still needed: scrub with NVDA/JAWS
 and confirm the added words do not double-speak the slider's own value echo.
+
+## Review-17 addendum (Tab exit / keyboard trap)
+- Fixed WCAG 2.1.2: `Tab` on the last traversal node and `Shift+Tab` on the first
+  now release focus out of `#expression` instead of being swallowed (helper
+  `expressionExit` in `src/ui/keys.ts`, wired in `src/main.ts`, status message set).
+- Measured: baseline 25 Tabs never left the editor; now 12 stay in-surface and
+  Tab 13 lands on `#value-input` (headless Chromium 1259), 0 page errors.
+- `npm test` 346/346 (40 files); gate `axe []`, `nav true`, desktop/narrow overflow 0.
+- Target size (SC 2.5.8) re-measured: 16-22px controls pass via the spacing
+  exception (clearances 6-42px); no CSS change.
+- Still NOTRUN: screen-reader announcement of the exit status, manual AT walkthrough (A2).

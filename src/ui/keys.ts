@@ -117,6 +117,23 @@ export function shouldHandleShortcut(event: KeyLike): boolean {
   return shortcutForEvent(event) !== null;
 }
 
+/**
+ * Tab is consumed inside the equation surface to walk nodes in document order,
+ * so at the traversal edges it must be handed back to the browser. Without an
+ * edge exit a keyboard user could focus the surface and never Tab away from it
+ * (WCAG 2.1.2 keyboard trap). Returning an exit direction means: do not call
+ * preventDefault and let the browser move focus to the next/previous control.
+ */
+export function expressionExit(
+  shortcut: Shortcut | null,
+  atFirst: boolean,
+  atLast: boolean,
+): "forward" | "backward" | null {
+  if (shortcut === "tab" && atLast) return "forward";
+  if (shortcut === "shiftTab" && atFirst) return "backward";
+  return null;
+}
+
 /** Shortcuts are only active in explicit command mode when an editor has focus. */
 export function isCommandMode(): boolean {
   return false;

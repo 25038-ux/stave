@@ -37,7 +37,7 @@ import { symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
-import { isTextEntryTarget, shortcutForEvent } from "./ui/keys";
+import { expressionExit, isTextEntryTarget, shortcutForEvent } from "./ui/keys";
 import type { Shortcut } from "./ui/keys";
 import { MirrorBridge, hideStudentSurface } from "./ui/mirror";
 import {
@@ -52,6 +52,7 @@ import { compileEarcon, compileSeries, coordinateSpeech } from "./core/sonify";
 import { exportTree } from "./core/export";
 import { detectHapticSupport } from "./core/haptic";
 import { findNode } from "./core/tree";
+import { traversalOrder } from "./core/cursor";
 
 /**
  * DOM shell for STAVE. All cognition (tree edits, speech, sonification,
@@ -968,6 +969,22 @@ function bootStudentWindow(): void {
     const control = target?.closest("button, a[href], select, input, textarea, summary");
     if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;
     if (control && (shortcut === "enter" || shortcut === "tab" || shortcut === "shiftTab")) return;
+
+    if (shortcut === "tab" || shortcut === "shiftTab") {
+      // Tab walks nodes inside the surface, so the traversal edges must hand the
+      // key back to the browser or the editor becomes a keyboard trap. No
+      // preventDefault here: the browser moves focus to the adjacent control.
+      const order = traversalOrder(state.tree);
+      const index = order.indexOf(state.cursor.nodeId);
+      const exit = expressionExit(shortcut, index <= 0, index === order.length - 1);
+      if (exit) {
+        status.textContent =
+          exit === "forward"
+            ? "Left the equation surface forwards; the next control has focus."
+            : "Left the equation surface backwards; the previous control has focus.";
+        return;
+      }
+    }
 
     event.preventDefault();
     handleShortcut(shortcut);

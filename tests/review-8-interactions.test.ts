@@ -513,3 +513,66 @@ describe("review-8 A18/A14: interaction paths stay clean and consistent", () => 
     expect(statusText(b).length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * review-17: Tab is consumed inside `#expression` to walk nodes. Before the
+ * edge-exit guard, 25 consecutive Tab presses from the skip link never left
+ * the surface in headless Chromium, so keyboard focus could not be moved away
+ * (WCAG 2.1.2). axe-core cannot flag this. These cases dispatch real keydown
+ * events through src/main.ts and check the key is released to the browser only
+ * at the traversal edges.
+ */
+describe("review-17: Tab leaves the equation surface at the traversal edges", () => {
+  function editorTarget(): StubElement {
+    const element = new StubElement("div", "editor-copy");
+    // Only `#expression` matches, so the button/field guard stays inert.
+    element.closest = ((selector: string) => (selector === "#expression" ? element : null)) as never;
+    return element;
+  }
+
+  function dispatch(b: Boot, key: string, shiftKey = false): { prevented: boolean } {
+    const event: Record<string, unknown> = {
+      key,
+      shiftKey,
+      target: editorTarget(),
+      defaultPrevented: false,
+      isComposing: false,
+      preventDefault(): void {
+        event.defaultPrevented = true;
+      },
+    };
+    for (const handler of b.keys) handler(event);
+    return { prevented: event.defaultPrevented === true };
+  }
+
+  it("takes Tab inside the tree but releases it on the last node", async () => {
+    const b = await boot();
+    // 13-node quadratic: 12 in-surface steps reach "zero", the last node.
+    for (let i = 0; i < 12; i += 1) {
+      expect(dispatch(b, "Tab").prevented).toBe(true);
+    }
+    const before = statusText(b);
+    const release = dispatch(b, "Tab");
+    expect(release.prevented).toBe(false);
+    // The cursor does not move on a released Tab; the browser owns the focus move.
+    expect(statusText(b)).toContain("forwards");
+    expect(statusText(b)).not.toBe(before);
+    expect(b.errors).toEqual([]);
+  });
+
+  it("releases Shift+Tab on the first node, backwards", async () => {
+    const b = await boot();
+    // Real browsers report Shift+Tab as key "Tab" plus shiftKey.
+    const release = dispatch(b, "Tab", true);
+    expect(release.prevented).toBe(false);
+    expect(statusText(b)).toContain("backwards");
+    expect(b.errors).toEqual([]);
+  });
+
+  it("still swallows Tab in the middle of the document", async () => {
+    const b = await boot();
+    expect(dispatch(b, "Tab").prevented).toBe(true);
+    expect(dispatch(b, "Tab", true).prevented).toBe(true);
+    expect(b.errors).toEqual([]);
+  });
+});
