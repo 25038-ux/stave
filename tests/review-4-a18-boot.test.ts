@@ -340,6 +340,51 @@ describe("review-4 A18: student boot", () => {
     expect(output.textContent).toContain("quadrant I");
   });
 
+  it("gives the graph scrub the read-out sentence as its accessible value", async () => {
+    // review-34: the visible <output> already carries "point 31 of 61 ...",
+    // but the slider itself exposed only the raw 0-60 sample offset. A screen
+    // reader user therefore heard "31, slider" with no coordinates and no
+    // region, while a sighted user read the sentence beside it. The sentence
+    // is now the slider's value text, kept in step by one shared string.
+    const { byId } = await boot();
+    const scrub = byId.get("scrub") as StubElement;
+    const output = byId.get("scrub-output") as StubElement;
+    expect(scrub.getAttribute("aria-valuetext")).toBe(output.textContent);
+    expect(scrub.getAttribute("aria-valuetext")).toContain("point 31 of 61");
+    expect(scrub.getAttribute("aria-valuetext")).toContain("x equals 2.5, y equals -0.25");
+    expect(scrub.getAttribute("aria-valuetext")).toContain("quadrant IV");
+    // <output for="scrub"> already associates the read-out with the slider, so
+    // an extra aria-describedby would make the same sentence speak twice.
+    expect(scrub.getAttribute("aria-describedby")).toBeNull();
+
+    scrub.value = "40";
+    scrub.dispatch("input");
+    expect(scrub.getAttribute("aria-valuetext")).toBe(output.textContent);
+    expect(scrub.getAttribute("aria-valuetext")).toContain("x equals 4, y equals 2");
+    expect(scrub.getAttribute("aria-valuetext")).toContain("quadrant I");
+  });
+
+  it("keeps the scrub value text exact for named points and the empty graph", async () => {
+    // The demo's named points are Left root (2, 0), Vertex (2.5, -0.25),
+    // Right root (3, 0) and Y intercept (0, 6). Stepping to the first one must
+    // name it and say it sits on the x-axis, not just give two numbers.
+    const { byId } = await boot();
+    const scrub = byId.get("scrub") as StubElement;
+    (byId.get("named-next-button") as StubElement).dispatch("click");
+    expect(scrub.getAttribute("aria-valuetext")).toMatch(/^named point 1 of 4/);
+    expect(scrub.getAttribute("aria-valuetext")).toContain("Left root");
+    expect(scrub.getAttribute("aria-valuetext")).toContain("x equals 2, y equals 0");
+    expect(scrub.getAttribute("aria-valuetext")).toContain(
+      "on the x-axis, right of the origin",
+    );
+
+    (byId.get("new-button") as StubElement).dispatch("click");
+    expect((byId.get("scrub-output") as StubElement).textContent).toBe("no points yet");
+    // No stale value text from the graph that was just replaced.
+    expect(scrub.getAttribute("aria-valuetext")).toBe("no points yet");
+    expect(scrub.max).toBe("0");
+  });
+
   it("announces through exactly one live region and keeps reduced motion off by default", async () => {
     const { byId, documentElement } = await boot();
     expect((byId.get("announcer") as StubElement).getAttribute("aria-live")).toBe("off");

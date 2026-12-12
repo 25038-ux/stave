@@ -492,7 +492,7 @@ function bootStudentWindow(): void {
     el("graph-expression").textContent = "";
     el("graph-summary").textContent = "No graph yet: the equation is empty.";
     el("graph-caption").textContent = "Add terms to the equation and the graph follows.";
-    el("scrub-output").textContent = "no points yet";
+    setScrubReadout("no points yet");
     scrub.max = "0";
     scrub.value = "0";
     renderCoordinateRows([], "The equation is empty, so there are no exact coordinates yet.");
@@ -593,11 +593,24 @@ function bootStudentWindow(): void {
     return `named point ${index + 1} of ${graphModel.coordinateRows.length} · ${named.label} · x equals ${formatExact(named.x)}, y equals ${formatExact(named.y)} · ${graphRegion(named).label}`;
   }
 
+  /**
+   * The visible <output> and the slider's spoken value are one string, so a
+   * screen reader user hears the same sentence a sighted user reads. A range
+   * input otherwise announces only its raw sample offset.
+   */
+  function setScrubReadout(text: string): void {
+    scrubOutput.textContent = text;
+    scrub.setAttribute("aria-valuetext", text);
+  }
+
   function updateMarker(): void {
     const marker = el("graph-marker");
     marker.replaceChildren();
     const point = currentPoint();
-    if (!point) return;
+    if (!point) {
+      setScrubReadout("no points yet");
+      return;
+    }
     const projected = projectPoint(point, graphModel.viewport, graphModel.size);
     const circle = svgNode("circle");
     circle.setAttribute("class", "marker");
@@ -606,7 +619,7 @@ function bootStudentWindow(): void {
     circle.setAttribute("r", "7");
     marker.append(circle);
     scrub.value = String(scrubIndex);
-    scrubOutput.textContent = markerReadout(point);
+    setScrubReadout(markerReadout(point));
   }
 
   /**

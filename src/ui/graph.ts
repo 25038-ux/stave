@@ -101,6 +101,17 @@ function labeled(label: string, x: number, y: number): CoordinateRow[] {
   return [{ label, x, y, speech: `${label}: x equals ${x}, y equals ${y}` }];
 }
 
+/**
+ * Sample-grid coordinates are decimal labels, not measurements. The lerp
+ * accumulates binary noise (a step of 0.15 gives 2.6500000000000004), which a
+ * screen reader then reads digit by digit. Twelve significant digits keeps
+ * every decimal an author can see and removes only that artifact; `y` is
+ * evaluated at the cleaned `x`, so the spoken pair can never disagree.
+ */
+function gridValue(value: number): number {
+  return Number.isFinite(value) ? Number(value.toPrecision(12)) : value;
+}
+
 /** Evenly spaced samples, inclusive of both bounds. */
 export function sampleQuadratic(
   coeffs: QuadraticCoefficients,
@@ -110,8 +121,8 @@ export function sampleQuadratic(
   const points: GraphPoint[] = [];
   for (let index = 0; index < count; index += 1) {
     const t = index / (count - 1);
-    const x = range.xMin + (range.xMax - range.xMin) * t;
-    points.push({ x, y: evaluateQuadratic(coeffs, x) });
+    const x = gridValue(range.xMin + (range.xMax - range.xMin) * t);
+    points.push({ x, y: gridValue(evaluateQuadratic(coeffs, x)) });
   }
   return points;
 }
