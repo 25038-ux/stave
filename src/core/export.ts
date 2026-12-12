@@ -137,14 +137,26 @@ function rowOf(parts: string[]): string {
 }
 
 type Run = { type: "digits" | "letters" | "other"; text: string };
+
+/**
+ * Runs of one kind, with decimal points kept inside the number.
+ *
+ * A serialised "9.81" used to become <mn>9</mn><mo>.</mo><mn>81</mn>: the
+ * period is an operator to a MathML renderer, so it gets operator spacing and
+ * the coefficient reads "9 . 81". A "." or "," only joins the number when it
+ * sits between two digits, so "a.b" and "1," stay literal.
+ */
 function runs(value: string): Run[] {
   const out: Run[] = [];
-  for (const ch of value) {
-    const type: Run["type"] = /[0-9]/.test(ch) ? "digits" : /[A-Za-z]/.test(ch) ? "letters" : "other";
+  const chars = [...value];
+  chars.forEach((ch, index) => {
+    const betweenDigits = /[0-9]/.test(chars[index - 1] ?? "") && /[0-9]/.test(chars[index + 1] ?? "");
+    const decimal = (ch === "." || ch === ",") && betweenDigits;
+    const type: Run["type"] = decimal || /[0-9]/.test(ch) ? "digits" : /[A-Za-z]/.test(ch) ? "letters" : "other";
     const last = out[out.length - 1];
     if (last && last.type === type) last.text += ch;
     else out.push({ type, text: ch });
-  }
+  });
   return out;
 }
 
@@ -160,27 +172,45 @@ function mathmlTokens(value: string, text = false): string {
   }).join("");
 }
 
-function unitSideMathML(side: string): string {
-  const caret = side.indexOf("^");
-  const base = caret === -1 ? side : side.slice(0, caret);
-  const exponent = caret === -1 ? "" : side.slice(caret + 1);
-  const baseMl = runs(base).map((run) => {
+function unitTokenMathML(token: string): string {
+  return runs(token).map((run) => {
     if (run.text.trim() === "") return "<mspace width=\"0.25em\"/>";
     if (run.type === "digits") return `<mn>${escapeXml(run.text)}</mn>`;
     if (run.type === "other") return `<mo>${escapeXml(run.text.trim())}</mo>`;
     return `<mi mathvariant="normal">${escapeXml(run.text)}</mi>`;
   }).join("") || EMPTY;
-  // "kg m^2" splits into three base tokens; the msup slot must stay a single one.
-  return exponent === "" ? baseMl : `<msup>${groupRow(baseMl)}${groupRow(mathmlTokens(exponent))}</msup>`;
+}
+
+/**
+ * One side of a unit, e.g. "kg m^2".
+ *
+ * The exponent belongs to the token it follows, not to the whole side: "kg m^2"
+ * is kilograms times metres squared. Grouping the base into one mrow kept the
+ * msup at two children but claimed (kg m)^2 instead.
+ */
+function unitSideMathML(side: string): string {
+  const caret = side.indexOf("^");
+  const base = (caret === -1 ? side : side.slice(0, caret)).trim();
+  const exponent = caret === -1 ? "" : side.slice(caret + 1).trim();
+  const tokens = base.split(/\s+/).filter((token) => token !== "");
+  if (tokens.length === 0) return EMPTY;
+  const parts = tokens.map(unitTokenMathML);
+  if (exponent !== "") {
+    const last = parts.length - 1;
+    parts[last] = `<msup>${groupRow(parts[last]!)}${groupRow(mathmlTokens(exponent))}</msup>`;
+  }
+  return parts.length === 1 ? parts[0]! : parts.join("<mspace width=\"0.25em\"/>");
 }
 
 function unitMathML(value: string): string {
   const parts = value.split("/");
   if (parts.length === 1) return unitSideMathML(parts[0]!);
+  // mfrac takes exactly two children, so each multi-token side becomes one mrow:
+  // "kg m^2/s^2" is (kg m^2) over (s^2), never a four-argument fraction.
   const denominator = parts.length === 2
     ? unitSideMathML(parts[1]!)
     : `<mrow>${parts.slice(1).map(unitSideMathML).join("<mo>/</mo>")}</mrow>`;
-  return `<mfrac>${unitSideMathML(parts[0]!)}${denominator}</mfrac>`;
+  return `<mfrac>${groupRow(unitSideMathML(parts[0]!))}${groupRow(denominator)}</mfrac>`;
 }
 
 /** Chemistry charge script: sign then magnitude, e.g. -1 -> "- 1". */
@@ -384,10 +414,15 @@ export function toMathML(tree: StaveTree, options: ExportOptions = {}): string {
 
 function unitSideLatex(side: string): string {
   const caret = side.indexOf("^");
-  const base = caret === -1 ? side : side.slice(0, caret);
-  const exponent = caret === -1 ? "" : side.slice(caret + 1);
-  const core = `\\mathrm{${escapeLatex(base)}}`;
-  return exponent === "" ? core : `${core}^{${escapeLatex(exponent)}}`;
+  const base = (caret === -1 ? side : side.slice(0, caret)).trim();
+  const exponent = caret === -1 ? "" : side.slice(caret + 1).trim();
+  const tokens = base.split(/\s+/).filter((token) => token !== "");
+  if (tokens.length === 0) return "\\mathrm{}";
+  // Math mode drops the space in "\\mathrm{kg m}", so the tokens are joined
+  // explicitly and the exponent stays on the token it was written against.
+  const parts = tokens.map((token) => `\\mathrm{${escapeLatex(token)}}`);
+  if (exponent !== "") parts[parts.length - 1] = `${parts[parts.length - 1]}^{${escapeLatex(exponent)}}`;
+  return parts.join("\\,");
 }
 
 function unitLatex(value: string): string {
@@ -454,8 +489,10 @@ function latexFor(tree: StaveTree, node: Node): string {
     case "Root":
       return `\\sqrt{${childrenOf(tree, node).map((k) => latexFor(tree, k)).join("") || escapeLatex(node.value ?? "")}}`;
     case "Func": {
+      // \\mathrm, not \\operatorname: a plain LaTeX article preamble has no
+      // amsmath, and an undefined control sequence is a hard compile error.
       const name = node.value !== undefined && node.value.trim() !== ""
-        ? `\\operatorname{${escapeLatex(node.value)}}`
+        ? `\\mathrm{${escapeLatex(node.value)}}\\,`
         : "";
       return name + childrenOf(tree, node).map((k) => latexFor(tree, k)).join("");
     }
@@ -542,6 +579,16 @@ function templateSpeech(node: Node, r: Resolved): string | undefined {
   return undefined;
 }
 
+/** "kg m^2/s" -> "kg times m squared per s": juxtaposition is multiplication. */
+function unitWords(value: string): string {
+  return value
+    .split("/")
+    .map((side) => side.trim().split(/\s+/).filter((token) => token !== "")
+      .map((token) => speakScripts(token).trim())
+      .join(" times "))
+    .join(" per ");
+}
+
 /** Pack/override speech template as plain alt text, or undefined if none. */
 function templateAlt(node: Node, r: Resolved): string | undefined {
   const template = templateSpeech(node, r);
@@ -604,10 +651,16 @@ function altFor(tree: StaveTree, node: Node, r: Resolved): string {
     case "Unit": {
       const speech = symbolSpeech(node, r);
       if (speech !== undefined) return `unit ${speech}`.replace(/\s+/g, " ").trim();
-      const templated = templateAlt(node, r);
-      if (templated !== undefined) return templated;
-      const spoken = speakScripts(value).replace(/\s*\/\s*/g, " per ");
-      return `unit ${plain(spoken)}`.replace(/\s+/g, " ").trim();
+      // Pack templates say "unit {value}", so the value itself must be spoken:
+      // "kg m^2" is a product and reads as (kg m) squared without "times".
+      const template = templateSpeech(node, r);
+      if (template !== undefined) {
+        // templateSpeech has already put the raw value into the template, so the
+        // spoken replacement targets that text (an empty value would match everywhere).
+        const spoken = value === "" ? template : template.replaceAll(value, unitWords(value));
+        return plain(spoken).replace(/\s+/g, " ").trim();
+      }
+      return `unit ${plain(unitWords(value))}`.replace(/\s+/g, " ").trim();
     }
     case "Vector": {
       const base = value !== ""

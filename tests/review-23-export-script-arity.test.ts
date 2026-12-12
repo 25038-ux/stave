@@ -127,11 +127,14 @@ describe("export arity: script and fraction slots", () => {
   });
 
   it("keeps unit exponents on a two-child msup", () => {
+    // Pass 39 correction: the base used to be an mrow holding "kg m", which kept
+    // the arity but claimed (kg m)^2. The exponent now binds the token it was
+    // written against, so "kg m^2" is kg · m² and the msup base is the last "m".
     const root = confident(termTree("kg m^2", "Unit"));
     const [sup] = find(root, "msup");
-    expect(sup?.children.map((c) => c.name)).toEqual(["mrow", "mn"]);
-    const base = sup!.children[0]!;
-    expect(base.children.map((c) => c.name)).toEqual(["mi", "mspace", "mi"]);
+    expect(sup?.children.map((c) => c.name)).toEqual(["mi", "mn"]);
+    expect(sup!.children[0]!.name).toBe("mi");
+    expect(find(root, "mspace")).toHaveLength(1);
   });
 
   it("keeps an unparsed charge exponent on a two-child msup", () => {
