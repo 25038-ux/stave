@@ -170,7 +170,8 @@ function unitSideMathML(side: string): string {
     if (run.type === "other") return `<mo>${escapeXml(run.text.trim())}</mo>`;
     return `<mi mathvariant="normal">${escapeXml(run.text)}</mi>`;
   }).join("") || EMPTY;
-  return exponent === "" ? baseMl : `<msup>${baseMl}${mathmlTokens(exponent)}</msup>`;
+  // "kg m^2" splits into three base tokens; the msup slot must stay a single one.
+  return exponent === "" ? baseMl : `<msup>${groupRow(baseMl)}${groupRow(mathmlTokens(exponent))}</msup>`;
 }
 
 function unitMathML(value: string): string {
@@ -195,6 +196,37 @@ function chargeScript(node: Node, tree: StaveTree): string {
   return `<mrow><mo>${match[1]}</mo><mn>${escapeXml(match[2])}</mn></mrow>`;
 }
 
+/**
+ * Count the elements that are direct children of a fragment.
+ *
+ * `mathmlTokens` turns one author value into a *sequence* of elements, so
+ * "2x^2" is `<mn>2</mn><mi>x</mi><mn>2</mn>`. Script elements (msup, msub,
+ * msubsup, mover) and mfrac take exactly two children; a sequence handed to
+ * them drops every element after the second.
+ */
+function topLevelCount(fragment: string): number {
+  let depth = 0;
+  let count = 0;
+  for (const match of fragment.matchAll(/<(\/?)([A-Za-z][\w-]*)[^>]*?(\/?)>/g)) {
+    if (match[3] === "/") {
+      if (depth === 0) count += 1;
+      continue;
+    }
+    if (match[1] === "/") {
+      if (depth > 0) depth -= 1;
+      continue;
+    }
+    if (depth === 0) count += 1;
+    depth += 1;
+  }
+  return count;
+}
+
+/** Wraps a multi-element sequence in one mrow so a script slot stays arity 2. */
+function groupRow(fragment: string): string {
+  return topLevelCount(fragment) <= 1 ? fragment : `<mrow>${fragment}</mrow>`;
+}
+
 /** Split "x^2 + 1" into base, script and remainder so carets become real scripts. */
 function splitScript(value: string): { base: string; marker: string; script: string; rest: string } | undefined {
   const i = value.search(/[\^_]/);
@@ -216,7 +248,9 @@ function mathmlForValue(value: string): string {
   if (!parts) return mathmlTokens(value);
   const tag = parts.marker === "^" ? "msup" : "msub";
   const tail = parts.rest.trim() === "" ? "" : mathmlTokens(parts.rest);
-  return `<${tag}>${mathmlTokens(parts.base)}${mathmlTokens(parts.script)}</${tag}>${tail}`;
+  // Both slots are single children: `2x^2` or `x^{a b}` otherwise emit an
+  // msup with three or four children, which MathML does not define.
+  return `<${tag}>${groupRow(mathmlTokens(parts.base))}${groupRow(mathmlTokens(parts.script))}</${tag}>${tail}`;
 }
 
 function latexForValue(value: string): string {
@@ -228,7 +262,7 @@ function latexForValue(value: string): string {
 }
 
 function scriptContent(node: Node, tree: StaveTree): string {
-  if (node.value !== undefined && node.value.trim() !== "") return mathmlTokens(node.value);
+  if (node.value !== undefined && node.value.trim() !== "") return groupRow(mathmlTokens(node.value));
   const kids = childrenOf(tree, node);
   return wrap("mrow", kids.map((k) => mathmlFor(tree, k)).join("") || "", node);
 }
@@ -251,7 +285,7 @@ function mathmlForTerm(tree: StaveTree, node: Node): string {
   } else if (sub) {
     core = `<msub>${base}${scriptContent(sub, tree)}</msub>`;
   }
-  if (charge) core = `<msup><mrow>${core}</mrow>${chargeScript(charge, tree)}</msup>`;
+  if (charge) core = `<msup><mrow>${core}</mrow>${groupRow(chargeScript(charge, tree))}</msup>`;
   return wrap("mrow", core + others.map((k) => mathmlFor(tree, k)).join(""), node);
 }
 
@@ -266,7 +300,8 @@ function mathmlForVector(tree: StaveTree, node: Node): string {
 }
 
 function mathmlForCharge(node: Node): string {
-  return `<msup>${EMPTY}${chargeScript(node, { root: node.id, nodes: { [node.id]: node } })}</msup>`;
+  const script = chargeScript(node, { root: node.id, nodes: { [node.id]: node } });
+  return `<msup>${EMPTY}${groupRow(script)}</msup>`;
 }
 
 function mathmlFor(tree: StaveTree, node: Node): string {

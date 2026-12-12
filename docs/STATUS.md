@@ -280,3 +280,37 @@ Measured in headless Chromium 1259 against `dist/`: baseline active element afte
 `npm test` → 43 files / 371 tests passing; `npm run build` → OK (79.32 kB JS /
 25.81 kB gzip). Tests: `tests/review-22-help-focus-return.test.ts` (7 policy tests).
 NOTRUN: screen-reader announcement of the return, and real AT/browser matrix.
+
+## Review-23 addendum (adversarial review of the carets/underscore export diff)
+
+- **Bug found by adversarial input, not by a test suite failure.** The review-15
+  inline-script writer fed a whole token *sequence* into two-child MathML slots.
+  Reproduced before the fix by exporting single values through `toMathML`:
+  `Term "2x^2"` → `<msup><mn>2</mn><mi>x</mi><mn>2</mn></msup>` (3 children),
+  `Unit "kg m^2"` → 4 children, `Charge "1+"` → 3 children. MathML Core defines
+  `msup`/`msub`/`msubsup`/`mover`/`mfrac` with fixed arity (2/2/3/2/2), so the
+  consumer dropped everything after the second child: "2x^2" was read as 2 with
+  superscript x. LaTeX kept the whole base (`2x^{2}`), so the two exports also
+  disagreed.
+- Change: `topLevelCount` + `groupRow` in `src/core/export.ts` wrap a
+  multi-element sequence in one `mrow`; applied to the inline-script base and
+  script, `scriptContent` (Sup/Sub values), unit exponents, and both charge
+  paths. A single-element sequence is passed through unchanged, so `x^2` still
+  exports `<msup><mi>x</mi><mn>2</mn></msup>`.
+- Malformed inputs that stay literal, unchanged and well-formed: `x^`, `^2`,
+  `x^{2`, `x^{}`, `x^2^3`, `m^2/s^2`, `x^(2)`.
+- Tests: `tests/review-23-export-script-arity.test.ts` (24 tests) parses the
+  exported MathML and asserts slot arity across 17 term values (including a
+  200-character base, `x^2^^^^^^^^` and `x^<2>`), unit and charge values, LaTeX
+  base agreement, and brace balance. Reverting the five `groupRow` call sites
+  makes 9 of them fail; the file was restored and checksum-verified.
+- Verified in headless Chromium 1259 against `dist/`: focused a `Term` via
+  `#cursor-line`, set its value to `2x^2`, opened the MathML export →
+  `<msup><mrow><mn>2</mn><mi>x</mi></mrow><mn>2</mn></msup>`, zero arity
+  offenders, LaTeX `2x^{2}`, no page errors. `sh /control/gate.sh`
+  (with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`): `coldMs 60`, `desktop 0`,
+  `narrow 0`, `visibleEditing 0`, `nav true`, `errors []`, `external []`,
+  `axe []`. `npm test` → 45 files / 405 tests; `npm run build` → OK
+  (80.81 kB JS / 26.38 kB gzip).
+- NOTRUN: screen-reader consumption of the exported MathML (A9) and any
+  browser/AT matrix; no claim is made that the fallback wording is understood.
