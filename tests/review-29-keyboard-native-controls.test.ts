@@ -124,7 +124,11 @@ describe("review-29: the Space toggle is wired, not just routed", () => {
     // The flag must be cleared wherever playback ends, or Space would stick on stop.
     expect(main).toContain("let sweepPlaying = false;");
     expect(main).toContain(".finally(() => {");
-    expect(main).toMatch(/function stopAudio\(\): void \{\s*sweepPlaying = false;/);
+    // Review-36 moved the cancellation into cancelSweep() so a stopped sweep's
+    // late promise callbacks cannot overwrite the stop: same cut, one guard.
+    expect(main).toMatch(
+      /function stopAudio\(\): void \{\s*cancelSweep\(\);[\s\S]{0,200}Playback stopped\./,
+    );
   });
 
   it("only text entry is reduced to Escape; slider and checkbox fall through", () => {

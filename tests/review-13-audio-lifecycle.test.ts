@@ -128,7 +128,9 @@ describe("review-13 web audio lifecycle", () => {
     const osc = created.oscillators[0];
     // A second stop() call is scheduled at the fade point, i.e. immediately.
     expect(osc.stops).toEqual([0.12, 0.02]);
-    expect(osc.disconnected).toBe(true);
+    // Review-36: the graph stays connected so the 20 ms fade is audible; the
+    // disconnect is deferred until the fade has played out (see that file).
+    expect(osc.disconnected).toBe(false);
     // The stop promise settles so the sweep driver cannot hang.
     await expect(pending).resolves.toBeUndefined();
   });

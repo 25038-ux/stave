@@ -36,6 +36,7 @@ type Voice = {
   gain: GainNode;
   nodes: AudioNode[];
   settle: () => void;
+  fadeOut: (afterS: number) => void;
 };
 
 export function createWebAudioPlayer(options: { context?: AudioContextLike | null } = {}): TonePlayerHandle {
@@ -86,7 +87,17 @@ export function createWebAudioPlayer(options: { context?: AudioContextLike | nul
     tail.connect(ctx.destination);
 
     let settled = false;
-    const voice = {
+    /** Tear the graph down so long sessions cannot accumulate nodes. */
+    const teardown = (): void => {
+      for (const node of nodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // A node that was never connected is harmless.
+        }
+      }
+    };
+    const voice: Voice = {
       oscillator,
       gain,
       nodes,
@@ -94,15 +105,22 @@ export function createWebAudioPlayer(options: { context?: AudioContextLike | nul
         if (settled) return;
         settled = true;
         voices.delete(voice);
-        // Tear the graph down so long sessions cannot accumulate nodes.
-        for (const node of nodes) {
-          try {
-            node.disconnect();
-          } catch {
-            // A node that was never connected is harmless.
-          }
-        }
+        teardown();
         resolve();
+      },
+      /**
+       * Stop with a fade: resolve now so the sweep driver never hangs, but keep
+       * the graph connected until the scheduled fade has played out. Cutting
+       * the gain node's downstream connection immediately (the pre-fix order)
+       * silences the voice at full amplitude, which is the click the fade
+       * exists to prevent.
+       */
+      fadeOut: (afterS: number) => {
+        if (settled) return;
+        settled = true;
+        voices.delete(voice);
+        resolve();
+        setTimeout(teardown, Math.max(0, afterS * 1000) + 5);
       },
     };
 
@@ -128,7 +146,7 @@ export function createWebAudioPlayer(options: { context?: AudioContextLike | nul
     } catch {
       // Already stopped: InvalidStateError is expected and harmless.
     }
-    voice.settle();
+    voice.fadeOut(STOP_FADE_S);
   }
 
   function stopVoices(): void {

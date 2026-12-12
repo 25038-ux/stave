@@ -203,6 +203,12 @@ function bootStudentWindow(): void {
   let piecewiseMode = false;
   // Tracks a running sweep so Space on the graph scrub can truly play or stop.
   let sweepPlaying = false;
+  /**
+   * Bumped whenever a sweep is stopped. A sweep's completion callback compares
+   * its generation with this counter, so a stop's status line is final instead
+   * of being overwritten a microtask later by the sweep it just cancelled.
+   */
+  let sweepGeneration = 0;
   let lastHaptic = "";
   /** Last mirror payload actually posted, so one change does not publish twice. */
   let lastMirrorPayload = "";
@@ -849,6 +855,10 @@ function bootStudentWindow(): void {
 
   /** A7: switches the graph panel between the quadratic document and the piecewise fallback. */
   function togglePiecewise(): void {
+    // Tones compiled from the quadratic would describe a graph that is no
+    // longer on screen, so the switch cancels them instead of letting the
+    // panel say "sound withheld" while a sweep keeps playing.
+    cancelSweep();
     piecewiseMode = !piecewiseMode;
     scrubIndex = 0;
     namedPointLabel = null;
@@ -871,8 +881,7 @@ function bootStudentWindow(): void {
       // A7: a sweep would imply values the function does not have, so the
       // fallback replaces it with exact speech and the coordinate table.
       const plan = piecewiseFallback(PIECEWISE_DEMO);
-      sweepPlaying = false;
-      void presenter.stop();
+      cancelSweep();
       status.textContent = plan.reason;
       announce(plan.speech);
       return;
@@ -883,17 +892,21 @@ function bootStudentWindow(): void {
       return;
     }
     const tones = compileSeries(graphModel.points, { viewport: graphModel.viewport });
+    const generation = (sweepGeneration += 1);
     status.textContent = `Playing ${tones.length} tones left to right.`;
     sweepPlaying = true;
     void presenter
       .play(tones)
       .then((started) => {
+        if (generation !== sweepGeneration) return;
         status.textContent = `Sweep finished: ${started} of ${tones.length} tones started.`;
       })
       .catch(() => {
+        if (generation !== sweepGeneration) return;
         status.textContent = "Sonification is unavailable in this browser.";
       })
       .finally(() => {
+        if (generation !== sweepGeneration) return;
         sweepPlaying = false;
       });
   }
@@ -909,8 +922,7 @@ function bootStudentWindow(): void {
   function playZeroLineSweep(): void {
     if (piecewiseMode) {
       const plan = piecewiseFallback(PIECEWISE_DEMO);
-      sweepPlaying = false;
-      void presenter.stop();
+      cancelSweep();
       status.textContent = plan.reason;
       announce(plan.speech);
       return;
@@ -930,16 +942,20 @@ function bootStudentWindow(): void {
     announce(
       `Zero-line sweep. The first tone is y equals zero. ${below} of ${graphModel.points.length} samples are below the x-axis and sound lower; ${above} are above it and sound higher; ${onAxis} sit exactly on it.`,
     );
+    const generation = (sweepGeneration += 1);
     sweepPlaying = true;
     void presenter
       .play(tones)
       .then((started) => {
+        if (generation !== sweepGeneration) return;
         status.textContent = `Zero-line sweep finished: ${started} of ${tones.length} tones started.`;
       })
       .catch(() => {
+        if (generation !== sweepGeneration) return;
         status.textContent = "Sonification is unavailable in this browser.";
       })
       .finally(() => {
+        if (generation !== sweepGeneration) return;
         sweepPlaying = false;
       });
   }
@@ -968,9 +984,19 @@ function bootStudentWindow(): void {
     announce(summary.speech);
   }
 
-  function stopAudio(): void {
+  /**
+   * Cancels any in-flight sweep: increments the generation so late promise
+   * callbacks cannot write status or reset the playing flag, then silences the
+   * tones. Speech is untouched, so callers can announce their own next step.
+   */
+  function cancelSweep(): void {
+    sweepGeneration += 1;
     sweepPlaying = false;
     void presenter.stop();
+  }
+
+  function stopAudio(): void {
+    cancelSweep();
     status.textContent = "Playback stopped.";
     announce("Playback stopped.");
   }
@@ -1103,6 +1129,8 @@ function bootStudentWindow(): void {
    * twelve demo nodes one at a time.
    */
   function startNewDocument(): void {
+    // The graph is about to be replaced, so tones from the old curve are stale.
+    cancelSweep();
     piecewiseMode = false;
     scrubIndex = 0;
     namedPointLabel = null;
@@ -1326,6 +1354,7 @@ function bootStudentWindow(): void {
   helpDialog.addEventListener("close", returnHelpFocus);
   el("new-button").addEventListener("click", startNewDocument);
   el("reset-button").addEventListener("click", () => {
+    cancelSweep();
     const fresh = resetState(store);
     scrubIndex = 0;
     namedPointLabel = null;
@@ -1356,6 +1385,12 @@ function bootStudentWindow(): void {
 
   scrub.addEventListener("input", () => {
     const next = Number(scrub.value);
+    // Audible scrubbing: a sweep running from an earlier position would keep
+    // sounding pitches that no longer match the marker, so scrubbing cancels it.
+    if (sweepPlaying) {
+      cancelSweep();
+      status.textContent = "Sweep stopped for scrubbing. Release to hear this point.";
+    }
     namedPointLabel = null;
     if (Number.isFinite(next)) scrubIndex = Math.max(0, Math.min(next, graphModel.points.length - 1));
     updateMarker();
