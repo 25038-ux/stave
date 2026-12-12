@@ -290,7 +290,7 @@ export function searchTree(tree: StaveTree, query: TreeQuery): Node[] {
 
 /**
  * Fixture: x^2 - 5x + 6 = 0. Stable ids are asserted by tests and the demo.
- * The coefficient term carries a small fraction subtree so fraction editing is
+ * The linear term is x times the fraction 5/1. The coefficient is stored once. Fraction editing is
  * reachable in the same document.
  */
 export function buildQuadratic(): StaveTree {
@@ -302,7 +302,7 @@ export function buildQuadratic(): StaveTree {
   tree = insertChild(tree, "lhs", { id: "lhsTerm", kind: "Term", pack: "algebra", value: "x" });
   tree = insertChild(tree, "lhsTerm", { id: "sup2", kind: "Sup", pack: "algebra", value: "2" });
   tree = insertChild(tree, "lhs", { id: "minus", kind: "Op", pack: "algebra", value: "-" });
-  tree = insertChild(tree, "lhs", { id: "x", kind: "Term", pack: "algebra", value: "5x" });
+  tree = insertChild(tree, "lhs", { id: "x", kind: "Term", pack: "algebra", value: "x" });
   tree = insertChild(tree, "lhs", { id: "plus", kind: "Op", pack: "algebra", value: "+" });
   tree = insertChild(tree, "lhs", { id: "six", kind: "Term", pack: "algebra", value: "6" });
 

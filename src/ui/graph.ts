@@ -137,8 +137,20 @@ export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
     const exponent = exponentNode?.value ? Number(exponentNode.value) : 1;
     if (raw.includes("x")) {
       const coefficientText = raw.replace("x", "");
-      const coefficient =
+      let coefficient =
         coefficientText === "" || coefficientText === "+" ? 1 : Number(coefficientText);
+      // A nested fraction multiplies the literal factor on this term.
+      // Read the actual fraction nodes, not fixed ids or a second coefficient.
+      for (const factor of child.children.map(node)) {
+        if (factor?.kind !== "Frac") continue;
+        const [top, bottom] = factor.children.map(node);
+        if (factor.children.length !== 2 || !top?.value?.trim() || !bottom?.value?.trim() ||
+            top.children.length || bottom.children.length) return { ...QUADRATIC_DEMO.coefficients };
+        const n = Number(top.value);
+        const d = Number(bottom.value);
+        if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return { ...QUADRATIC_DEMO.coefficients };
+        coefficient *= n / d;
+      }
       if (!Number.isFinite(coefficient)) continue;
       if (exponent === 2) coeffs.a += sign * coefficient;
       else if (exponent === 1) coeffs.b += sign * coefficient;
