@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090b" />
+    <meta
+      name="description"
+      content="STAVE is a keyboard-led notation editor whose structural cursor can be heard, felt and inspected with exact coordinates. Local quadratic demo; no accounts or network."
+    />
+    <title>STAVE — notation you can hear</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#editor">Skip to the equation editor</a>
+
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">▚</span>
+        <h1>STAVE</h1>
+      </div>
+      <p class="tagline">Structure you can hear. Not decoration you have to see.</p>
+      <p class="session-note" id="session-note">
+        Local session. No account, no network, nothing leaves this device.
+      </p>
+    </header>
+
+    <div class="app" id="app">
+      <main id="editor" class="workspace" tabindex="-1">
+        <section class="panel panel-equation" aria-labelledby="equation-heading">
+          <div class="panel-head">
+            <h2 id="equation-heading">Equation</h2>
+            <p class="eyebrow" id="equation-status">Quadratic demo</p>
+          </div>
+          <p id="expression-summary" class="expression-summary"></p>
+          <div id="expression" class="expression"></div>
+          <p id="cursor-line" class="cursor-line"></p>
+
+          <form id="value-form" class="value-form" autocomplete="off">
+            <label for="value-input">Selected node value</label>
+            <div class="field-row">
+              <input
+                id="value-input"
+                name="value"
+                type="text"
+                inputmode="text"
+                spellcheck="false"
+                aria-describedby="value-hint"
+              />
+              <button type="submit" class="button">Commit value</button>
+            </div>
+            <p id="value-hint" class="hint">
+              Enter commits. Single-letter shortcuts pause while this field has focus;
+              Escape returns to the equation.
+            </p>
+          </form>
+
+          <div class="insert-row">
+            <label for="kind-select">Insert node</label>
+            <div class="field-row">
+              <select id="kind-select"></select>
+              <button id="insert-button" type="button" class="button">Insert</button>
+              <button id="remove-button" type="button" class="button button-quiet">
+                Remove selected
+              </button>
+            </div>
+          </div>
+
+          <div class="palette-block">
+            <h3 id="palette-heading">Lexicon selector</h3>
+            <p class="hint" id="palette-hint"></p>
+            <div id="palette" class="palette" role="group" aria-labelledby="palette-heading"></div>
+          </div>
+        </section>
+
+        <section class="panel panel-graph" aria-labelledby="graph-heading">
+          <div class="panel-head">
+            <h2 id="graph-heading">Graph and playback</h2>
+            <p class="eyebrow" id="graph-expression"></p>
+          </div>
+          <figure class="graph-figure">
+            <svg
+              id="graph"
+              viewBox="0 0 600 340"
+              role="img"
+              aria-labelledby="graph-title graph-desc"
+            >
+              <title id="graph-title">Quadratic graph</title>
+              <desc id="graph-desc">Graph description loads with the document.</desc>
+              <g id="graph-axes" aria-hidden="true"></g>
+              <g id="graph-segments" aria-hidden="true"></g>
+              <path id="graph-path" fill="none" aria-hidden="true"></path>
+              <g id="graph-points" aria-hidden="true"></g>
+              <g id="graph-marker" aria-hidden="true"></g>
+            </svg>
+            <figcaption id="graph-caption" class="hint"></figcaption>
+          </figure>
+
+          <div class="playback" role="group" aria-label="Sonification controls">
+            <button id="play-button" type="button" class="button button-accent">
+              Play sweep
+            </button>
+            <button id="stop-button" type="button" class="button">Stop</button>
+            <button id="coords-button" type="button" class="button">Speak coordinates</button>
+            <button id="vertex-cue-button" type="button" class="button">Vertex cue</button>
+            <button
+              id="piecewise-button"
+              type="button"
+              class="button"
+              aria-pressed="false"
+            >
+              Piecewise example
+            </button>
+          </div>
+
+          <div class="scrub-row">
+            <label for="scrub">Scrub graph points</label>
+            <input id="scrub" type="range" min="0" max="60" value="0" step="1" />
+            <output id="scrub-output" for="scrub">point 1</output>
+          </div>
+        </section>
+
+        <section
+          class="panel panel-export"
+          id="export-panel"
+          aria-labelledby="export-heading"
+          tabindex="-1"
+        >
+          <div class="panel-head">
+            <h2 id="export-heading">Export</h2>
+            <p class="eyebrow">Handoff, not a screenshot</p>
+          </div>
+          <p class="hint" id="export-hint">
+            Native MathML, LaTeX and linearised alt text come from the same tree. The text is
+            read-only; copy it into your professor's document. Nothing leaves this device.
+          </p>
+          <div class="button-row" role="group" aria-label="Export formats">
+            <button id="export-mathml-button" type="button" class="button">MathML</button>
+            <button id="export-latex-button" type="button" class="button">LaTeX</button>
+            <button id="export-alt-button" type="button" class="button">Alt text</button>
+            <button id="export-copy-button" type="button" class="button button-accent">Copy</button>
+          </div>
+          <label class="visually-hidden" for="export-output">Exported notation text, read only</label>
+          <textarea
+            id="export-output"
+            readonly
+            spellcheck="false"
+            rows="7"
+            aria-describedby="export-hint"
+          ></textarea>
+          <p id="export-status" class="status" aria-live="off">Alt text export ready.</p>
+        </section>
+
+        <section
+          class="panel panel-table"
+          id="coordinate-table"
+          aria-labelledby="table-heading"
+          tabindex="-1"
+        >
+          <div class="panel-head">
+            <h2 id="table-heading">Exact coordinates</h2>
+            <p class="eyebrow">Unrounded values</p>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <caption id="table-caption">
+                Exact coordinates for the current quadratic. Values are shown and spoken
+                without rounding.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Point</th>
+                  <th scope="col">x</th>
+                  <th scope="col">y</th>
+                  <th scope="col"><span class="visually-hidden">Speak</span></th>
+                </tr>
+              </thead>
+              <tbody id="coordinate-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <aside class="sidebar" aria-label="Reading preferences and instructor mirror">
+        <section class="panel" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">Reading and feedback</h2>
+
+          <fieldset>
+            <legend>Announcement mode</legend>
+            <div id="speech-modes" class="choice-list"></div>
+            <p class="hint">
+              One channel speaks at a time. Instrument uses browser speech; screen reader
+              uses a single polite live region; off stays silent.
+            </p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Speech register</legend>
+            <div id="registers" class="choice-list choice-inline"></div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Lexicon pack</legend>
+            <label class="visually-hidden" for="pack-select">Lexicon pack</label>
+            <select id="pack-select"></select>
+            <p class="hint" id="pack-hint"></p>
+          </fieldset>
+
+          <div class="switch-row">
+            <input id="haptics-toggle" type="checkbox" />
+            <label for="haptics-toggle">Haptic cues (visible fallback always shown)</label>
+          </div>
+          <div class="switch-row">
+            <input id="reduced-motion-toggle" type="checkbox" />
+            <label for="reduced-motion-toggle">Reduced motion</label>
+          </div>
+
+          <p id="haptic-chip" class="haptic-chip" aria-hidden="true">no structural cue</p>
+          <p class="hint" id="haptic-support"></p>
+
+          <button id="reset-button" type="button" class="button button-quiet">
+            Reset quadratic demo
+          </button>
+          <p id="status" class="status" aria-live="off"></p>
+          <p id="validation" class="status" aria-live="off"></p>
+          <button id="validation-speak" type="button" class="button button-quiet">
+            Speak validation status
+          </button>
+        </section>
+
+        <section class="panel mirror-panel" aria-labelledby="mirror-heading">
+          <div class="panel-head">
+            <h2 id="mirror-heading">Instructor mirror</h2>
+            <span id="mirror-badge" class="badge">local</span>
+          </div>
+          <p class="hint">
+            A second window renders this document read-only over BroadcastChannel. It never
+            writes back and never uses the network.
+          </p>
+          <div class="button-row">
+            <button id="mirror-open" type="button" class="button">Open mirror window</button>
+            <button id="mirror-show" type="button" class="button button-quiet" aria-expanded="false" aria-controls="mirror-panel">
+              Show preview
+            </button>
+          </div>
+          <div id="mirror-panel" class="mirror-inline" hidden>
+            <p class="eyebrow" id="mirror-headline">Student document</p>
+            <p id="mirror-speech-line" class="mirror-speech"></p>
+            <dl class="mirror-facts">
+              <div><dt>Cursor</dt><dd id="mirror-cursor">—</dd></div>
+              <div><dt>Haptic class</dt><dd id="mirror-haptic">—</dd></div>
+              <div><dt>Validation</dt><dd id="mirror-issues">—</dd></div>
+              <div><dt>Pack</dt><dd id="mirror-pack">—</dd></div>
+              <div><dt>Register</dt><dd id="mirror-register">—</dd></div>
+              <div><dt>Nodes</dt><dd id="mirror-nodes">—</dd></div>
+            </dl>
+            <div id="mirror-surface" class="mirror-surface"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <footer class="site-footer">
+      <p>
+        Quadratic demo: y = x² − 5x + 6, built with TypeScript and native DOM/SVG.
+        Behaviour is verified with automated tests; no screen-reader or user study results
+        are claimed here.
+      </p>
+      <button id="help-open" type="button" class="button button-quiet">Keyboard help (?)</button>
+    </footer>
+
+    <section
+      id="mirror-window"
+      class="mirror-window"
+      aria-labelledby="mirror-window-heading"
+      hidden
+    >
+      <header class="mirror-window-head">
+        <p class="eyebrow">STAVE local instructor mirror</p>
+        <h1 id="mirror-window-heading">Student document — read only</h1>
+        <p id="mirror-wait" class="status">Waiting for the student window on this device…</p>
+      </header>
+      <dl class="mirror-facts">
+        <div><dt>Cursor</dt><dd id="mirror-w-cursor">—</dd></div>
+        <div><dt>Haptic class</dt><dd id="mirror-w-haptic">—</dd></div>
+        <div><dt>Validation</dt><dd id="mirror-w-issues">—</dd></div>
+        <div><dt>Pack</dt><dd id="mirror-w-pack">—</dd></div>
+        <div><dt>Register</dt><dd id="mirror-w-register">—</dd></div>
+        <div><dt>Nodes</dt><dd id="mirror-w-nodes">—</dd></div>
+      </dl>
+      <p id="mirror-w-speech" class="mirror-speech">No announcement yet.</p>
+      <div id="mirror-w-surface" class="mirror-surface"></div>
+      <p class="hint">
+        This view is a local projection of the student's state. It is read-only; close the
+        window to leave the mirror.
+      </p>
+    </section>
+
+    <div id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <dialog id="help-dialog" aria-labelledby="help-heading">
+      <div class="dialog-head">
+        <h2 id="help-heading">Keyboard help</h2>
+        <button id="help-close" type="button" class="button button-quiet">Close</button>
+      </div>
+      <p class="hint">
+        Structural keys work while the equation surface or a graph control has focus and
+        never while typing in a text field. Tab keeps normal focus movement outside the
+        equation surface.
+      </p>
+      <table>
+        <caption>Named keys used by STAVE</caption>
+        <thead>
+          <tr><th scope="col">Keys</th><th scope="col">Action</th></tr>
+        </thead>
+        <tbody id="help-body"></tbody>
+      </table>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

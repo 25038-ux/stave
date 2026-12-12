@@ -1,0 +1,104 @@
+import type { Node, StaveTree } from "../core/types";
+import type { CursorState } from "../core/types";
+import type { Register } from "../core/speech";
+import { compileNode } from "../core/speech";
+import type { ValidationReport } from "../core/validate";
+import { findNode } from "../core/tree";
+
+/** Plain-language descriptions shared by the UI, the mirror and help text. */
+
+const LABEL_WORDS: Record<Node["kind"], string> = {
+  Row: "row",
+  Term: "term",
+  Op: "operator",
+  Group: "group",
+  Frac: "fraction",
+  Sup: "exponent",
+  Sub: "subscript",
+  Root: "root",
+  Func: "function",
+  Delim: "delimiter",
+  Unit: "unit",
+  Vector: "vector",
+  Greek: "Greek letter",
+  Charge: "charge",
+  Arrow: "arrow",
+  State: "state",
+};
+
+export function nodeLabel(node: Node): string {
+  const value = node.value?.trim();
+  return value ? `${LABEL_WORDS[node.kind]} ${value}` : LABEL_WORDS[node.kind];
+}
+
+/** Root-to-node breadcrumb, e.g. "row, term x, exponent 2". */
+export function pathLabel(tree: StaveTree, cursor: CursorState): string {
+  const labels: string[] = [];
+  for (const id of cursor.path) {
+    const node = findNode(tree, id);
+    if (!node) continue;
+    const label = nodeLabel(node);
+    // Structural rows can nest; do not say "row, row".
+    if (labels[labels.length - 1] !== label) labels.push(label);
+  }
+  return labels.join(", ");
+}
+
+/**
+ * One announcement for the focused node. The register comes from the core
+ * speech contract; position text is appended so the tree shape is audible.
+ */
+export function describeCursor(tree: StaveTree, cursor: CursorState, register: Register): string {
+  const node = findNode(tree, cursor.nodeId);
+  if (!node) return "Cursor lost. Press Home or Tab to return to the document.";
+  const speech = compileNode({ kind: node.kind, value: node.value }, register).text;
+  const parent = node.parent ? findNode(tree, node.parent) : undefined;
+  const position =
+    cursor.depth === 0
+      ? "at the root"
+      : `depth ${cursor.depth}, inside ${parent ? nodeLabel(parent) : "unknown"}`;
+  return `${speech}. ${position}. Path: ${pathLabel(tree, cursor)}.`;
+}
+
+export function severityCounts(report: ValidationReport): { errors: number; warnings: number } {
+  let errors = 0;
+  let warnings = 0;
+  for (const issue of report.issues) {
+    if (issue.severity === "error") errors += 1;
+    else warnings += 1;
+  }
+  return { errors, warnings };
+}
+
+/** Short status line; warnings never block authoring. */
+export function validationSummary(report: ValidationReport): string {
+  const { errors, warnings } = severityCounts(report);
+  const errorPart =
+    errors === 0 ? "No structural errors." : `${errors} structural error${errors === 1 ? "" : "s"}.`;
+  if (warnings === 0) return `${errorPart} No warnings.`;
+  const detail = report.issues
+    .filter((issue) => issue.severity === "warning")
+    .map((issue) => issue.accessibleMessage)
+    .join(" ");
+  return `${errorPart} ${warnings} warning${warnings === 1 ? "" : "s"}: ${detail}`;
+}
+
+export type HelpRow = { keys: string; action: string };
+
+/** Kept beside the key handler so help cannot drift from the real shortcuts. */
+export function helpRows(): HelpRow[] {
+  return [
+    { keys: "Left / Right", action: "Previous or next sibling" },
+    { keys: "Up / Down", action: "Parent or first child" },
+    { keys: "Enter", action: "Descend into the first child; commit a value edit" },
+    { keys: "Escape", action: "Level up; stop sonification; leave a text field" },
+    { keys: "Tab / Shift+Tab (equation surface)", action: "Next or previous node in document order; elsewhere Tab moves focus normally" },
+    { keys: "S", action: "Speak the exact coordinates of the selected graph point" },
+    { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
+    { keys: "R", action: "Repeat the current node announcement" },
+    { keys: "M", action: "Show or hide the local instructor mirror" },
+    { keys: "T", action: "Jump to the exact coordinate table" },
+    { keys: "?", action: "Open or close this help panel" },
+    { keys: "Space (in graph controls)", action: "Play or stop the sweep; arrowing scrubs points" },
+  ];
+}

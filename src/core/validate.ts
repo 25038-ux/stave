@@ -1,0 +1,337 @@
+import { NODE_KINDS, type PackId, type StaveTree } from "./types";
+import { findNode, validateTreeInvariants } from "./tree";
+
+/**
+ * Stream A / typed validation. Warnings never block authoring. Structural
+ * errors make a document not `ok`; simulation is disabled separately.
+ */
+
+export const PACK_IDS = ["algebra", "chem", "mech"] as const satisfies readonly PackId[];
+
+export type ValidationSeverity = "error" | "warning";
+
+export type ValidationIssue = {
+  code: string;
+  severity: ValidationSeverity;
+  nodeId?: string;
+  message: string;
+  /** Same content, phrased for a non-blocking announcement. */
+  accessibleMessage: string;
+  meta?: Record<string, unknown>;
+};
+
+export type ValidationReport = {
+  ok: boolean;
+  canSimulate: boolean;
+  issues: ValidationIssue[];
+};
+
+function numericValue(tree: StaveTree, nodeId: string): number | null {
+  const node = findNode(tree, nodeId);
+  if (!node) return null;
+  const raw = node.value ?? (typeof node.meta?.magnitude === "number" ? String(node.meta.magnitude) : "");
+  if (raw.trim() === "") return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Mechanics: a mass must be a finite number greater than zero to simulate.
+ * Any node carrying `meta.quantity === "mass"` counts (a Unit such as `kg`, or
+ * a Term such as "0 kg"). Authoring stays open; the issue is an accessible
+ * warning and `canSimulate` turns false.
+ */
+export function validateMechanics(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  let canSimulate = true;
+  const ids = Object.keys(tree.nodes).sort();
+  for (const id of ids) {
+    const node = tree.nodes[id];
+    if (node.meta?.quantity !== "mass") continue;
+    const mass = numericValue(tree, id);
+    if (mass === null || mass <= 0) {
+      canSimulate = false;
+      issues.push({
+        code: "mech-mass-nonpositive",
+        severity: "warning",
+        nodeId: id,
+        message: "Mass must be greater than zero for simulation.",
+        accessibleMessage:
+          "Mass must be greater than zero to simulate. You can keep editing and fix the mass when ready.",
+        meta: { canSimulate: false, quantity: "mass" },
+      });
+    }
+  }
+  return { ok: true, canSimulate, issues };
+}
+
+function chargeOf(tree: StaveTree, id: string): number | null {
+  const node = findNode(tree, id);
+  if (!node || node.kind !== "Charge") return null;
+  return numericValue(tree, id);
+}
+
+/**
+ * Chemistry: sum the Charge nodes on the left and right groups. A document is
+ * charge-balanced when the net charge of the equation is zero (left + right
+ * totals cancel), which treats left +1 / right -1 as balanced and left +2 /
+ * right -1 as unbalanced. Unbalanced charge is a warning; it never blocks
+ * authoring or export.
+ */
+export function validateChemistry(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  const totals: Record<string, number> = { left: 0, right: 0 };
+  const counts: Record<string, number> = { left: 0, right: 0 };
+  for (const id of Object.keys(tree.nodes).sort()) {
+    const node = tree.nodes[id];
+    if (node.kind !== "Group") continue;
+    const side = node.meta?.side;
+    if (side !== "left" && side !== "right") continue;
+    const stack = [...node.children];
+    while (stack.length > 0) {
+      const childId = stack.pop() as string;
+      const child = findNode(tree, childId);
+      if (!child) continue;
+      const charge = chargeOf(tree, childId);
+      if (charge !== null) {
+        totals[side] += charge;
+        counts[side] += 1;
+      }
+      stack.push(...child.children);
+    }
+  }
+  const net = totals.left + totals.right;
+  if ((counts.left > 0 || counts.right > 0) && net !== 0) {
+    issues.push({
+      code: "chem-charge-unbalanced",
+      severity: "warning",
+      message: `Charge is unbalanced: left ${totals.left}, right ${totals.right}, net ${net}.`,
+      accessibleMessage:
+        "Charge is unbalanced between the two sides. This is a warning; keep editing or export anyway.",
+      meta: { left: totals.left, right: totals.right, net },
+    });
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
+/** Mechanics units: warn when a declared dimension differs from the expected one. */
+export function validateUnits(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  for (const id of Object.keys(tree.nodes).sort()) {
+    const node = tree.nodes[id];
+    if (node.kind !== "Unit") continue;
+    const dimension = node.meta?.dimension;
+    const expected = node.meta?.expectedDimension;
+    if (typeof dimension !== "string" || typeof expected !== "string") continue;
+    if (dimension === expected) continue;
+    issues.push({
+      code: "unit-dimension-mismatch",
+      severity: "warning",
+      nodeId: id,
+      message: `Unit dimension ${dimension} does not match expected ${expected}.`,
+      accessibleMessage: `Unit dimension ${dimension} differs from the expected ${expected}. This is a warning; you can keep editing.`,
+      meta: { dimension, expectedDimension: expected },
+    });
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
+/**
+ * Engineering-notes correction for A2: arbitrary nesting cannot guarantee a
+ * constant five-key path to every node, so the MVP publishes a maximum fixture
+ * depth and announces (never silently blocks) documents that exceed it.
+ */
+export const DEMO_MAX_DEPTH = 4;
+
+export function validateDepthBound(tree: StaveTree, maxDepth: number = DEMO_MAX_DEPTH): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  for (const id of Object.keys(tree.nodes).sort()) {
+    let depth = 0;
+    let current: string | undefined = tree.nodes[id]?.parent ?? undefined;
+    const seen = new Set<string>([id]);
+    while (current !== undefined && !seen.has(current)) {
+      seen.add(current);
+      depth += 1;
+      current = tree.nodes[current]?.parent ?? undefined;
+    }
+    if (depth > maxDepth) {
+      issues.push({
+        code: "depth-beyond-bound",
+        severity: "warning",
+        nodeId: id,
+        message: `Node is at depth ${depth}, beyond the published bound of ${maxDepth}.`,
+        accessibleMessage: `This node is deeper than the published navigation bound of ${maxDepth} levels. It is still reachable by direct search; deeper documents may need more cursor moves.`,
+        meta: { depth, maxDepth },
+      });
+    }
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
+function usesPack(tree: StaveTree, pack: PackId): boolean {
+  return Object.values(tree.nodes).some((node) => node.pack === pack);
+}
+
+/**
+ * Full document report: structural errors first, then chemistry, mechanics and
+ * unit warnings. `ok` ignores warnings so authoring is never blocked.
+ */
+export function validateDocument(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  const invariants = validateTreeInvariants(tree);
+  for (const error of invariants.errors) {
+    issues.push({
+      code: `tree-${error.code}`,
+      severity: "error",
+      nodeId: error.nodeId,
+      message: `Tree ${error.code}: ${error.detail}.`,
+      accessibleMessage: `Structure error: ${error.detail}. Fix this before export.`,
+    });
+  }
+  issues.push(...validateDepthBound(tree).issues);
+  if (usesPack(tree, "chem")) issues.push(...validateChemistry(tree).issues);
+  if (usesPack(tree, "mech")) {
+    issues.push(...validateMechanics(tree).issues);
+    issues.push(...validateUnits(tree).issues);
+  }
+  const ok = issues.every((issue) => issue.severity !== "error");
+  const canSimulate =
+    !usesPack(tree, "mech") || validateMechanics(tree).canSimulate;
+  return { ok, canSimulate, issues };
+}
+
+/** Data-only lexicon pack. Adding a pack must not add engine branches. */
+export type PackSymbol = {
+  token: string;
+  speech: string;
+  kind: string;
+  hapticClass: string;
+  meta?: Record<string, unknown>;
+};
+
+export type LexiconPack = {
+  id: string;
+  label: string;
+  symbols: PackSymbol[];
+  speechTemplates: Partial<Record<string, string>>;
+  hapticClass: string;
+  sonifyRelevance: { trend: boolean; precision: boolean };
+};
+
+export type PackIssueCode =
+  | "pack-id"
+  | "pack-symbols"
+  | "pack-symbol"
+  | "pack-speech-template"
+  | "pack-haptic-class"
+  | "pack-sonify";
+
+export type PackIssue = { code: PackIssueCode; message: string; path?: string };
+export type PackValidation = { ok: boolean; pack?: LexiconPack; issues: PackIssue[] };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/**
+ * Validate one pack from JSON. The three built-in packs must cover all sixteen
+ * node kinds; an additional data-only pack may cover a subset. Invalid input
+ * yields typed issues instead of throwing.
+ */
+export function validatePack(input: unknown): PackValidation {
+  const issues: PackIssue[] = [];
+  if (!isRecord(input)) {
+    return { ok: false, issues: [{ code: "pack-id", message: "Pack must be an object." }] };
+  }
+  const id = input.id;
+  if (!isNonEmptyString(id)) {
+    issues.push({ code: "pack-id", message: "Pack id must be a non-empty string." });
+  }
+  const label = input.label;
+  if (!isNonEmptyString(label)) {
+    issues.push({ code: "pack-id", message: "Pack label must be a non-empty string." });
+  }
+
+  const symbols: PackSymbol[] = [];
+  if (!Array.isArray(input.symbols) || input.symbols.length === 0) {
+    issues.push({ code: "pack-symbols", message: "Pack symbols must be a non-empty array." });
+  } else {
+    input.symbols.forEach((entry, index) => {
+      const path = `symbols[${index}]`;
+      if (!isRecord(entry)) {
+        issues.push({ code: "pack-symbol", message: `${path} must be an object.`, path });
+        return;
+      }
+      const validKind = isNonEmptyString(entry.kind) && (NODE_KINDS as readonly string[]).includes(entry.kind);
+      if (!isNonEmptyString(entry.token) || !isNonEmptyString(entry.speech) || !validKind || !isNonEmptyString(entry.hapticClass)) {
+        issues.push({
+          code: "pack-symbol",
+          message: `${path} needs token, speech, a valid kind and hapticClass.`,
+          path,
+        });
+        return;
+      }
+      symbols.push({
+        token: entry.token as string,
+        speech: entry.speech as string,
+        kind: entry.kind as string,
+        hapticClass: entry.hapticClass as string,
+        ...(isRecord(entry.meta) ? { meta: entry.meta } : {}),
+      });
+    });
+  }
+
+  const templates: Partial<Record<string, string>> = {};
+  if (!isRecord(input.speechTemplates)) {
+    issues.push({ code: "pack-speech-template", message: "speechTemplates must be an object." });
+  } else {
+    for (const [kind, text] of Object.entries(input.speechTemplates)) {
+      if (!(NODE_KINDS as readonly string[]).includes(kind) || !isNonEmptyString(text)) {
+        issues.push({
+          code: "pack-speech-template",
+          message: `Invalid speech template for ${kind}.`,
+          path: `speechTemplates.${kind}`,
+        });
+        continue;
+      }
+      templates[kind] = text;
+    }
+    const builtIn = isNonEmptyString(id) && (PACK_IDS as readonly string[]).includes(id);
+    if (builtIn) {
+      for (const kind of NODE_KINDS) {
+        if (!isNonEmptyString(templates[kind])) {
+          issues.push({
+            code: "pack-speech-template",
+            message: `Built-in pack ${id} is missing the ${kind} template.`,
+            path: `speechTemplates.${kind}`,
+          });
+        }
+      }
+    }
+  }
+
+  if (!isNonEmptyString(input.hapticClass)) {
+    issues.push({ code: "pack-haptic-class", message: "Pack hapticClass must be a non-empty string." });
+  }
+  const sonify = input.sonifyRelevance;
+  const validSonify = isRecord(sonify) && typeof sonify.trend === "boolean" && typeof sonify.precision === "boolean";
+  if (!validSonify) {
+    issues.push({ code: "pack-sonify", message: "sonifyRelevance needs boolean trend and precision." });
+  }
+
+  if (issues.length > 0) return { ok: false, issues };
+  const relevance = sonify as { trend: boolean; precision: boolean };
+  const pack: LexiconPack = {
+    id: id as string,
+    label: label as string,
+    symbols,
+    speechTemplates: templates,
+    hapticClass: input.hapticClass as string,
+    sonifyRelevance: { trend: relevance.trend, precision: relevance.precision },
+  };
+  return { ok: true, pack, issues };
+}

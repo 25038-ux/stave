@@ -1,0 +1,32 @@
+{
+  "id": "mech",
+  "label": "Mechanics",
+  "symbols": [
+    { "token": "m", "speech": "mass", "kind": "Term", "hapticClass": "term" },
+    { "token": "F", "speech": "force", "kind": "Vector", "hapticClass": "vector" },
+    { "token": "a", "speech": "acceleration", "kind": "Term", "hapticClass": "term" },
+    { "token": "v", "speech": "velocity", "kind": "Vector", "hapticClass": "vector" },
+    { "token": "kg", "speech": "kilograms", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "m/s", "speech": "metres per second", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "m/s^2", "speech": "metres per second squared", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "N", "speech": "newtons", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "=", "speech": "equals", "kind": "Op", "hapticClass": "operator" },
+    { "token": "-", "speech": "minus", "kind": "Op", "hapticClass": "operator" },
+    { "token": "^", "speech": "exponent", "kind": "Sup", "hapticClass": "sup" },
+    { "token": "(", "speech": "open paren", "kind": "Group", "hapticClass": "group" },
+    { "token": ")", "speech": "close paren", "kind": "Delim", "hapticClass": "delim" },
+    { "token": "theta", "speech": "theta", "kind": "Greek", "hapticClass": "greek" },
+    { "token": "s", "speech": "seconds", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "J", "speech": "joules", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "9.81", "speech": "nine point eight one", "kind": "Term", "hapticClass": "term" }
+  ],
+  "speechTemplates": {
+    "Row": "expression", "Term": "term {value}", "Op": "operator {value}", "Group": "group begins",
+    "Frac": "fraction", "Sup": "exponent", "Sub": "subscript", "Root": "root",
+    "Func": "function {value}", "Delim": "delimiter {value}", "Unit": "unit {value}",
+    "Vector": "vector {value}", "Greek": "greek {value}", "Charge": "charge {value}",
+    "Arrow": "arrow {value}", "State": "state {value}"
+  },
+  "hapticClass": "vector",
+  "sonifyRelevance": { "trend": true, "precision": true }
+}

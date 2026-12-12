@@ -1,0 +1,281 @@
+import type { NodeKind, PackId, StaveTree } from "../core/types";
+import type { AnnouncementMode, Register } from "../core/speech";
+import { HAPTIC_PATTERNS } from "../core/haptic";
+import type { HapticClass } from "../core/haptic";
+import {
+  QUADRATIC_DEMO,
+  coordinateRows,
+  readQuadraticFromTree,
+  sampleQuadratic,
+} from "./graph";
+import type { CoordinateRow, GraphPoint, QuadraticCoefficients } from "./graph";
+import { nodeLabel } from "./describe";
+import type { MirrorMessage } from "./state";
+
+/**
+ * DOM-free view model for the Surface. Everything here is deterministic data
+ * that the DOM layer renders; it is unit tested without a browser so the
+ * interface copy, exact coordinates and projection cannot silently drift.
+ */
+
+export type Option<T extends string> = { value: T; label: string; hint: string };
+
+export const PACK_OPTIONS: Option<PackId>[] = [
+  {
+    value: "algebra",
+    label: "Algebra",
+    hint: "Terms, operators, fractions, exponents and roots.",
+  },
+  {
+    value: "chem",
+    label: "Chemistry",
+    hint: "Elements, reaction arrows, charges and phase states.",
+  },
+  {
+    value: "mech",
+    label: "Mechanics",
+    hint: "Vectors, units and force quantities.",
+  },
+];
+
+export const REGISTER_OPTIONS: Option<Register>[] = [
+  { value: "terse", label: "Terse", hint: "Short structural words at the fastest rate." },
+  { value: "standard", label: "Standard", hint: "ClearSpeak-derived default register." },
+  { value: "verbose", label: "Verbose", hint: "Full structural phrases for learning the tree." },
+];
+
+export const SPEECH_MODE_OPTIONS: Option<AnnouncementMode>[] = [
+  {
+    value: "instrument",
+    label: "Instrument voice",
+    hint: "STAVE speaks every move through the browser voice. One channel owns speech.",
+  },
+  {
+    value: "screen-reader",
+    label: "Screen reader",
+    hint: "Announcements go to a polite live region; STAVE speech stays silent to avoid echo.",
+  },
+  {
+    value: "off",
+    label: "Silent",
+    hint: "No spoken announcements. Visual status and haptics remain.",
+  },
+];
+
+export const INSERTABLE_KINDS: { value: NodeKind; label: string }[] = [
+  { value: "Term", label: "Term" },
+  { value: "Op", label: "Operator" },
+  { value: "Group", label: "Group" },
+  { value: "Frac", label: "Fraction" },
+  { value: "Sup", label: "Superscript" },
+  { value: "Sub", label: "Subscript" },
+  { value: "Root", label: "Root" },
+  { value: "Func", label: "Function" },
+  { value: "Delim", label: "Delimiter" },
+  { value: "Unit", label: "Unit" },
+  { value: "Vector", label: "Vector" },
+  { value: "Greek", label: "Greek letter" },
+  { value: "Charge", label: "Charge" },
+  { value: "Arrow", label: "Arrow" },
+  { value: "State", label: "State" },
+  { value: "Row", label: "Row" },
+];
+
+/** Exact number text: no rounding, no negative zero, no NaN leaking to the DOM. */
+export function formatExact(value: number): string {
+  if (!Number.isFinite(value)) return "undefined";
+  if (Object.is(value, -0)) return "0";
+  return String(value);
+}
+
+export type CoordinateTableRow = {
+  id: string;
+  label: string;
+  x: string;
+  y: string;
+  speech: string;
+};
+
+export function coordinateTable(
+  coefficients: QuadraticCoefficients = QUADRATIC_DEMO.coefficients,
+): CoordinateTableRow[] {
+  return coordinateRows(coefficients).map((row: CoordinateRow, index: number) => ({
+    id: `coordinate-${index + 1}`,
+    label: row.label,
+    x: formatExact(row.x),
+    y: formatExact(row.y),
+    speech: `${row.label}: x equals ${formatExact(row.x)}, y equals ${formatExact(row.y)}`,
+  }));
+}
+
+/** Human-readable polynomial. ASCII minus keeps speech and copy predictable. */
+export function formatQuadratic(coeffs: QuadraticCoefficients): string {
+  const parts: string[] = [];
+  if (coeffs.a !== 0) {
+    const magnitude = Math.abs(coeffs.a);
+    const body = magnitude === 1 ? "x²" : `${formatExact(magnitude)}x²`;
+    parts.push(coeffs.a < 0 ? `-${body}` : body);
+  }
+  if (coeffs.b !== 0) {
+    const magnitude = Math.abs(coeffs.b);
+    const body = magnitude === 1 ? "x" : `${formatExact(magnitude)}x`;
+    parts.push(`${coeffs.b < 0 ? "-" : "+"} ${body}`);
+  }
+  if (coeffs.c !== 0 || parts.length === 0) {
+    const magnitude = formatExact(Math.abs(coeffs.c));
+    parts.push(
+      parts.length === 0
+        ? coeffs.c < 0
+          ? `-${magnitude}`
+          : magnitude
+        : `${coeffs.c < 0 ? "-" : "+"} ${magnitude}`,
+    );
+  }
+  return `y = ${parts.join(" ")}`;
+}
+
+export type Viewport = { xMin: number; xMax: number; yMin: number; yMax: number };
+export type Size = { width: number; height: number; padding?: number };
+
+/** Padded viewport; flat or empty data expands to a usable 2-unit box. */
+export function viewportFor(points: GraphPoint[], padRatio = 0.08): Viewport {
+  const finite = points.filter(
+    (point) => Number.isFinite(point.x) && Number.isFinite(point.y),
+  );
+  if (finite.length === 0) return { xMin: -1, xMax: 1, yMin: -1, yMax: 1 };
+  const xs = finite.map((point) => point.x);
+  const ys = finite.map((point) => point.y);
+  let xMin = Math.min(...xs);
+  let xMax = Math.max(...xs);
+  let yMin = Math.min(...ys);
+  let yMax = Math.max(...ys);
+  const padX = xMax === xMin ? 1 : (xMax - xMin) * padRatio;
+  const padY = yMax === yMin ? 1 : (yMax - yMin) * padRatio;
+  xMin -= padX;
+  xMax += padX;
+  yMin -= padY;
+  yMax += padY;
+  return { xMin, xMax, yMin, yMax };
+}
+
+/** Linear map from maths coordinates to SVG pixels (y axis inverted). */
+export function projectPoint(point: GraphPoint, viewport: Viewport, size: Size): { x: number; y: number } {
+  const padding = size.padding ?? 24;
+  const innerWidth = Math.max(1, size.width - padding * 2);
+  const innerHeight = Math.max(1, size.height - padding * 2);
+  const spanX = viewport.xMax - viewport.xMin || 1;
+  const spanY = viewport.yMax - viewport.yMin || 1;
+  return {
+    x: round2(padding + ((point.x - viewport.xMin) / spanX) * innerWidth),
+    y: round2(size.height - padding - ((point.y - viewport.yMin) / spanY) * innerHeight),
+  };
+}
+
+/** SVG path for a series drawn with the same viewport as the markers. */
+export function seriesPath(points: GraphPoint[], viewport: Viewport, size: Size): string {
+  return points
+    .map((point, index) => {
+      const projected = projectPoint(point, viewport, size);
+      return `${index === 0 ? "M" : "L"} ${projected.x} ${projected.y}`;
+    })
+    .join(" ");
+}
+
+export type AxisPositions = {
+  /** Pixel x of the vertical y-axis, or null when x = 0 is off-canvas. */
+  verticalX: number | null;
+  /** Pixel y of the horizontal x-axis, or null when y = 0 is off-canvas. */
+  horizontalY: number | null;
+};
+
+export function axisPositions(viewport: Viewport, size: Size): AxisPositions {
+  const padding = size.padding ?? 24;
+  const zeroX = projectPoint({ x: 0, y: viewport.yMin }, viewport, size).x;
+  const zeroY = projectPoint({ x: viewport.xMin, y: 0 }, viewport, size).y;
+  return {
+    verticalX: zeroX >= padding && zeroX <= size.width - padding ? zeroX : null,
+    horizontalY: zeroY >= padding && zeroY <= size.height - padding ? zeroY : null,
+  };
+}
+
+export type GraphModel = {
+  coefficients: QuadraticCoefficients;
+  expression: string;
+  points: GraphPoint[];
+  coordinateRows: CoordinateRow[];
+  viewport: Viewport;
+  size: Size;
+};
+
+/**
+ * Graph view model for the current tree. Coefficients come from
+ * readQuadraticFromTree, which falls back to the demo when the document is not
+ * a quadratic; the UI states that fallback rather than pretending.
+ */
+export function buildGraphModel(
+  tree: StaveTree,
+  size: Size = { width: 600, height: 340, padding: 30 },
+): GraphModel {
+  const coefficients = readQuadraticFromTree(tree);
+  const rows = coordinateRows(coefficients);
+  const vertex = rows.find((row) => row.label === "Vertex") ?? { x: 0, y: coefficients.c };
+  const span = Math.max(2, Math.abs(vertex.x) + 2);
+  const points = sampleQuadratic(coefficients, {
+    xMin: vertex.x - span,
+    xMax: vertex.x + span,
+    count: 61,
+  });
+  const viewport = viewportFor(
+    [...points, ...rows.map((row) => ({ x: row.x, y: row.y }))],
+    0.06,
+  );
+  return {
+    coefficients,
+    expression: formatQuadratic(coefficients),
+    points,
+    coordinateRows: rows,
+    viewport,
+    size,
+  };
+}
+
+export function hapticClassLabel(value: string): string {
+  if (Object.prototype.hasOwnProperty.call(HAPTIC_PATTERNS, value)) {
+    return HAPTIC_PATTERNS[value as HapticClass].label;
+  }
+  return "no structural cue";
+}
+
+export type MirrorSnapshot = {
+  headline: string;
+  speechLine: string;
+  cursorLabel: string;
+  hapticLabel: string;
+  issueLabel: string;
+  nodeCount: number;
+  packLabel: string;
+  registerLabel: string;
+};
+
+/** Read-only projection of a received mirror message for the instructor view. */
+export function mirrorSnapshotModel(message: MirrorMessage): MirrorSnapshot {
+  const node = message.tree.nodes[message.cursorId];
+  const issues = Math.max(0, Math.floor(message.issueCount));
+  const pack = PACK_OPTIONS.find((option) => option.value === message.pack);
+  const register = REGISTER_OPTIONS.find((option) => option.value === message.register);
+  return {
+    headline: "Student document",
+    speechLine: message.speechLine,
+    cursorLabel: node ? nodeLabel(node) : "selection unavailable",
+    hapticLabel: hapticClassLabel(message.hapticClass),
+    issueLabel:
+      issues === 0 ? "No issues" : `${issues} issue${issues === 1 ? "" : "s"} (warnings never block)`,
+    nodeCount: Object.keys(message.tree.nodes).length,
+    packLabel: pack?.label ?? message.pack,
+    registerLabel: register?.label ?? message.register,
+  };
+}
+
+function round2(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
+}

@@ -1,0 +1,32 @@
+{
+  "id": "algebra",
+  "label": "Algebra",
+  "symbols": [
+    { "token": "x", "speech": "x", "kind": "Term", "hapticClass": "term" },
+    { "token": "2", "speech": "two", "kind": "Term", "hapticClass": "term" },
+    { "token": "-", "speech": "minus", "kind": "Op", "hapticClass": "operator" },
+    { "token": "+", "speech": "plus", "kind": "Op", "hapticClass": "operator" },
+    { "token": "=", "speech": "equals", "kind": "Op", "hapticClass": "operator" },
+    { "token": "/", "speech": "fraction", "kind": "Frac", "hapticClass": "frac" },
+    { "token": "^", "speech": "exponent", "kind": "Sup", "hapticClass": "sup" },
+    { "token": "_", "speech": "subscript", "kind": "Sub", "hapticClass": "sub" },
+    { "token": "(", "speech": "open paren", "kind": "Group", "hapticClass": "group" },
+    { "token": ")", "speech": "close paren", "kind": "Delim", "hapticClass": "delim" },
+    { "token": "sqrt", "speech": "square root", "kind": "Root", "hapticClass": "root" },
+    { "token": "f", "speech": "function f", "kind": "Func", "hapticClass": "function" },
+    { "token": "alpha", "speech": "alpha", "kind": "Greek", "hapticClass": "greek" },
+    { "token": "deg", "speech": "degrees", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "5", "speech": "five", "kind": "Term", "hapticClass": "term" },
+    { "token": "6", "speech": "six", "kind": "Term", "hapticClass": "term" },
+    { "token": "0", "speech": "zero", "kind": "Term", "hapticClass": "term" }
+  ],
+  "speechTemplates": {
+    "Row": "row", "Term": "term {value}", "Op": "operator {value}", "Group": "open paren",
+    "Frac": "numerator", "Sup": "exponent", "Sub": "subscript", "Root": "square root",
+    "Func": "function {value}", "Delim": "delimiter {value}", "Unit": "unit {value}",
+    "Vector": "vector {value}", "Greek": "greek {value}", "Charge": "charge {value}",
+    "Arrow": "arrow {value}", "State": "state {value}"
+  },
+  "hapticClass": "term",
+  "sonifyRelevance": { "trend": true, "precision": true }
+}

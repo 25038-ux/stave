@@ -1,0 +1,140 @@
+import {
+  REGISTER_RATE,
+  SpeechPlayer,
+  createBrowserSpeechAdapter,
+  routeAnnouncement,
+} from "../core/speech";
+import type { AnnouncementMode, Register } from "../core/speech";
+import { detectHapticSupport, hapticForClass, triggerHaptic } from "../core/haptic";
+import type { HapticClass, VibrationNavigator } from "../core/haptic";
+import { SonificationPlayer } from "../core/sonify";
+import type { Tone } from "../core/sonify";
+import { createWebAudioPlayer } from "./audio";
+import type { TonePlayerHandle } from "./audio";
+
+/**
+ * Presentation gateway for speech, sonification and haptics. Exactly one
+ * channel speaks per announcement (see core routeAnnouncement), so a live
+ * region and the instrument voice never echo each other.
+ */
+
+export type PresenterOptions = {
+  mode: AnnouncementMode;
+  register: Register;
+  haptics: boolean;
+  announcer: HTMLElement;
+  status: HTMLElement;
+  hapticChip: HTMLElement;
+  navigatorLike?: { vibrate?: unknown } | null;
+  speech?: SpeechPlayer;
+  tonePlayer?: TonePlayerHandle;
+};
+
+export class Presenter {
+  private speech: SpeechPlayer;
+  private readonly tonePlayer: TonePlayerHandle;
+  private readonly sonify: SonificationPlayer;
+  private readonly navigatorLike: { vibrate?: unknown } | null;
+  mode: AnnouncementMode;
+  register: Register;
+  haptics: boolean;
+  vibrationSupported: boolean;
+
+  constructor(private readonly options: PresenterOptions) {
+    this.mode = options.mode;
+    this.register = options.register;
+    this.haptics = options.haptics;
+    this.navigatorLike =
+      options.navigatorLike !== undefined
+        ? options.navigatorLike
+        : typeof navigator === "undefined"
+          ? null
+          : navigator;
+    this.vibrationSupported = detectHapticSupport(this.navigatorLike).available;
+    this.speech = options.speech ?? new SpeechPlayer(createBrowserSpeechAdapter());
+    this.tonePlayer = options.tonePlayer ?? createWebAudioPlayer();
+    this.sonify = new SonificationPlayer(this.tonePlayer);
+    this.applyLiveMode();
+  }
+
+  /** Only the active channel owns cursor announcements. */
+  announce(text: string, haptic: HapticClass | null = null): void {
+    const route = routeAnnouncement(this.mode, text);
+    if (route.browserSpeechText) {
+      this.speech.cancel();
+      this.speech.enqueue({
+        text: route.browserSpeechText,
+        pitch: 1,
+        rate: REGISTER_RATE[this.register],
+        gapAfterMs: 0,
+      });
+    }
+    if (route.liveRegionText) {
+      this.options.announcer.textContent = "";
+      setTimeout(() => {
+        this.options.announcer.textContent = route.liveRegionText ?? "";
+      }, 20);
+    }
+    if (haptic) this.haptic(haptic);
+  }
+
+  /** Visible fallback runs even when the platform cannot vibrate. */
+  haptic(cls: HapticClass): void {
+    const cue = hapticForClass(cls);
+    const fired = triggerHaptic(
+      cls,
+      this.navigatorLike as VibrationNavigator | null,
+      this.haptics,
+    );
+    const chip = this.options.hapticChip;
+    chip.textContent = `${cue.fallback.glyph} ${cue.fallback.text}${
+      fired ? "" : this.vibrationSupported ? " (haptics off)" : " (visual fallback)"
+    }`;
+    chip.dataset.active = "true";
+    window.setTimeout(() => {
+      delete chip.dataset.active;
+    }, 320);
+  }
+
+  setMode(mode: AnnouncementMode): void {
+    this.mode = mode;
+    if (mode !== "instrument") this.speech.cancel();
+    this.applyLiveMode();
+  }
+
+  setRegister(register: Register): void {
+    this.register = register;
+  }
+
+  setHaptics(enabled: boolean): void {
+    this.haptics = enabled;
+  }
+
+  status(text: string): void {
+    this.options.status.textContent = text;
+  }
+
+  play(tones: Tone[]): Promise<number> {
+    return this.sonify.playSeries(tones);
+  }
+
+  async stop(): Promise<void> {
+    this.sonify.stop();
+  }
+
+  private applyLiveMode(): void {
+    // Exactly one live region exists. The status line is visible text only, so
+    // it cannot compete with the announcer or the instrument voice.
+    this.options.announcer.setAttribute(
+      "aria-live",
+      this.mode === "screen-reader" ? "polite" : "off",
+    );
+    this.options.status.setAttribute("aria-live", "off");
+  }
+
+  destroy(): void {
+    this.speech.cancel();
+    void this.sonify.stop();
+    this.tonePlayer.close();
+  }
+}

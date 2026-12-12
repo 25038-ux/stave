@@ -1,0 +1,331 @@
+import type { Node, NodeKind, PackId, StaveTree } from "./types";
+
+/**
+ * Stream A / core tree. All functions are pure and deterministic: they never
+ * mutate their inputs. `StaveTree` is the shared contract shape from types.ts.
+ */
+
+export type NodeInit = {
+  id: string;
+  kind: NodeKind;
+  pack: PackId;
+  value?: string;
+  meta?: Record<string, unknown>;
+};
+
+export type TreeIssueCode =
+  | "root-missing"
+  | "root-parent"
+  | "missing-child"
+  | "missing-parent"
+  | "duplicate-child"
+  | "parent-mismatch"
+  | "orphan-node"
+  | "cycle";
+
+export type TreeIssue = { code: TreeIssueCode; nodeId: string; detail: string };
+export type TreeInvariants = { ok: boolean; errors: TreeIssue[] };
+
+/** Create a tree containing only a root node (parent null, no children). */
+export function createTree(init: NodeInit): StaveTree {
+  const root: Node = {
+    id: init.id,
+    kind: init.kind,
+    parent: null,
+    children: [],
+    pack: init.pack,
+    ...(init.value === undefined ? {} : { value: init.value }),
+    ...(init.meta === undefined ? {} : { meta: init.meta }),
+  };
+  return { root: root.id, nodes: { [root.id]: root } };
+}
+
+/**
+ * Deterministic, collision-free id for authoring: `<kind>-<n>` using the
+ * lowest unused n. The same tree always yields the same id, so ids inserted
+ * from the keyboard stay stable across reloads of the same document.
+ */
+export function makeNodeId(tree: StaveTree, kind: NodeKind): string {
+  const prefix = kind.toLowerCase();
+  let n = 1;
+  while (findNode(tree, `${prefix}-${n}`)) n += 1;
+  return `${prefix}-${n}`;
+}
+
+/** Return the node for `id`, or undefined when it is absent. */
+export function findNode(tree: StaveTree, id: string): Node | undefined {
+  return Object.prototype.hasOwnProperty.call(tree.nodes, id) ? tree.nodes[id] : undefined;
+}
+
+/**
+ * Insert `init` as the last child of `parentId` and return a new tree.
+ * Throws on duplicate ids and unknown parents.
+ */
+export function insertChild(tree: StaveTree, parentId: string, init: NodeInit): StaveTree {
+  if (findNode(tree, init.id)) throw new Error(`duplicate node id: ${init.id}`);
+  if (!findNode(tree, parentId)) throw new Error(`unknown parent: ${parentId}`);
+  const parent = tree.nodes[parentId];
+  const node: Node = {
+    id: init.id,
+    kind: init.kind,
+    parent: parentId,
+    children: [],
+    pack: init.pack,
+    ...(init.value === undefined ? {} : { value: init.value }),
+    ...(init.meta === undefined ? {} : { meta: init.meta }),
+  };
+  return {
+    root: tree.root,
+    nodes: {
+      ...tree.nodes,
+      [parentId]: { ...parent, children: [...parent.children, node.id] },
+      [node.id]: node,
+    },
+  };
+}
+
+/** Root-to-node id path. Throws for an unknown id. */
+export function getPath(tree: StaveTree, id: string): string[] {
+  if (!findNode(tree, id)) throw new Error(`unknown node: ${id}`);
+  const path: string[] = [];
+  const seen = new Set<string>();
+  let current: string | null = id;
+  while (current !== null) {
+    if (seen.has(current)) throw new Error(`cycle in path at node: ${current}`);
+    seen.add(current);
+    path.unshift(current);
+    const node: Node | undefined = findNode(tree, current);
+    if (!node) throw new Error(`unknown node in path: ${current}`);
+    current = node.parent;
+  }
+  return path;
+}
+
+/** Depth is path length minus one; the root is depth 0. */
+export function getDepth(tree: StaveTree, id: string): number {
+  return getPath(tree, id).length - 1;
+}
+
+/** Ids of the node and its immediate siblings; the root is its own sibling. */
+export function siblingsOf(tree: StaveTree, id: string): string[] {
+  const node = findNode(tree, id);
+  if (!node) throw new Error(`unknown node: ${id}`);
+  if (node.parent === null) return [node.id];
+  return [...tree.nodes[node.parent].children];
+}
+
+/** True when `ancestorId` is a strict ancestor of `descendantId`. */
+export function isAncestor(tree: StaveTree, ancestorId: string, descendantId: string): boolean {
+  const path = getPath(tree, descendantId);
+  return path.slice(0, -1).includes(ancestorId);
+}
+
+/**
+ * Remove `id` and its whole subtree; returns a new tree. Removing the root is
+ * rejected because the contract requires exactly one parentless root.
+ */
+export function removeNode(tree: StaveTree, id: string): StaveTree {
+  if (id === tree.root) throw new Error("cannot remove the root node");
+  const node = findNode(tree, id);
+  if (!node) return tree;
+  const doomed = new Set<string>();
+  const stack = [id];
+  while (stack.length > 0) {
+    const current = stack.pop() as string;
+    if (doomed.has(current)) continue;
+    doomed.add(current);
+    const found = findNode(tree, current);
+    if (found) stack.push(...found.children);
+  }
+  const nodes: Record<string, Node> = {};
+  for (const [key, value] of Object.entries(tree.nodes)) {
+    if (!doomed.has(key)) nodes[key] = value;
+  }
+  if (node.parent !== null) {
+    nodes[node.parent] = {
+      ...nodes[node.parent],
+      children: nodes[node.parent].children.filter((child) => child !== id),
+    };
+  }
+  return { root: tree.root, nodes };
+}
+
+/**
+ * Move a subtree under a new parent. Rejects cycles (a node cannot become its
+ * own descendant) and root moves, since the root must stay parentless.
+ */
+export function reparentNode(tree: StaveTree, id: string, newParentId: string): StaveTree {
+  const node = findNode(tree, id);
+  if (!node) throw new Error(`unknown node: ${id}`);
+  if (!findNode(tree, newParentId)) throw new Error(`unknown parent: ${newParentId}`);
+  if (id === newParentId || isAncestor(tree, id, newParentId)) {
+    throw new Error(`cycle: ${newParentId} is inside the subtree of ${id}`);
+  }
+  if (id === tree.root) throw new Error("cannot reparent the root node");
+  const oldParentId = node.parent;
+  if (oldParentId === null) throw new Error(`node has no parent: ${id}`);
+  return {
+    root: tree.root,
+    nodes: {
+      ...tree.nodes,
+      [oldParentId]: {
+        ...tree.nodes[oldParentId],
+        children: tree.nodes[oldParentId].children.filter((child) => child !== id),
+      },
+      [newParentId]: {
+        ...tree.nodes[newParentId],
+        children: [...tree.nodes[newParentId].children, id],
+      },
+      [id]: { ...node, parent: newParentId },
+    },
+  };
+}
+
+/**
+ * Check every structural invariant instead of trusting the stored shape:
+ * one root, bidirectional parent/child links, no duplicates, reachability and
+ * acyclicity. Returns all typed issues in deterministic id order.
+ */
+export function validateTreeInvariants(tree: StaveTree): TreeInvariants {
+  const errors: TreeIssue[] = [];
+  const root = findNode(tree, tree.root);
+  if (!root) {
+    errors.push({ code: "root-missing", nodeId: tree.root, detail: "root id has no node" });
+    return { ok: false, errors };
+  }
+  if (root.parent !== null) {
+    errors.push({ code: "root-parent", nodeId: root.id, detail: "root must have parent null" });
+  }
+  const ids = Object.keys(tree.nodes).sort();
+  for (const id of ids) {
+    const node = tree.nodes[id];
+    const seenChildren = new Set<string>();
+    for (const childId of node.children) {
+      if (seenChildren.has(childId)) {
+        errors.push({ code: "duplicate-child", nodeId: id, detail: `duplicate child ${childId}` });
+      }
+      seenChildren.add(childId);
+      const child = findNode(tree, childId);
+      if (!child) {
+        errors.push({ code: "missing-child", nodeId: id, detail: `missing child ${childId}` });
+        continue;
+      }
+      if (child.parent !== id) {
+        errors.push({ code: "parent-mismatch", nodeId: childId, detail: `parent is not ${id}` });
+      }
+    }
+    if (id !== tree.root) {
+      if (node.parent === null) {
+        errors.push({ code: "missing-parent", nodeId: id, detail: "non-root has parent null" });
+      } else if (!findNode(tree, node.parent)) {
+        errors.push({ code: "missing-parent", nodeId: id, detail: `missing parent ${node.parent}` });
+      }
+    }
+  }
+  const reached = new Set<string>();
+  const stack = [tree.root];
+  while (stack.length > 0) {
+    const id = stack.pop() as string;
+    if (reached.has(id)) {
+      errors.push({ code: "cycle", nodeId: id, detail: "node reached twice" });
+      continue;
+    }
+    reached.add(id);
+    const node = findNode(tree, id);
+    if (node) for (const childId of node.children) if (findNode(tree, childId)) stack.push(childId);
+  }
+  for (const id of ids) {
+    if (!reached.has(id)) {
+      errors.push({ code: "orphan-node", nodeId: id, detail: "not reachable from root" });
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+/** Plain-language words used for direct text search and cursor announcements. */
+export const KIND_WORDS: Record<NodeKind, string> = {
+  Row: "row",
+  Term: "term",
+  Op: "operator",
+  Group: "group parenthesis",
+  Frac: "fraction",
+  Sup: "superscript exponent",
+  Sub: "subscript",
+  Root: "root radical",
+  Func: "function",
+  Delim: "delimiter",
+  Unit: "unit",
+  Vector: "vector",
+  Greek: "greek letter",
+  Charge: "charge",
+  Arrow: "arrow",
+  State: "state",
+};
+
+export type TreeQuery = {
+  id?: string;
+  kind?: NodeKind;
+  value?: string;
+  /** Case-insensitive substring over id, value and plain-language kind words. */
+  text?: string;
+};
+
+/**
+ * Direct tree search so access is bounded by the number of nodes, not by an
+ * unbounded five-key cursor promise. Results follow insertion order.
+ */
+export function searchTree(tree: StaveTree, query: TreeQuery): Node[] {
+  const text = query.text?.toLowerCase();
+  return Object.values(tree.nodes).filter((node) => {
+    if (query.id !== undefined && node.id !== query.id) return false;
+    if (query.kind !== undefined && node.kind !== query.kind) return false;
+    if (query.value !== undefined && node.value !== query.value) return false;
+    if (text !== undefined) {
+      const haystack = `${node.id} ${node.value ?? ""} ${KIND_WORDS[node.kind]}`.toLowerCase();
+      if (!haystack.includes(text)) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Fixture: x^2 - 5x + 6 = 0. Stable ids are asserted by tests and the demo.
+ * The coefficient term carries a small fraction subtree so fraction editing is
+ * reachable in the same document.
+ */
+export function buildQuadratic(): StaveTree {
+  let tree = createTree({ id: "quad", kind: "Row", pack: "algebra", meta: { label: "quadratic" } });
+  tree = insertChild(tree, "quad", { id: "lhs", kind: "Row", pack: "algebra" });
+  tree = insertChild(tree, "quad", { id: "eq", kind: "Op", pack: "algebra", value: "=" });
+  tree = insertChild(tree, "quad", { id: "zero", kind: "Term", pack: "algebra", value: "0" });
+
+  tree = insertChild(tree, "lhs", { id: "lhsTerm", kind: "Term", pack: "algebra", value: "x" });
+  tree = insertChild(tree, "lhsTerm", { id: "sup2", kind: "Sup", pack: "algebra", value: "2" });
+  tree = insertChild(tree, "lhs", { id: "minus", kind: "Op", pack: "algebra", value: "-" });
+  tree = insertChild(tree, "lhs", { id: "x", kind: "Term", pack: "algebra", value: "5x" });
+  tree = insertChild(tree, "lhs", { id: "plus", kind: "Op", pack: "algebra", value: "+" });
+  tree = insertChild(tree, "lhs", { id: "six", kind: "Term", pack: "algebra", value: "6" });
+
+  tree = insertChild(tree, "x", { id: "frac", kind: "Frac", pack: "algebra" });
+  tree = insertChild(tree, "frac", { id: "num", kind: "Term", pack: "algebra", value: "5" });
+  tree = insertChild(tree, "frac", { id: "den", kind: "Term", pack: "algebra", value: "1" });
+  return tree;
+}
+
+/** Fixture containing exactly one node of every NodeKind, for coverage tests. */
+export function buildKindShowcase(): StaveTree {
+  const kinds: NodeKind[] = [
+    "Term", "Op", "Group", "Frac", "Sup", "Sub", "Root", "Func",
+    "Delim", "Unit", "Vector", "Greek", "Charge", "Arrow", "State",
+  ];
+  let tree = createTree({ id: "showcase", kind: "Row", pack: "algebra" });
+  for (const kind of kinds) {
+    tree = insertChild(tree, "showcase", {
+      id: `k-${kind.toLowerCase()}`,
+      kind,
+      pack: "algebra",
+      value: kind,
+    });
+  }
+  return tree;
+}

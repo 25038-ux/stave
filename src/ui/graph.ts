@@ -1,0 +1,153 @@
+import type { StaveTree } from "../core/types";
+
+/** Quadratic demo view model. Pure and DOM-free so it can be unit tested. */
+
+export type QuadraticCoefficients = { a: number; b: number; c: number };
+export type GraphPoint = { x: number; y: number };
+
+export type CoordinateRow = {
+  label: string;
+  x: number;
+  y: number;
+  /** Spoken form used by the accessible table. */
+  speech: string;
+};
+
+export const QUADRATIC_DEMO = {
+  coefficients: { a: 1, b: -5, c: 6 } as QuadraticCoefficients,
+  roots: [2, 3] as [number, number],
+  vertex: { x: 2.5, y: -0.25 },
+  yIntercept: { x: 0, y: 6 },
+};
+
+export function evaluateQuadratic(coeffs: QuadraticCoefficients, x: number): number {
+  return coeffs.a * x * x + coeffs.b * x + coeffs.c;
+}
+
+/** Vertex from -b/2a and the evaluated turning value. No rounding. */
+export function vertexOf(coeffs: QuadraticCoefficients): GraphPoint {
+  if (coeffs.a === 0) return { x: 0, y: coeffs.c };
+  const x = -coeffs.b / (2 * coeffs.a);
+  return { x, y: evaluateQuadratic(coeffs, x) };
+}
+
+/** Exact coordinate table: roots when real, vertex, y intercept. */
+export function coordinateRows(
+  coeffs: QuadraticCoefficients = QUADRATIC_DEMO.coefficients,
+): CoordinateRow[] {
+  const rows: CoordinateRow[] = [];
+  const discriminant = coeffs.b * coeffs.b - 4 * coeffs.a * coeffs.c;
+  if (coeffs.a !== 0 && discriminant >= 0) {
+    const root = Math.sqrt(discriminant);
+    const left = (-coeffs.b - root) / (2 * coeffs.a);
+    const right = (-coeffs.b + root) / (2 * coeffs.a);
+    rows.push(...labeled("Left root", left, evaluateQuadratic(coeffs, left)));
+    rows.push(...labeled("Vertex", vertexOf(coeffs).x, vertexOf(coeffs).y));
+    rows.push(...labeled("Right root", right, evaluateQuadratic(coeffs, right)));
+  } else {
+    rows.push(...labeled("Vertex", vertexOf(coeffs).x, vertexOf(coeffs).y));
+  }
+  rows.push(...labeled("Y intercept", 0, coeffs.c));
+  return rows;
+}
+
+function labeled(label: string, x: number, y: number): CoordinateRow[] {
+  return [{ label, x, y, speech: `${label}: x equals ${x}, y equals ${y}` }];
+}
+
+/** Evenly spaced samples, inclusive of both bounds. */
+export function sampleQuadratic(
+  coeffs: QuadraticCoefficients,
+  range: { xMin: number; xMax: number; count: number },
+): GraphPoint[] {
+  const count = Math.max(2, Math.floor(range.count));
+  const points: GraphPoint[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const t = index / (count - 1);
+    const x = range.xMin + (range.xMax - range.xMin) * t;
+    points.push({ x, y: evaluateQuadratic(coeffs, x) });
+  }
+  return points;
+}
+
+/** Padded viewBox path. Flat ranges map to the centre instead of dividing by zero. */
+export function graphPath(
+  points: GraphPoint[],
+  options: { width?: number; height?: number; padding?: number } = {},
+): string {
+  const width = options.width ?? 600;
+  const height = options.height ?? 360;
+  const padding = options.padding ?? 24;
+  if (points.length === 0) return "M 0 0";
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const xMin = Math.min(...xs);
+  const xMax = Math.max(...xs);
+  const yMin = Math.min(...ys);
+  const yMax = Math.max(...ys);
+  const innerWidth = Math.max(1, width - padding * 2);
+  const innerHeight = Math.max(1, height - padding * 2);
+  const toX = (x: number): number =>
+    padding + (xMax === xMin ? innerWidth / 2 : ((x - xMin) / (xMax - xMin)) * innerWidth);
+  const toY = (y: number): number =>
+    padding + (yMax === yMin ? innerHeight / 2 : ((yMax - y) / (yMax - yMin)) * innerHeight);
+  return points
+    .map((point, index) => {
+      const sx = round2(toX(point.x));
+      const sy = round2(toY(point.y));
+      return index === 0 ? `M ${sx} ${sy}` : `L ${sx} ${sy}`;
+    })
+    .join(" ");
+}
+
+function round2(value: number): number {
+  return Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
+}
+
+/**
+ * Reads coefficients from the shared tree instead of a duplicated constant.
+ * Recognises `x`, `5x`, numeric constants, an optional Sup exponent, and the
+ * `+`/`-` operator that precedes a term. Falls back to the published demo when
+ * the document is not a quadratic.
+ */
+export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
+  const coeffs: QuadraticCoefficients = { a: 0, b: 0, c: 0 };
+  const node = (id: string) => tree.nodes[id];
+  const root = node(tree.root);
+  if (!root) return { ...QUADRATIC_DEMO.coefficients };
+
+  // Left-hand side is the first row child before the `=` operator.
+  const eqChild = root.children
+    .map(node)
+    .find((child) => child?.kind === "Op" && child.value === "=");
+  const lhs = root.children.map(node).find((child) => child?.kind === "Row");
+  if (!eqChild || !lhs) return { ...QUADRATIC_DEMO.coefficients };
+
+  let sign = 1;
+  for (const childId of lhs.children) {
+    const child = node(childId);
+    if (!child) continue;
+    if (child.kind === "Op" && (child.value === "+" || child.value === "-")) {
+      sign = child.value === "-" ? -1 : 1;
+      continue;
+    }
+    if (child.kind !== "Term") continue;
+    const raw = (child.value ?? "").replace(/\s+/g, "");
+    const exponentNode = child.children.map(node).find((grandchild) => grandchild?.kind === "Sup");
+    const exponent = exponentNode?.value ? Number(exponentNode.value) : 1;
+    if (raw.includes("x")) {
+      const coefficientText = raw.replace("x", "");
+      const coefficient =
+        coefficientText === "" || coefficientText === "+" ? 1 : Number(coefficientText);
+      if (!Number.isFinite(coefficient)) continue;
+      if (exponent === 2) coeffs.a += sign * coefficient;
+      else if (exponent === 1) coeffs.b += sign * coefficient;
+    } else {
+      const constant = Number(raw);
+      if (Number.isFinite(constant)) coeffs.c += sign * constant;
+    }
+    sign = 1;
+  }
+  if (coeffs.a === 0) return { ...QUADRATIC_DEMO.coefficients };
+  return coeffs;
+}

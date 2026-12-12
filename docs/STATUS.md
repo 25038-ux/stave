@@ -1,0 +1,104 @@
+# STAVE status — acceptance tests A1–A20
+
+Evidence base: `npm test` → 22 files, 211 tests passing; `npm run build` →
+`tsc -b && vite build` succeeds (65.46 kB JS / 21.34 kB gzip).
+Statuses are deliberately conservative. Anything that requires a real browser,
+a real screen reader, or real hardware is `NOTRUN`, even where the underlying
+logic is unit-tested.
+
+| ID  | Verdict | Evidence |
+|-----|---------|----------|
+| A1  | PASS (unit) | Every structural move announces: `tests/C-app.test.ts` “announces every structural move and never leaves the tree”, `tests/A-cursor.test.ts` “announces node, depth and path as deterministic data”. Live screen-reader delivery not run. |
+| A2  | PARTIAL (measured) | Review-3 measured it exhaustively (`tests/review-3-a2-nav.test.ts`, BFS over all 8 documented commands, 4 fixtures): every node reachable, no trap, worst case in the demo fixture is **6 keys** for exactly one node (`num`, the fraction numerator); 12 of 13 demo nodes are ≤ 5. Literal “5 keys or fewer from root” is therefore not met; the streams documented the reinterpretation in `docs/streams/A.md` §A2. What exists: O(1) `focusNode` direct access (`tests/A-cursor.test.ts` “supports bounded direct focus…”), DFS reachability of every fixture node (`tests/integration.test.ts` “reaches every demo node…”), and a published depth bound `DEMO_MAX_DEPTH = 4` announced when exceeded (`tests/A-validate.test.ts`). |
+| A3  | PASS (module) | All 16 `NODE_KINDS` render through the real renderer: `tests/review-2-a3-render.test.ts` (8 tests) asserts one element per node of the all-kinds fixture, the accessible label per kind, fraction numerator/bar/denominator order, nested children preserved, and the read-only mirror variant. All three speech registers cover all 16 kinds (`tests/B-speech.test.ts`). Real browser visual output is **NOTRUN** (no DOM/browser here; the test uses a minimal document stub). |
+| A4  | PASS (unit) | Prosody queue with 90 ms structural gaps: `tests/B-speech.test.ts` (queue FIFO, gap, coalescing, cancellation). Audible output not listened to. |
+| A5  | PASS | Inclusive 400–1400 Hz band: `tests/B-sonify.test.ts` “uses an inclusive 400-1400 Hz hard limit”; `tests/integration.test.ts` “keeps every sonification tone inside the 400-1400 Hz band”. |
+| A6  | PASS | Exact coordinates spoken, not sonified approximations: `tests/B-sonify.test.ts` “speaks exact values rather than sonified approximations”; `tests/integration.test.ts` “speaks exact coordinates rather than rounded ones”. |
+| A7  | NOTRUN (gap) | No piecewise construct exists in `src/` (grep for `piecewise` finds nothing) and no fallback path is implemented. Recorded as an open gap, not claimed. |
+| A8  | PASS (unit) | Five haptic classes with patterns, support detection and visible fallback: `tests/B-haptic.test.ts` (15 tests). No device vibration was fired. |
+| A9  | NOTRUN | Requires NVDA + JAWS in Firefox reading exported MathML. The MathML serialiser is unit-tested (`tests/D-export.test.ts`, `tests/integration.test.ts`), but screen-reader consumption was not verified. |
+| A10 | PASS (unit) | Alt text linearised from the tree: `tests/D-export.test.ts` alt-text tests; one-line output asserted in `tests/integration.test.ts`. “Grammatical” is not a machine-checked claim. |
+| A11 | PASS (unit) | Reduced motion changes no tree/cursor/announcement state: `tests/integration.test.ts` “changes no tree, cursor or structural announcement when motion is reduced”; CSS switch asserted in `tests/C-surface.test.ts`. |
+| A12 | NOTRUN | One-column layout at ≤30rem exists in `src/style.css`, but 400 % browser zoom with no horizontal scroll was not measured. |
+| A13 | PARTIAL | Keyboard map is unit-tested (`tests/C-keys.test.ts`, 5 tests: shortcuts, Escape, chords, typing). A full authoring task driven keyboard-only in a browser was not run. |
+| A14 | PARTIAL | Mirror publishes on state change and heartbeat, read-only (`tests/integration.test.ts`, `tests/C-mirror.test.ts`). Speaks, haptic class AND the current speech line are asserted at module level: `tests/review-6-a14-mirror-haptic.test.ts` (sticky haptic class fixed), `tests/review-7-a14-mirror-speech.test.ts` (speech line now follows every spoken line, including S / vertex cue / T / published message). The 100 ms latency and a real second viewport were not measured in a browser. |
+| A15 | PASS | `mech` rejects mass ≤ 0 accessibly without blocking authoring: `tests/D-chem-mech.test.ts` (“warns accessibly and disables simulation for mass <= 0”, “does not block authoring…”), warning surfaced through the shared summary in `tests/integration.test.ts`. |
+| A16 | PASS | Reset clears the store and restores the demo: `tests/C-state.test.ts` “resets to a clean quadratic document”; reset button bound in `src/main.ts`. |
+| A17 | PASS (static) | No `fetch`/`XMLHttpRequest`/`WebSocket`/`EventSource`/`sendBeacon` in app code; asserted in `tests/integration.test.ts` and `tests/C-wiring.test.ts`. A packet capture during a live session was not performed. |
+| A18 | NOTRUN | Zero console errors needs a browser session; it is not observable from the Node test runner. |
+| A19 | PASS | A new data-only pack loads with no engine change: `tests/packs-schema.test.ts` “accepts a new data-only pack without engine changes”. |
+| A20 | NOTRUN | Cold-start timing was not measured in a browser. Build size as a proxy: 65.46 kB JS (21.34 kB gzip), 11.31 kB CSS, 23 modules. |
+
+## Known limitations
+
+- A2, A9, A12, A13, A14, A18, A20 are the honest gaps: unit/module-level
+  coverage exists, browser/screen-reader/hardware verification does not.
+- A3 is covered at module level only; the rendered result was never inspected
+  in a browser or with a screen reader.
+- A7 is unimplemented, not merely unverified.
+- No claim of being first, best, or superior is made anywhere in the docs.
+
+## Review-1 attempt 2 addendum
+
+- A13 upgraded from PARTIAL to **PASS (reducer level)**: `tests/review-a13-authoring.test.ts`
+  drives the documented key map + reducer through a full `x^2 = 4` authoring task
+  and export. Browser keyboard task and screen-reader delivery remain NOTRUN.
+- A real authoring crash was found and fixed: `scaffold()` in `src/ui/app.ts`
+  returned the pre-insert tree for Sup/Sub/Root/Group/Func, so `focusNode`
+  threw `unknown node: term-2`. A7 and the rest of the verdicts are unchanged.
+
+## Review-2 addendum (integration)
+
+- A3 upgraded from PARTIAL to **PASS (module)**: `tests/review-2-a3-render.test.ts`
+  renders all 16 kinds through `renderMath` with a minimal document stub.
+- That new test found a real rendering bug: token kinds (`Term`, `Op`, `Delim`,
+  `Greek`, `Charge`, `Arrow`, `State`, `Vector`) set `el.textContent`, which
+  discarded children rendered a moment earlier. In the quadratic demo the
+  exponent on `x` and the whole fraction inside `5x` never reached the screen:
+  9 of 13 nodes were rendered. Fixed in `src/ui/math.ts` by appending the token
+  text and then the children. 13/13 nodes now render, and nested children
+  survive for token kinds.
+- Unchanged: A9, A12, A18, A20, screen-reader delivery, vibration hardware and
+  user testing remain **NOTRUN**; A2, A13, A14 remain PARTIAL.
+
+## Review-4 addendum (integration)
+
+- A18 upgraded from **NOTRUN** to **PARTIAL (module)**: `tests/review-4-a18-boot.test.ts`
+  (5 tests) boots the real `src/main.ts` against a stub document whose id table is
+  parsed from the shipped `index.html`, with `console.error/warn/log` spied across
+  the whole boot, timers stubbed so the 800 ms mirror heartbeat is driven
+  deterministically, and a real `BroadcastChannel` listener on the published
+  message. Both window roles (`student`, `?mirror=1`) boot without throwing or
+  logging, wire the surface they claim to wire, publish one live-region owner per
+  channel and start with reduced motion off. A real browser console (A18 as
+  literally specified), paint, layout, `<dialog>` behaviour, speech delivery and
+  cold start remain **NOTRUN**. No product source file needed changing.
+- Unchanged: A9, A12, A20, screen-reader delivery, vibration hardware and user
+  testing remain **NOTRUN**; A2, A13, A14 remain PARTIAL; A2's literal 5-key
+  bound still fails on one demo node (`num`, measured 6).
+
+## Review-7 addendum (integration)
+
+- A14 fidelity fixed: the mirror's "current speech line" (BUILD-SPEC-v1 §10) was only updated by
+  tree transitions, so `S`, the vertex cue, `T`, the piecewise fallback and stop/play notices were
+  spoken while the mirror showed the previous structural sentence. `announce()` in `src/main.ts`
+  now owns that line and a `publishMirror()` helper posts only changed payloads.
+  Evidence: `tests/review-7-a14-mirror-speech.test.ts` (5 tests, 4 failing before the fix).
+- A14 stays **PARTIAL**: same-process fidelity only; A9, A12, A18, A20, cross-window latency,
+  vibration hardware and all human-user tests remain **NOTRUN**. A2's literal 5-key bound still
+  fails on one demo node (`num`, 6).
+
+## Review-8 addendum
+
+- **A7 is implemented, not missing.** `src/ui/piecewise.ts` plus the
+  `PiecewiseSpec` / `piecewiseFallback` / `piecewiseGraphModel` / `togglePiecewise`
+  path in `src/main.ts` provide the discontinuous fallback; exercised by
+  `tests/review-8-interactions.test.ts`. The row above predates that code.
+- **A18 is now PARTIAL (module).** `tests/review-8-interactions.test.ts` (11
+  tests) drives structural keys, all 16 insert kinds, value edit/remove,
+  exporters/copy, pack switching, piecewise toggle/scrub, settings, help, mirror
+  fallback, validation/reset and the heartbeat through the real shell, asserting
+  zero handler errors in every case. Browser console output remains NOTRUN.
+- Current totals: 33 test files, 287 tests passing; build 24 modules,
+  70.08 kB JS (22.88 kB gzip), 11.31 kB CSS (3.14 kB gzip).
+- A9, A12, A20 and all hardware/screen-reader/user testing remain NOTRUN.

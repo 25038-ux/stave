@@ -1,0 +1,110 @@
+/**
+ * Keyboard routing. Named single-key shortcuts are intentionally suppressed
+ * while focus is in a text field; only Escape leaves an editor. Browser and
+ * operating-system chords are never intercepted.
+ */
+
+export type Shortcut =
+  | "left"
+  | "right"
+  | "up"
+  | "down"
+  | "enter"
+  | "escape"
+  | "tab"
+  | "shiftTab"
+  | "speak-coordinates"
+  | "play-graph"
+  | "stop-audio"
+  | "repeat-announcement"
+  | "toggle-mirror"
+  | "coordinate-table"
+  | "help";
+
+type KeyLike = {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+  target?: EventTarget | null;
+};
+
+type TargetLike = {
+  tagName?: unknown;
+  isContentEditable?: unknown;
+  getAttribute?: (name: string) => string | null;
+};
+
+const TEXT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+
+/** True for editable controls and contenteditable surfaces. */
+export function isTextEntryTarget(target: EventTarget | null | undefined): boolean {
+  if (!target || typeof target !== "object") return false;
+  const element = target as TargetLike;
+  const tag = typeof element.tagName === "string" ? element.tagName.toUpperCase() : "";
+  if (TEXT_TAGS.has(tag)) return true;
+  if (element.isContentEditable === true) return true;
+  if (typeof element.getAttribute === "function") {
+    const role = element.getAttribute("role");
+    if (role === "textbox" || role === "searchbox") return true;
+  }
+  return false;
+}
+
+function hasCommandModifier(event: KeyLike): boolean {
+  return event.ctrlKey === true || event.metaKey === true || event.altKey === true;
+}
+
+/** Maps a key event to a structural or product command, or null. */
+export function shortcutForEvent(event: KeyLike): Shortcut | null {
+  if (hasCommandModifier(event)) return null;
+  const inText = isTextEntryTarget(event.target);
+  if (inText) return event.key === "Escape" ? "escape" : null;
+
+  switch (event.key) {
+    case "ArrowLeft":
+      return "left";
+    case "ArrowRight":
+      return "right";
+    case "ArrowUp":
+      return "up";
+    case "ArrowDown":
+      return "down";
+    case "Enter":
+      return "enter";
+    case "Tab":
+      return event.shiftKey === true ? "shiftTab" : "tab";
+    case "Escape":
+      return "escape";
+    case "s":
+    case "S":
+      return "speak-coordinates";
+    case "p":
+    case "P":
+      return "play-graph";
+    case "r":
+    case "R":
+      return "repeat-announcement";
+    case "m":
+    case "M":
+      return "toggle-mirror";
+    case "t":
+    case "T":
+      return "coordinate-table";
+    case "?":
+      return "help";
+    default:
+      return null;
+  }
+}
+
+/** Whether the app should call preventDefault and act on this key. */
+export function shouldHandleShortcut(event: KeyLike): boolean {
+  return shortcutForEvent(event) !== null;
+}
+
+/** Shortcuts are only active in explicit command mode when an editor has focus. */
+export function isCommandMode(): boolean {
+  return false;
+}

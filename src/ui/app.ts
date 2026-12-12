@@ -1,0 +1,354 @@
+import type { CursorState, NodeKind, PackId, StaveTree } from "../core/types";
+import { createCursor, focusNode, moveCursor } from "../core/cursor";
+import type { CursorCommand } from "../core/cursor";
+import {
+  buildQuadratic,
+  findNode,
+  insertChild,
+  makeNodeId,
+  removeNode,
+  validateTreeInvariants,
+} from "../core/tree";
+import { validateDocument } from "../core/validate";
+import type { HapticClass } from "../core/haptic";
+import { hapticForNode } from "../core/haptic";
+import type { AnnouncementMode, Register } from "../core/speech";
+import type { Settings } from "./state";
+import { DEFAULT_SETTINGS, validateSettings } from "./state";
+import { describeCursor, nodeLabel } from "./describe";
+
+/**
+ * Pure application model. The DOM layer owns speech, audio and storage; this
+ * reducer owns tree/cursor/settings transitions and the exact announcement
+ * text, so keyboard behaviour is testable without a browser.
+ */
+
+export type AppState = {
+  tree: StaveTree;
+  cursor: CursorState;
+  settings: Settings;
+  pack: PackId;
+  /** Last announcement, for the mirror's speech line. */
+  speechLine: string;
+};
+
+export type AppAction =
+  | { type: "move"; command: CursorCommand }
+  | { type: "select"; nodeId: string }
+  | { type: "insert"; kind: NodeKind; value?: string; pack?: PackId }
+  | { type: "remove" }
+  | { type: "set-value"; value: string; nodeId?: string }
+  | { type: "set-pack"; pack: PackId }
+  | { type: "settings"; patch: Partial<Settings> }
+  | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
+  | { type: "reset" };
+
+export type Announcement = {
+  text: string;
+  nodeId: string;
+  hapticClass: HapticClass | null;
+};
+
+export type AppTransition = {
+  state: AppState;
+  announcement: Announcement | null;
+};
+
+export type CreateAppOptions = {
+  tree?: StaveTree;
+  cursorId?: string;
+  pack?: PackId;
+  settings?: Partial<Settings>;
+};
+
+const PACK_LABELS: Record<PackId, string> = {
+  algebra: "Algebra",
+  chem: "Chemistry",
+  mech: "Mechanics",
+};
+
+function safeSettings(settings?: Partial<Settings>): Settings {
+  return settings ? validateSettings({ ...DEFAULT_SETTINGS, ...settings }) : { ...DEFAULT_SETTINGS };
+}
+
+export function createAppState(options: CreateAppOptions = {}): AppState {
+  const tree = options.tree ?? buildQuadratic();
+  const settings = safeSettings(options.settings);
+  const cursor =
+    options.cursorId && findNode(tree, options.cursorId)
+      ? focusNode(tree, options.cursorId)
+      : createCursor(tree);
+  return {
+    tree,
+    cursor,
+    settings,
+    pack: options.pack ?? "algebra",
+    speechLine: describeCursor(tree, cursor, settings.register),
+  };
+}
+
+/** Kinds that accept authored children directly. */
+const DIRECT_CONTAINERS: readonly NodeKind[] = ["Row", "Group", "Root", "Func"];
+
+/** Where a new sibling of the selected node should live. */
+function insertionParent(tree: StaveTree, nodeId: string): string {
+  const node = findNode(tree, nodeId);
+  if (!node) return tree.root;
+  if (DIRECT_CONTAINERS.includes(node.kind)) return node.id;
+  // Frac/Sup/Sub own their argument slot; author inside it, not beside it.
+  if (node.kind === "Frac" || node.kind === "Sup" || node.kind === "Sub") {
+    return node.children[0] ?? node.id;
+  }
+  return node.parent ?? node.id;
+}
+
+type Scaffold = { tree: StaveTree; focusId: string };
+
+/** Gives structural kinds the minimum children that make them editable. */
+function scaffold(tree: StaveTree, parentId: string, kind: NodeKind, pack: PackId): Scaffold {
+  const add = (childKind: NodeKind, value?: string): string => {
+    const id = makeNodeId(tree, childKind);
+    tree = insertChild(tree, parentId, { id, kind: childKind, pack, ...(value ? { value } : {}) });
+    return id;
+  };
+  switch (kind) {
+    case "Frac": {
+      const numerator = add("Term", "1");
+      add("Term", "1");
+      return { tree, focusId: numerator };
+    }
+    // Read `tree` only after `add` mutates it: an object literal evaluates its
+    // properties left to right, so `{ tree, focusId: add(...) }` returned the
+    // pre-scaffold tree and crashed focusNode with "unknown node".
+    case "Sup": {
+      const exponent = add("Term", "2");
+      return { tree, focusId: exponent };
+    }
+    case "Sub": {
+      const subscript = add("Term", "1");
+      return { tree, focusId: subscript };
+    }
+    case "Root": {
+      const radicand = add("Term", "x");
+      return { tree, focusId: radicand };
+    }
+    case "Group": {
+      const group = add("Row");
+      return { tree, focusId: group };
+    }
+    case "Func": {
+      const argument = add("Row");
+      return { tree, focusId: argument };
+    }
+    default:
+      return { tree, focusId: parentId };
+  }
+}
+
+function transition(
+  state: AppState,
+  text: string,
+  nodeId: string,
+  hapticClass: HapticClass | null,
+): AppTransition {
+  return {
+    state: { ...state, speechLine: text },
+    announcement: { text, nodeId, hapticClass },
+  };
+}
+
+function hapticClassFor(tree: StaveTree, nodeId: string): HapticClass | null {
+  const node = findNode(tree, nodeId);
+  return node ? (hapticForNode(node.kind)?.class ?? null) : null;
+}
+
+function patchSettings(current: Settings, patch: Partial<Settings>): Settings {
+  const next: Settings = { ...current };
+  // Validate each edited field on its own: an unknown value falls back to the
+  // documented default instead of silently keeping stale state.
+  if (patch.announcementMode !== undefined) {
+    const mode: AnnouncementMode = validateSettings({ announcementMode: patch.announcementMode })
+      .announcementMode;
+    next.announcementMode = mode;
+    next.speechMode = mode;
+  } else if (patch.speechMode !== undefined) {
+    const mode: AnnouncementMode = validateSettings({ speechMode: patch.speechMode }).speechMode;
+    next.announcementMode = mode;
+    next.speechMode = mode;
+  }
+  if (patch.register !== undefined) {
+    const register: Register = validateSettings({ register: patch.register }).register;
+    next.register = register;
+  }
+  if (patch.haptics !== undefined) {
+    next.haptics = validateSettings({ haptics: patch.haptics }).haptics;
+  }
+  if (patch.reducedMotion !== undefined) {
+    next.reducedMotion = validateSettings({ reducedMotion: patch.reducedMotion }).reducedMotion;
+  }
+  return next;
+}
+
+function countSubtree(tree: StaveTree, nodeId: string): number {
+  let total = 0;
+  const stack = [nodeId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const node = findNode(tree, id);
+    if (!node) continue;
+    total += 1;
+    stack.push(...node.children);
+  }
+  return total;
+}
+
+/** Applies one action. Never throws for user input; errors become announcements. */
+export function reduce(state: AppState, action: AppAction): AppTransition {
+  switch (action.type) {
+    case "move": {
+      const cursor = moveCursor(state.tree, state.cursor, action.command);
+      const node = findNode(state.tree, cursor.nodeId);
+      const moved = cursor.nodeId !== state.cursor.nodeId;
+      const base = describeCursor(state.tree, cursor, state.settings.register);
+      const edge = moved ? "" : " Already at the edge of this level.";
+      return transition(
+        { ...state, cursor },
+        `${base}${edge}`,
+        cursor.nodeId,
+        node ? hapticClassFor(state.tree, node.id) : null,
+      );
+    }
+    case "select": {
+      if (!findNode(state.tree, action.nodeId)) {
+        return transition(state, "That node no longer exists.", state.cursor.nodeId, "error");
+      }
+      const cursor = focusNode(state.tree, action.nodeId);
+      return transition(
+        { ...state, cursor },
+        describeCursor(state.tree, cursor, state.settings.register),
+        cursor.nodeId,
+        hapticClassFor(state.tree, cursor.nodeId),
+      );
+    }
+    case "insert": {
+      const parentId = insertionParent(state.tree, state.cursor.nodeId);
+      const parent = findNode(state.tree, parentId);
+      const id = makeNodeId(state.tree, action.kind);
+      const pack = action.pack ?? state.pack;
+      const value = action.value?.trim();
+      let tree = insertChild(state.tree, parentId, {
+        id,
+        kind: action.kind,
+        pack,
+        ...(value ? { value } : {}),
+      });
+      const scaffolded = scaffold(tree, id, action.kind, pack);
+      tree = scaffolded.tree;
+      const cursor = focusNode(tree, scaffolded.focusId);
+      const inserted = findNode(tree, id);
+      const text = `${inserted ? nodeLabel(inserted) : action.kind} inserted into ${
+        parent ? nodeLabel(parent) : "the document"
+      }. ${describeCursor(tree, cursor, state.settings.register)}`;
+      return transition(
+        { ...state, tree, cursor },
+        text,
+        id,
+        hapticForNode(action.kind)?.class ?? null,
+      );
+    }
+    case "remove": {
+      const node = findNode(state.tree, state.cursor.nodeId);
+      if (!node) {
+        return transition(state, "Nothing is selected to remove.", state.cursor.nodeId, "error");
+      }
+      if (node.parent === null) {
+        return transition(
+          state,
+          "The root row cannot be removed. Select a child node and try again.",
+          node.id,
+          "error",
+        );
+      }
+      const parentId = node.parent;
+      const descendants = countSubtree(state.tree, node.id) - 1;
+      const label = nodeLabel(node);
+      const tree = removeNode(state.tree, node.id);
+      const cursor = focusNode(tree, parentId);
+      const detail = descendants > 0 ? ` and ${descendants} nested node${descendants === 1 ? "" : "s"}` : "";
+      return transition(
+        { ...state, tree, cursor },
+        `Removed ${label}${detail}. ${describeCursor(tree, cursor, state.settings.register)}`,
+        node.id,
+        null,
+      );
+    }
+    case "set-value": {
+      const targetId = action.nodeId ?? state.cursor.nodeId;
+      const node = findNode(state.tree, targetId);
+      if (!node) {
+        return transition(state, "No node is selected to edit.", state.cursor.nodeId, "error");
+      }
+      const updated = { ...node };
+      const trimmed = action.value.trim();
+      if (trimmed) updated.value = trimmed;
+      else delete updated.value;
+      const tree = { ...state.tree, nodes: { ...state.tree.nodes, [targetId]: updated } };
+      const cursor = focusNode(tree, targetId);
+      const text = trimmed
+        ? `${nodeLabel(updated)}. Value set to ${trimmed}.`
+        : `${nodeLabel(updated)}. Value cleared.`;
+      return transition({ ...state, tree, cursor }, text, targetId, hapticClassFor(tree, targetId));
+    }
+    case "set-pack": {
+      const settings = state.settings;
+      return transition(
+        { ...state, pack: action.pack, settings },
+        `Lexicon changed to ${PACK_LABELS[action.pack]}. Existing nodes keep their own pack.`,
+        state.cursor.nodeId,
+        null,
+      );
+    }
+    case "settings": {
+      const settings = patchSettings(state.settings, action.patch);
+      const text = `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Haptics ${
+        settings.haptics ? "on" : "off"
+      }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`;
+      return transition({ ...state, settings }, text, state.cursor.nodeId, null);
+    }
+    case "replace-tree": {
+      if (!validateTreeInvariants(action.tree).ok) {
+        return transition(state, "That saved document is structurally invalid.", state.cursor.nodeId, "error");
+      }
+      const settings = action.settings ? safeSettings(action.settings) : state.settings;
+      const cursor =
+        action.cursorId && findNode(action.tree, action.cursorId)
+          ? focusNode(action.tree, action.cursorId)
+          : createCursor(action.tree);
+      return transition(
+        { ...state, tree: action.tree, cursor, settings, pack: action.pack ?? state.pack },
+        describeCursor(action.tree, cursor, settings.register),
+        cursor.nodeId,
+        hapticClassFor(action.tree, cursor.nodeId),
+      );
+    }
+    case "reset": {
+      const tree = buildQuadratic();
+      const cursor = createCursor(tree);
+      const text = `Document reset to the quadratic demo. ${describeCursor(
+        tree,
+        cursor,
+        state.settings.register,
+      )}`;
+      return transition({ ...state, tree, cursor, pack: "algebra" }, text, cursor.nodeId, null);
+    }
+    default: {
+      const never: never = action;
+      throw new Error(`unhandled action: ${String(never)}`);
+    }
+  }
+}
+
+/** Validation for the current document, surfaced as a non-blocking status line. */
+export function reportFor(state: AppState) {
+  return validateDocument(state.tree);
+}

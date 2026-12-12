@@ -1,0 +1,33 @@
+{
+  "id": "chem",
+  "label": "Chemistry",
+  "symbols": [
+    { "token": "H", "speech": "hydrogen", "kind": "Term", "hapticClass": "term" },
+    { "token": "O", "speech": "oxygen", "kind": "Term", "hapticClass": "term" },
+    { "token": "C", "speech": "carbon", "kind": "Term", "hapticClass": "term" },
+    { "token": "2", "speech": "two", "kind": "Sub", "hapticClass": "sub" },
+    { "token": "+", "speech": "plus", "kind": "Op", "hapticClass": "operator" },
+    { "token": "->", "speech": "yields", "kind": "Arrow", "hapticClass": "arrow" },
+    { "token": "(", "speech": "open paren", "kind": "Group", "hapticClass": "group" },
+    { "token": ")", "speech": "close paren", "kind": "Delim", "hapticClass": "delim" },
+    { "token": "+1", "speech": "plus one charge", "kind": "Charge", "hapticClass": "charge" },
+    { "token": "-1", "speech": "minus one charge", "kind": "Charge", "hapticClass": "charge" },
+    { "token": "(aq)", "speech": "aqueous", "kind": "State", "hapticClass": "state" },
+    { "token": "mol", "speech": "moles", "kind": "Unit", "hapticClass": "unit" },
+    { "token": "/", "speech": "per", "kind": "Frac", "hapticClass": "frac" },
+    { "token": "delta", "speech": "delta", "kind": "Greek", "hapticClass": "greek" },
+    { "token": "Na", "speech": "sodium", "kind": "Term", "hapticClass": "term" },
+    { "token": "Cl", "speech": "chlorine", "kind": "Term", "hapticClass": "term" },
+    { "token": "OH", "speech": "hydroxide", "kind": "Term", "hapticClass": "term" },
+    { "token": "s", "speech": "solid", "kind": "State", "hapticClass": "state" }
+  ],
+  "speechTemplates": {
+    "Row": "equation", "Term": "species {value}", "Op": "operator {value}", "Group": "group begins",
+    "Frac": "fraction", "Sup": "superscript", "Sub": "subscript", "Root": "root",
+    "Func": "function {value}", "Delim": "delimiter {value}", "Unit": "unit {value}",
+    "Vector": "vector {value}", "Greek": "greek {value}", "Charge": "charge {value}",
+    "Arrow": "reaction arrow", "State": "state {value}"
+  },
+  "hapticClass": "term",
+  "sonifyRelevance": { "trend": false, "precision": true }
+}

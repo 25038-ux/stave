@@ -1,0 +1,987 @@
+import "./style.css";
+import { createAppState, reduce, reportFor } from "./ui/app";
+import type { AppAction, AppState } from "./ui/app";
+import { describeCursor, helpRows, nodeLabel, severityCounts, validationSummary } from "./ui/describe";
+import {
+  INSERTABLE_KINDS,
+  PACK_OPTIONS,
+  REGISTER_OPTIONS,
+  SPEECH_MODE_OPTIONS,
+  axisPositions,
+  buildGraphModel,
+  coordinateTable,
+  formatExact,
+  hapticClassLabel,
+  mirrorSnapshotModel,
+  projectPoint,
+  seriesPath,
+} from "./ui/view";
+import type {
+  CoordinateTableRow,
+  GraphModel,
+  MirrorSnapshot,
+  Option,
+  Size,
+  Viewport,
+} from "./ui/view";
+import type { QuadraticCoefficients } from "./ui/graph";
+import {
+  PIECEWISE_DEMO,
+  piecewiseFallback,
+  piecewiseGraphModel,
+  piecewiseTableRows,
+} from "./ui/piecewise";
+import { QUADRATIC_DEMO } from "./ui/graph";
+import type { CoordinateRow, GraphPoint } from "./ui/graph";
+import { symbolsFor } from "./ui/lexicon";
+import type { PaletteSymbol } from "./ui/lexicon";
+import { renderMath } from "./ui/math";
+import { Presenter } from "./ui/present";
+import { isTextEntryTarget, shortcutForEvent } from "./ui/keys";
+import type { Shortcut } from "./ui/keys";
+import { MirrorBridge } from "./ui/mirror";
+import {
+  MIRROR_CHANNEL,
+  createMirrorMessage,
+  loadState,
+  resetState,
+  saveState,
+} from "./ui/state";
+import type { MirrorMessage, StorageLike } from "./ui/state";
+import { compileEarcon, compileSeries, coordinateSpeech } from "./core/sonify";
+import { exportTree } from "./core/export";
+import { detectHapticSupport } from "./core/haptic";
+import { findNode } from "./core/tree";
+
+/**
+ * DOM shell for STAVE. All cognition (tree edits, speech, sonification,
+ * haptics, validation) lives in src/core and src/ui modules; this file only
+ * binds those functions to accessible controls. No network is used anywhere:
+ * the instructor mirror is a local BroadcastChannel and speech is the OS
+ * speech synthesiser.
+ */
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function el<T extends HTMLElement>(id: string): T {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`STAVE: missing #${id}`);
+  return node as T;
+}
+
+function svgNode(name: string): SVGElement {
+  return document.createElementNS(SVG_NS, name);
+}
+
+function localStore(): StorageLike | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function isMirrorWindow(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get("mirror") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function hideForMirror(): void {
+  for (const selector of [".site-header", "#app", ".site-footer", "#help-dialog"]) {
+    const node = document.querySelector<HTMLElement>(selector);
+    if (node) node.hidden = true;
+  }
+  const mirror = el<HTMLElement>("mirror-window");
+  mirror.hidden = false;
+  document.title = "STAVE — instructor mirror (read only)";
+}
+
+/** Renders one received mirror message into the read-only second window. */
+function renderMirrorWindow(message: MirrorMessage): void {
+  const snapshot: MirrorSnapshot = mirrorSnapshotModel(message);
+  el("mirror-wait").hidden = true;
+  el("mirror-w-cursor").textContent = snapshot.cursorLabel;
+  el("mirror-w-haptic").textContent = snapshot.hapticLabel;
+  el("mirror-w-issues").textContent = snapshot.issueLabel;
+  el("mirror-w-pack").textContent = snapshot.packLabel;
+  el("mirror-w-register").textContent = snapshot.registerLabel;
+  el("mirror-w-nodes").textContent = `${snapshot.nodeCount} nodes`;
+  el("mirror-w-speech").textContent = snapshot.speechLine || "No announcement yet.";
+  const surface = el<HTMLElement>("mirror-w-surface");
+  surface.replaceChildren(renderMath(message.tree, { readOnly: true }));
+}
+
+function bootMirrorWindow(): void {
+  hideForMirror();
+  const bridge = new MirrorBridge(MIRROR_CHANNEL, { onMessage: renderMirrorWindow });
+  if (!bridge.supported) {
+    el("mirror-wait").textContent =
+      "This browser has no BroadcastChannel, so the live mirror cannot connect. The student window still works locally.";
+    return;
+  }
+  window.addEventListener("pagehide", () => bridge.close());
+}
+
+/**
+ * Structural view of a drawable graph. Both the quadratic model and the
+ * piecewise fallback model satisfy it; segments, when present, are drawn as
+ * separate paths so no line is implied across a branch jump.
+ */
+type DrawableModel = {
+  expression: string;
+  points: GraphPoint[];
+  coordinateRows: CoordinateRow[];
+  viewport: Viewport;
+  size: Size;
+  segments?: GraphPoint[][];
+  description?: string;
+  coefficients?: QuadraticCoefficients;
+};
+
+/** Graph description used by the SVG's accessible description. */
+function graphDescription(model: DrawableModel): string {
+  const rows = model.coordinateRows
+    .map((row) => `${row.label}: x equals ${formatExact(row.x)}, y equals ${formatExact(row.y)}`)
+    .join(". ");
+  return `${model.expression}. ${rows}. The sweep samples the curve left to right; the coordinate table repeats every value exactly.`;
+}
+
+function bootStudentWindow(): void {
+  const store = localStore();
+  const loaded = loadState(store);
+  let state: AppState = createAppState({
+    tree: loaded?.tree,
+    cursorId: loaded?.cursorId,
+    pack: loaded?.pack,
+    settings: loaded?.settings,
+  });
+  let graphModel: DrawableModel = buildGraphModel(state.tree);
+  let scrubIndex = 0;
+  /** A7 fallback: piecewise documents are read exactly, never swept. */
+  let piecewiseMode = false;
+  let lastHaptic = "";
+  /** Last mirror payload actually posted, so one change does not publish twice. */
+  let lastMirrorPayload = "";
+
+  const announcer = el<HTMLElement>("announcer");
+  const status = el<HTMLElement>("status");
+  const exportOutput = el<HTMLTextAreaElement>("export-output");
+  const exportStatus = el<HTMLElement>("export-status");
+  const hapticChip = el<HTMLElement>("haptic-chip");
+  const presenter = new Presenter({
+    mode: state.settings.announcementMode,
+    register: state.settings.register,
+    haptics: state.settings.haptics,
+    announcer,
+    status,
+    hapticChip,
+  });
+  const mirror = new MirrorBridge(MIRROR_CHANNEL);
+
+  const expression = el<HTMLElement>("expression");
+  expression.tabIndex = 0;
+  expression.setAttribute("role", "group");
+  expression.setAttribute(
+    "aria-label",
+    "Equation structure editor. Arrow keys move the structural cursor; press question mark for help.",
+  );
+
+  const valueForm = el<HTMLFormElement>("value-form");
+  const valueInput = el<HTMLInputElement>("value-input");
+  const kindSelect = el<HTMLSelectElement>("kind-select");
+  const packSelect = el<HTMLSelectElement>("pack-select");
+  const palette = el<HTMLElement>("palette");
+  const coordinateBody = el<HTMLElement>("coordinate-body");
+  const scrub = el<HTMLInputElement>("scrub");
+  const scrubOutput = el<HTMLOutputElement>("scrub-output");
+  const helpDialog = el<HTMLDialogElement>("help-dialog");
+
+  kindSelect.replaceChildren(
+    ...INSERTABLE_KINDS.map((kind) => {
+      const option = document.createElement("option");
+      option.value = kind.value;
+      option.textContent = kind.label;
+      return option;
+    }),
+  );
+  packSelect.replaceChildren(
+    ...PACK_OPTIONS.map((option) => {
+      const node = document.createElement("option");
+      node.value = option.value;
+      node.textContent = option.label;
+      return node;
+    }),
+  );
+
+  function radioGroup<T extends string>(
+    host: HTMLElement,
+    name: string,
+    options: Option<T>[],
+    current: T,
+    onPick: (value: T) => void,
+  ): void {
+    host.replaceChildren(
+      ...options.map((option) => {
+        const label = document.createElement("label");
+        label.htmlFor = `${name}-${option.value}`;
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = name;
+        input.id = label.htmlFor;
+        input.value = option.value;
+        input.checked = option.value === current;
+        input.addEventListener("change", () => {
+          if (input.checked) onPick(option.value);
+        });
+        const text = document.createElement("span");
+        text.textContent = option.label;
+        const hint = document.createElement("span");
+        hint.className = "hint";
+        hint.textContent = ` — ${option.hint}`;
+        label.append(input, text, hint);
+        return label;
+      }),
+    );
+  }
+
+  function buildSettingsControls(): void {
+    radioGroup(
+      el("speech-modes"),
+      "speech-mode",
+      SPEECH_MODE_OPTIONS,
+      state.settings.announcementMode,
+      (value) => apply({ type: "settings", patch: { announcementMode: value } }),
+    );
+    radioGroup(
+      el("registers"),
+      "register",
+      REGISTER_OPTIONS,
+      state.settings.register,
+      (value) => apply({ type: "settings", patch: { register: value } }),
+    );
+    el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
+    el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
+    packSelect.value = state.pack;
+  }
+
+  function speechFor(value: string): string {
+    return value === "instrument"
+      ? "Instrument speaks through browser speech."
+      : value === "screen-reader"
+        ? "Screen reader uses one polite live region; instrument speech stays silent."
+        : "Announcements are off; the visible text still updates.";
+  }
+
+  function mirrorMessage(): MirrorMessage {
+    const counts = severityCounts(reportFor(state));
+    return createMirrorMessage({
+      tree: state.tree,
+      cursorId: state.cursor.nodeId,
+      speechLine: state.speechLine,
+      hapticClass: lastHaptic,
+      register: state.settings.register,
+      pack: state.pack,
+      issueCount: counts.errors + counts.warnings,
+    });
+  }
+
+  function renderMirrorInline(): void {
+    const snapshot = mirrorSnapshotModel(mirrorMessage());
+    el("mirror-headline").textContent = snapshot.headline;
+    el("mirror-speech-line").textContent = snapshot.speechLine || "No announcement yet.";
+    el("mirror-cursor").textContent = snapshot.cursorLabel;
+    el("mirror-haptic").textContent = snapshot.hapticLabel;
+    el("mirror-issues").textContent = snapshot.issueLabel;
+    el("mirror-pack").textContent = snapshot.packLabel;
+    el("mirror-register").textContent = snapshot.registerLabel;
+    el("mirror-nodes").textContent = `${snapshot.nodeCount} nodes`;
+    el("mirror-surface").replaceChildren(renderMath(state.tree, { readOnly: true }));
+  }
+
+  /**
+   * BUILD-SPEC-v1 §10: the mirror shows the current speech line, the live tree
+   * and the haptic class. Every speech path (cursor transition, S, the vertex
+   * cue, the coordinate table, the piecewise fallback) reaches the mirror
+   * through here, so the second window never shows a stale line.
+   */
+  function publishMirror(): void {
+    const message = mirrorMessage();
+    renderMirrorInline();
+    const payload = JSON.stringify(message);
+    if (payload === lastMirrorPayload) return;
+    lastMirrorPayload = payload;
+    mirror.publish(message);
+  }
+
+  function renderGraph(model: DrawableModel): void {
+    const axes = el("graph-axes");
+    const segmentsLayer = el("graph-segments");
+    const path = el("graph-path");
+    const points = el("graph-points");
+    const marker = el("graph-marker");
+    axes.replaceChildren();
+    points.replaceChildren();
+    marker.replaceChildren();
+    segmentsLayer.replaceChildren();
+
+    const size = model.size;
+    const positions = axisPositions(model.viewport, size);
+    const xStep = Math.max(1, Math.ceil((model.viewport.xMax - model.viewport.xMin) / 12));
+    const yStep = Math.max(1, Math.ceil((model.viewport.yMax - model.viewport.yMin) / 8));
+    for (let x = Math.ceil(model.viewport.xMin); x <= model.viewport.xMax; x += xStep) {
+      const start = projectPoint({ x, y: model.viewport.yMin }, model.viewport, size);
+      const end = projectPoint({ x, y: model.viewport.yMax }, model.viewport, size);
+      const line = svgNode("line");
+      line.setAttribute("class", "grid");
+      line.setAttribute("x1", String(start.x));
+      line.setAttribute("y1", String(start.y));
+      line.setAttribute("x2", String(end.x));
+      line.setAttribute("y2", String(end.y));
+      axes.append(line);
+    }
+    for (let y = Math.ceil(model.viewport.yMin); y <= model.viewport.yMax; y += yStep) {
+      const start = projectPoint({ x: model.viewport.xMin, y }, model.viewport, size);
+      const end = projectPoint({ x: model.viewport.xMax, y }, model.viewport, size);
+      const line = svgNode("line");
+      line.setAttribute("class", "grid");
+      line.setAttribute("x1", String(start.x));
+      line.setAttribute("y1", String(start.y));
+      line.setAttribute("x2", String(end.x));
+      line.setAttribute("y2", String(end.y));
+      axes.append(line);
+    }
+    if (positions.verticalX !== null) {
+      const line = svgNode("line");
+      line.setAttribute("class", "axis");
+      line.setAttribute("x1", String(positions.verticalX));
+      line.setAttribute("y1", "0");
+      line.setAttribute("x2", String(positions.verticalX));
+      line.setAttribute("y2", String(size.height));
+      axes.append(line);
+    }
+    if (positions.horizontalY !== null) {
+      const line = svgNode("line");
+      line.setAttribute("class", "axis");
+      line.setAttribute("x1", "0");
+      line.setAttribute("y1", String(positions.horizontalY));
+      line.setAttribute("x2", String(size.width));
+      line.setAttribute("y2", String(positions.horizontalY));
+      axes.append(line);
+    }
+
+    if (model.segments) {
+      // One path per branch: a single line would draw a slope that does not exist.
+      path.setAttribute("d", "");
+      for (const segment of model.segments) {
+        const segmentPath = svgNode("path");
+        segmentPath.setAttribute("class", "segment");
+        segmentPath.setAttribute("fill", "none");
+        segmentPath.setAttribute("d", seriesPath(segment, model.viewport, size));
+        segmentsLayer.append(segmentPath);
+      }
+    } else {
+      path.setAttribute("d", seriesPath(model.points, model.viewport, size));
+    }
+
+    for (const row of model.coordinateRows) {
+      const point = projectPoint(row, model.viewport, size);
+      const circle = svgNode("circle");
+      circle.setAttribute("class", "named-point");
+      circle.setAttribute("cx", String(point.x));
+      circle.setAttribute("cy", String(point.y));
+      circle.setAttribute("r", "4");
+      points.append(circle);
+    }
+
+    const description = model.description ?? graphDescription(model);
+    el("graph-desc").textContent = description;
+    el("graph-title").textContent = `Graph of ${model.expression}`;
+    el("graph-caption").textContent = `${model.expression}. Named points: ${model.coordinateRows
+      .map((row) => `${row.label.toLowerCase()} (${formatExact(row.x)}, ${formatExact(row.y)})`)
+      .join("; ")}.`;
+    el("graph-expression").textContent = model.expression;
+    scrub.max = String(Math.max(0, model.points.length - 1));
+    if (scrubIndex > model.points.length - 1) scrubIndex = 0;
+  }
+
+  /** Quadratic models always carry coefficients; piecewise rows use renderCoordinateRows. */
+  type CoordinateModel = DrawableModel & { coefficients: QuadraticCoefficients };
+
+  function renderCoordinates(model: CoordinateModel): void {
+    renderCoordinateRows(
+      coordinateTable(model.coefficients),
+      `Exact coordinates for ${model.expression}. Values are shown and spoken without rounding.`,
+    );
+  }
+
+  function renderCoordinateRows(rows: CoordinateTableRow[], caption: string): void {
+    coordinateBody.replaceChildren(
+      ...rows.map((row) => {
+        const tr = document.createElement("tr");
+        const label = document.createElement("th");
+        label.scope = "row";
+        label.textContent = row.label;
+        const x = document.createElement("td");
+        x.className = "coordinate-value";
+        x.textContent = row.x;
+        const y = document.createElement("td");
+        y.className = "coordinate-value";
+        y.textContent = row.y;
+        const speak = document.createElement("td");
+        speak.className = "coordinate-speak";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "button button-quiet";
+        button.textContent = "Speak row";
+        button.setAttribute("aria-label", `Speak ${row.speech}`);
+        button.addEventListener("click", () => announce(row.speech, null));
+        speak.append(button);
+        tr.append(label, x, y, speak);
+        return tr;
+      }),
+    );
+    el("table-caption").textContent = caption;
+  }
+
+  function renderPalette(): void {
+    const symbols: PaletteSymbol[] = symbolsFor(state.pack);
+    palette.replaceChildren(
+      ...symbols.map((symbol) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-label", `${symbol.speech}, ${symbol.kind}`);
+        button.title = `${symbol.speech} (${symbol.kind})`;
+        const token = document.createElement("span");
+        token.textContent = symbol.token;
+        const speech = document.createElement("span");
+        speech.className = "token-speech";
+        speech.textContent = symbol.speech;
+        button.append(token, speech);
+        button.addEventListener("click", () => {
+          apply({ type: "insert", kind: symbol.kind, value: symbol.token, pack: state.pack });
+        });
+        return button;
+      }),
+    );
+  }
+
+  function currentPoint() {
+    return graphModel.points[Math.max(0, Math.min(scrubIndex, graphModel.points.length - 1))];
+  }
+
+  function updateMarker(): void {
+    const marker = el("graph-marker");
+    marker.replaceChildren();
+    const point = currentPoint();
+    if (!point) return;
+    const projected = projectPoint(point, graphModel.viewport, graphModel.size);
+    const circle = svgNode("circle");
+    circle.setAttribute("class", "marker");
+    circle.setAttribute("cx", String(projected.x));
+    circle.setAttribute("cy", String(projected.y));
+    circle.setAttribute("r", "7");
+    marker.append(circle);
+    scrub.value = String(scrubIndex);
+    scrubOutput.textContent = `point ${scrubIndex + 1} of ${graphModel.points.length} · ${coordinateSpeech(point)}`;
+  }
+
+  function syncSettingInputs(): void {
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[name="speech-mode"]')) {
+      input.checked = input.value === state.settings.announcementMode;
+    }
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[name="register"]')) {
+      input.checked = input.value === state.settings.register;
+    }
+    el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
+    el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
+  }
+
+  type ExportKind = "mathml" | "latex" | "altText";
+  const EXPORT_LABEL: Record<ExportKind, string> = {
+    mathml: "MathML",
+    latex: "LaTeX",
+    altText: "Alt text",
+  };
+  let exportKind: ExportKind = "altText";
+
+  /** Same tree, same pack: exports never fork the document. */
+  function exportBundle() {
+    return exportTree(state.tree, {
+      packs: {
+        id: state.pack,
+        symbols: symbolsFor(state.pack).map((symbol) => ({
+          token: symbol.token,
+          speech: symbol.speech,
+          kind: symbol.kind,
+        })),
+      },
+    });
+  }
+
+  function refreshExport(): void {
+    const bundle = exportBundle();
+    exportOutput.value = bundle[exportKind];
+    exportStatus.textContent = `${EXPORT_LABEL[exportKind]} export, ${bundle[exportKind].length} characters. Read-only.`;
+  }
+
+  function showExport(kind: ExportKind): void {
+    exportKind = kind;
+    const bundle = exportBundle();
+    exportOutput.value = bundle[kind];
+    exportOutput.focus();
+    exportOutput.select();
+    exportStatus.textContent = `${EXPORT_LABEL[kind]} export ready: ${bundle[kind].length} characters, read-only. Copy it into the receiving document.`;
+    announce(`${EXPORT_LABEL[kind]} export ready. ${bundle[kind].length} characters. Read-only.`);
+  }
+
+  async function copyExport(): Promise<void> {
+    const text = exportOutput.value;
+    try {
+      const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+      if (!clipboard || typeof clipboard.writeText !== "function") {
+        throw new Error("clipboard unavailable");
+      }
+      await clipboard.writeText(text);
+      exportStatus.textContent = `${EXPORT_LABEL[exportKind]} copied to the clipboard.`;
+      announce(`${EXPORT_LABEL[exportKind]} copied to the clipboard.`);
+    } catch {
+      exportOutput.focus();
+      exportOutput.select();
+      exportStatus.textContent =
+        "Clipboard is blocked here. The text is selected; copy it with your usual shortcut.";
+      announce(
+        "Clipboard is blocked here. The exported text is selected; copy it with your usual shortcut.",
+      );
+    }
+  }
+
+  function render(): void {
+    graphModel = piecewiseMode
+      ? piecewiseGraphModel(PIECEWISE_DEMO)
+      : buildGraphModel(state.tree);
+    const selectedId = state.cursor.nodeId;
+    const selected = findNode(state.tree, selectedId);
+
+    expression.replaceChildren(
+      renderMath(state.tree, {
+        selectedId,
+        onSelect: (id) => apply({ type: "select", nodeId: id }),
+      }),
+    );
+    el("expression-summary").textContent = graphModel.expression;
+    el("equation-status").textContent = piecewiseMode
+      ? "Piecewise example · sound withheld"
+      : graphModel.expression === "y = x² - 5x + 6"
+        ? "Quadratic demo"
+        : "Edited quadratic";
+    el("cursor-line").textContent = `Depth ${state.cursor.depth}. ${describeCursor(
+      state.tree,
+      state.cursor,
+      state.settings.register,
+    )}`;
+
+    if (document.activeElement !== valueInput) valueInput.value = selected?.value ?? "";
+    valueInput.setAttribute(
+      "aria-label",
+      selected ? `Value of ${nodeLabel(selected)}` : "Selected node value",
+    );
+    el<HTMLButtonElement>("remove-button").disabled = !selected || selected.parent === null;
+
+    packSelect.value = state.pack;
+    const pack = PACK_OPTIONS.find((option) => option.value === state.pack);
+    el("pack-hint").textContent = `${pack?.hint ?? ""} The palette inserts into the selected node's level.`;
+    renderPalette();
+
+    renderGraph(graphModel);
+    updateMarker();
+    if (piecewiseMode) {
+      renderCoordinateRows(
+        piecewiseTableRows(PIECEWISE_DEMO),
+        "Exact values for the piecewise example. Open branch ends appear twice with the value the function actually takes, so nothing is inferred across a jump.",
+      );
+    } else {
+      // A quadratic graph always has coefficients; the fallback keeps the
+      // coordinate table exact even if a model omits them.
+      renderCoordinates({
+        ...graphModel,
+        coefficients: graphModel.coefficients ?? QUADRATIC_DEMO.coefficients,
+      });
+    }
+    syncSettingInputs();
+
+    document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);
+    const support = detectHapticSupport(
+      typeof navigator === "undefined" ? null : (navigator as { vibrate?: unknown }),
+    );
+    el("haptic-support").textContent = support.available
+      ? "Vibration is available. Disable haptics to silence the motor while keeping the visual chip."
+      : "This device does not expose vibration, so the visible chip is the haptic fallback.";
+
+    const report = reportFor(state);
+    el("validation").textContent = validationSummary(report);
+    refreshExport();
+    el("mirror-badge").textContent = mirror.supported ? "local · channel" : "local preview";
+
+    publishMirror();
+
+    if (store) {
+      saveState(store, {
+        tree: state.tree,
+        cursorId: state.cursor.nodeId,
+        pack: state.pack,
+        settings: state.settings,
+      });
+    }
+  }
+
+  function announce(text: string, haptic: "" | Parameters<Presenter["announce"]>[1] = ""): void {
+    if (haptic) lastHaptic = haptic;
+    // The mirror's "current speech line" follows every line the instrument
+    // speaks, not only tree transitions (docs/STATUS.md A14, review-7).
+    state = { ...state, speechLine: text };
+    presenter.announce(text, haptic || null);
+    publishMirror();
+  }
+
+  function apply(action: AppAction): void {
+    const result = reduce(state, action);
+    state = result.state;
+    presenter.setMode(state.settings.announcementMode);
+    presenter.setRegister(state.settings.register);
+    presenter.setHaptics(state.settings.haptics);
+    if (result.announcement) {
+      // BUILD-SPEC-v1 §10: the mirror shows the haptic class of the node the
+      // student is on now, so a move to a node with no cue must clear it
+      // instead of leaving the previous cue sticky.
+      lastHaptic = result.announcement.hapticClass ?? "";
+      announce(result.announcement.text, result.announcement.hapticClass ?? "");
+    }
+    render();
+  }
+
+  function speakCurrentPoint(): void {
+    const point = currentPoint();
+    if (!point) return;
+    announce(
+      `Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${coordinateSpeech(point)}.`,
+    );
+  }
+
+  /** A7: switches the graph panel between the quadratic document and the piecewise fallback. */
+  function togglePiecewise(): void {
+    piecewiseMode = !piecewiseMode;
+    scrubIndex = 0;
+    const button = el<HTMLButtonElement>("piecewise-button");
+    button.textContent = piecewiseMode ? "Back to quadratic graph" : "Piecewise example";
+    button.setAttribute("aria-pressed", String(piecewiseMode));
+    render();
+    if (piecewiseMode) {
+      const plan = piecewiseFallback(PIECEWISE_DEMO);
+      status.textContent = plan.reason;
+      announce(`Piecewise example loaded. ${plan.speech}`);
+      return;
+    }
+    status.textContent = "Quadratic graph restored. Play sweep is available again.";
+    announce("Quadratic graph restored. Play sweep is available again.");
+  }
+
+  function playSweep(): void {
+    if (piecewiseMode) {
+      // A7: a sweep would imply values the function does not have, so the
+      // fallback replaces it with exact speech and the coordinate table.
+      const plan = piecewiseFallback(PIECEWISE_DEMO);
+      void presenter.stop();
+      status.textContent = plan.reason;
+      announce(plan.speech);
+      return;
+    }
+    const tones = compileSeries(graphModel.points, { viewport: graphModel.viewport });
+    status.textContent = `Playing ${tones.length} tones left to right.`;
+    void presenter
+      .play(tones)
+      .then((started) => {
+        status.textContent = `Sweep finished: ${started} of ${tones.length} tones started.`;
+      })
+      .catch(() => {
+        status.textContent = "Sonification is unavailable in this browser.";
+      });
+  }
+
+  function stopAudio(): void {
+    void presenter.stop();
+    status.textContent = "Playback stopped.";
+    announce("Playback stopped.");
+  }
+
+  function vertexCue(): void {
+    void presenter.play(compileEarcon("minimum"));
+    status.textContent = "Vertex cue: rising minimum earcon.";
+    announce("Vertex cue. Rising minimum earcon.");
+  }
+
+  function focusTable(): void {
+    const table = el<HTMLElement>("coordinate-table");
+    table.scrollIntoView({ block: "start" });
+    table.focus();
+    const rowCount = coordinateBody.children.length;
+    announce(
+      piecewiseMode
+        ? `Exact coordinate table opened. ${rowCount} piecewise rows: each branch condition with its start and end value, including both sides of every breakpoint. Values are not rounded.`
+        : "Exact coordinate table opened. Four rows: left root, vertex, right root, y intercept. Values are not rounded.",
+    );
+  }
+
+  function openMirrorWindow(): void {
+    renderMirrorInline();
+    mirror.publish(mirrorMessage());
+    let opened: Window | null = null;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("mirror", "1");
+      opened = window.open(url.toString(), "stave-mirror", "popup=yes,width=900,height=820");
+    } catch {
+      opened = null;
+    }
+    if (opened) {
+      status.textContent = "Mirror window opened. It is read-only and local to this device.";
+      announce("Instructor mirror window opened. It is read-only and local to this device.");
+    } else {
+      el("mirror-panel").hidden = false;
+      el("mirror-show").setAttribute("aria-expanded", "true");
+      el("mirror-show").textContent = "Hide preview";
+      status.textContent =
+        "The browser blocked the mirror window. The in-page preview works; allow pop-ups for a second window.";
+      announce(
+        "The browser blocked the mirror window. Showing the in-page read-only preview instead.",
+      );
+    }
+  }
+
+  function togglePreview(): void {
+    const panel = el("mirror-panel");
+    const button = el<HTMLButtonElement>("mirror-show");
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    button.setAttribute("aria-expanded", String(opening));
+    button.textContent = opening ? "Hide preview" : "Show preview";
+    if (opening) {
+      panel.tabIndex = -1;
+      panel.focus();
+      announce("Instructor mirror preview shown. It is read-only.");
+    } else {
+      announce("Instructor mirror preview hidden.");
+    }
+  }
+
+  function showHelp(): void {
+    if (!helpDialog.open) {
+      if (typeof helpDialog.showModal === "function") helpDialog.showModal();
+      else helpDialog.setAttribute("open", "");
+    }
+    el("help-close").focus();
+  }
+
+  function handleShortcut(shortcut: Shortcut): void {
+    switch (shortcut) {
+      case "left":
+        apply({ type: "move", command: "left" });
+        return;
+      case "right":
+        apply({ type: "move", command: "right" });
+        return;
+      case "up":
+        apply({ type: "move", command: "up" });
+        return;
+      case "down":
+        apply({ type: "move", command: "down" });
+        return;
+      case "enter":
+        apply({ type: "move", command: "enter" });
+        return;
+      case "escape":
+        // The help table promises Escape stops playback as well as leveling up.
+        void presenter.stop();
+        apply({ type: "move", command: "escape" });
+        return;
+      case "tab":
+        apply({ type: "move", command: "tab" });
+        return;
+      case "shiftTab":
+        apply({ type: "move", command: "shiftTab" });
+        return;
+      case "speak-coordinates":
+        speakCurrentPoint();
+        return;
+      case "play-graph":
+        playSweep();
+        return;
+      case "stop-audio":
+        stopAudio();
+        return;
+      case "repeat-announcement":
+        announce(
+          state.speechLine || describeCursor(state.tree, state.cursor, state.settings.register),
+          "",
+        );
+        return;
+      case "toggle-mirror":
+        if (!el("mirror-panel").hidden) togglePreview();
+        else openMirrorWindow();
+        return;
+      case "coordinate-table":
+        focusTable();
+        return;
+      case "help":
+        showHelp();
+        return;
+      default:
+        return;
+    }
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.isComposing) return;
+    const shortcut = shortcutForEvent(event);
+    if (!shortcut) return;
+
+    if (helpDialog.open) {
+      if (shortcut === "escape" || shortcut === "help") {
+        event.preventDefault();
+        helpDialog.close();
+        el("help-open").focus();
+      }
+      return;
+    }
+
+    if (isTextEntryTarget(event.target)) {
+      if (shortcut === "escape") {
+        event.preventDefault();
+        const field = event.target as HTMLElement;
+        field.blur();
+        expression.focus();
+        status.textContent = "Left the value field and returned to the equation.";
+      }
+      return;
+    }
+
+    const target = event.target instanceof Element ? event.target : null;
+    const inExpression = Boolean(target?.closest("#expression"));
+    const control = target?.closest("button, a[href], select, input, textarea, summary");
+    if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;
+    if (control && (shortcut === "enter" || shortcut === "tab" || shortcut === "shiftTab")) return;
+
+    event.preventDefault();
+    handleShortcut(shortcut);
+  });
+
+  valueForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    apply({ type: "set-value", value: valueInput.value });
+  });
+  el("insert-button").addEventListener("click", () => {
+    apply({ type: "insert", kind: kindSelect.value as (typeof INSERTABLE_KINDS)[number]["value"] });
+  });
+  el("remove-button").addEventListener("click", () => apply({ type: "remove" }));
+  packSelect.addEventListener("change", () => {
+    apply({ type: "set-pack", pack: packSelect.value as AppState["pack"] });
+  });
+  el<HTMLInputElement>("haptics-toggle").addEventListener("change", (event) => {
+    apply({ type: "settings", patch: { haptics: (event.target as HTMLInputElement).checked } });
+  });
+  el<HTMLInputElement>("reduced-motion-toggle").addEventListener("change", (event) => {
+    apply({ type: "settings", patch: { reducedMotion: (event.target as HTMLInputElement).checked } });
+  });
+  el("play-button").addEventListener("click", playSweep);
+  el("stop-button").addEventListener("click", stopAudio);
+  el("coords-button").addEventListener("click", speakCurrentPoint);
+  el("vertex-cue-button").addEventListener("click", vertexCue);
+  el("piecewise-button").addEventListener("click", togglePiecewise);
+  el("mirror-open").addEventListener("click", openMirrorWindow);
+  el("mirror-show").addEventListener("click", togglePreview);
+  el("help-open").addEventListener("click", showHelp);
+  el("help-close").addEventListener("click", () => helpDialog.close());
+  helpDialog.addEventListener("click", (event) => {
+    if (event.target === helpDialog) helpDialog.close();
+  });
+  el("reset-button").addEventListener("click", () => {
+    const fresh = resetState(store);
+    scrubIndex = 0;
+    piecewiseMode = false;
+    const piecewiseButton = el<HTMLButtonElement>("piecewise-button");
+    piecewiseButton.textContent = "Piecewise example";
+    piecewiseButton.setAttribute("aria-pressed", "false");
+    apply({
+      type: "replace-tree",
+      tree: fresh.tree,
+      pack: fresh.pack,
+      settings: fresh.settings,
+      cursorId: fresh.cursorId,
+    });
+    status.textContent = "Storage cleared and the quadratic demo restored.";
+  });
+
+  el("export-mathml-button").addEventListener("click", () => showExport("mathml"));
+  el("export-latex-button").addEventListener("click", () => showExport("latex"));
+  el("export-alt-button").addEventListener("click", () => showExport("altText"));
+  el("export-copy-button").addEventListener("click", () => void copyExport());
+  el("validation-speak").addEventListener("click", () => {
+    const summary = validationSummary(reportFor(state));
+    status.textContent = summary;
+    announce(summary);
+  });
+
+  scrub.addEventListener("input", () => {
+    const next = Number(scrub.value);
+    if (Number.isFinite(next)) scrubIndex = Math.max(0, Math.min(next, graphModel.points.length - 1));
+    updateMarker();
+  });
+  scrub.addEventListener("change", speakCurrentPoint);
+
+  el("help-body").replaceChildren(
+    ...helpRows().map((row) => {
+      const tr = document.createElement("tr");
+      const keys = document.createElement("th");
+      keys.scope = "row";
+      keys.textContent = row.keys;
+      const action = document.createElement("td");
+      action.textContent = row.action;
+      tr.append(keys, action);
+      return tr;
+    }),
+  );
+
+  buildSettingsControls();
+  const vertex = graphModel.coordinateRows.find((row) => row.label === "Vertex");
+  if (vertex) {
+    let best = 0;
+    graphModel.points.forEach((point, index) => {
+      if (Math.abs(point.x - vertex.x) < Math.abs(graphModel.points[best].x - vertex.x)) best = index;
+    });
+    scrubIndex = best;
+  }
+  render();
+  status.textContent = loaded
+    ? "Saved document restored from this browser."
+    : "Quadratic demo loaded. Arrow keys move the structural cursor.";
+
+  window.setInterval(() => {
+    if (!document.hidden) mirror.publish(mirrorMessage());
+  }, 800);
+  window.addEventListener("pagehide", () => mirror.close());
+}
+
+function boot(): void {
+  if (isMirrorWindow()) bootMirrorWindow();
+  else bootStudentWindow();
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
+  } else {
+    boot();
+  }
+}

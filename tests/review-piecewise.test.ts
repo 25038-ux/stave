@@ -1,0 +1,184 @@
+/// <reference types="vite/client" />
+// Static wiring checks read the shipped files; node built-ins are untyped in
+// this project because the shared tsconfig lists only vitest globals.
+// @ts-expect-error node built-in is available at test time but untyped in this project
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import html from "../index.html?raw";
+import main from "../src/main.ts?raw";
+import {
+  PIECEWISE_DEMO,
+  piecewiseFallback,
+  piecewiseGraphModel,
+  piecewiseTableRows,
+  samplePiecewise,
+} from "../src/ui/piecewise";
+import { SONIFY_LIMITS } from "../src/core/sonify";
+
+const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+const htmlText: string = html;
+const mainText: string = main;
+
+/**
+ * A7: piecewise and precise-coordinate functions are the documented sonification
+ * failure mode. The mandatory fallback is exact coordinate speech plus a table
+ * one keystroke away. These fixtures pin that fallback: segments never bridge a
+ * discontinuity, breakpoints are spoken with exact one-sided values, and the
+ * sweep is withheld rather than approximated.
+ */
+
+describe("A7 piecewise: sampling never bridges a discontinuity", () => {
+  const sampled = samplePiecewise(PIECEWISE_DEMO, { perBranch: 21 });
+
+  it("returns one separate segment per branch", () => {
+    expect(sampled.segments).toHaveLength(PIECEWISE_DEMO.branches.length);
+    for (const segment of sampled.segments) expect(segment.length).toBe(21);
+  });
+
+  it("keeps every sample inside its own branch window", () => {
+    sampled.segments.forEach((segment, index) => {
+      const branch = PIECEWISE_DEMO.branches[index];
+      for (const point of segment) {
+        expect(Number.isFinite(point.x)).toBe(true);
+        expect(Number.isFinite(point.y)).toBe(true);
+        expect(point.x).toBeGreaterThanOrEqual(branch.xMin);
+        expect(point.x).toBeLessThanOrEqual(branch.xMax);
+      }
+      expect(segment[0].x).toBe(branch.xMin);
+      expect(segment[segment.length - 1].x).toBe(branch.xMax);
+    });
+  });
+
+  it("reports the exact jump at each interior breakpoint instead of smoothing it", () => {
+    const valued = sampled.breakpoints.find((entry) => entry.x === 2);
+    expect(valued).toBeDefined();
+    expect(valued?.left).toBe(4);
+    expect(valued?.right).toBe(6);
+    expect(valued?.continuous).toBe(false);
+
+    const meeting = sampled.breakpoints.find((entry) => entry.x === 0);
+    expect(meeting?.left).toBe(0);
+    expect(meeting?.right).toBe(0);
+    expect(meeting?.continuous).toBe(true);
+  });
+});
+
+describe("A7 piecewise: exact coordinate rows", () => {
+  const rows = piecewiseTableRows(PIECEWISE_DEMO);
+
+  it("lists both one-sided values at every breakpoint with branch conditions", () => {
+    const atTwo = rows.filter((row) => row.x === "2");
+    expect(atTwo.map((row) => row.y).sort()).toEqual(["4", "6"]);
+    for (const row of atTwo) expect(row.label).toMatch(/x (≥|<)/);
+  });
+
+  it("includes the window ends and prints exact, unrounded values", () => {
+    expect(rows[0].x).toBe("-2");
+    expect(rows[rows.length - 1].x).toBe("4");
+    for (const row of rows) {
+      expect(row.x).not.toMatch(/[0-9]e[+-]?[0-9]/i);
+      expect(numberFrom(row.x)).toBe(Number(row.x));
+      expect(numberFrom(row.y)).toBe(Number(row.y));
+      expect(row.speech).toContain(row.label);
+      expect(row.speech).toContain("x equals");
+      expect(row.speech).toContain("exactly".length > 0 ? "y equals" : "y");
+    }
+  });
+
+  it("gives every row a unique id so the table and its speak buttons stay stable", () => {
+    const ids = rows.map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+function numberFrom(text: string): number {
+  const value = Number(text);
+  expect(Number.isNaN(value)).toBe(false);
+  return value;
+}
+
+describe("A7 piecewise: sonification is withheld, speech and table carry the values", () => {
+  const plan = piecewiseFallback(PIECEWISE_DEMO);
+
+  it("declares the fallback instead of pretending a sweep can carry the shape", () => {
+    expect(plan.mode).toBe("fallback");
+    expect(plan.reason).toMatch(/piecewise/i);
+    expect(plan.speech).toMatch(/withheld/i);
+    expect(plan.speech).toMatch(/piecewise/i);
+    expect(plan.speech).not.toMatch(/sweep will play|playing [0-9]+ tones/i);
+  });
+
+  it("speaks the exact breakpoint values and points at the one-keystroke table", () => {
+    expect(plan.speech).toContain("left branch approaches 4 and the right branch is 6");
+    expect(plan.speech).toMatch(/press T for the exact coordinate table/i);
+    expect(plan.rows).toHaveLength(piecewiseTableRows(PIECEWISE_DEMO).length);
+  });
+
+  it("produces no tones at all, so no out-of-band frequency can be emitted", () => {
+    expect(plan.tones).toEqual([]);
+    // The band still holds for the curves that are sonified.
+    expect(SONIFY_LIMITS.minHz).toBe(400);
+    expect(SONIFY_LIMITS.maxHz).toBe(1400);
+  });
+});
+
+describe("A7 piecewise: graph model is drawable and scrub-able without NaN", () => {
+  const model = piecewiseGraphModel(PIECEWISE_DEMO);
+
+  it("exposes separate segments and a flat point list for the scrub control", () => {
+    expect(model.segments).toHaveLength(PIECEWISE_DEMO.branches.length);
+    expect(model.points.length).toBe(
+      model.segments.reduce((total, segment) => total + segment.length, 0),
+    );
+    expect(model.expression).toBe(PIECEWISE_DEMO.expression);
+  });
+
+  it("derives a finite viewport that contains every sampled point", () => {
+    const { viewport } = model;
+    for (const key of ["xMin", "xMax", "yMin", "yMax"] as const) {
+      expect(Number.isFinite(viewport[key])).toBe(true);
+    }
+    expect(viewport.xMin).toBeLessThan(-2);
+    expect(viewport.xMax).toBeGreaterThan(4);
+    for (const point of model.points) {
+      expect(point.y).toBeGreaterThanOrEqual(viewport.yMin);
+      expect(point.y).toBeLessThanOrEqual(viewport.yMax);
+    }
+  });
+
+  it("states in the accessible description that sound is withheld", () => {
+    expect(model.description).toMatch(/piecewise/i);
+    expect(model.description).toMatch(/withheld/i);
+  });
+});
+
+describe("A7 piecewise: shipped surface wiring", () => {
+  it("has a keyboard-reachable control and a segment layer in the markup", () => {
+    expect(htmlText).toContain('id="piecewise-button"');
+    expect(htmlText).toContain('id="graph-segments"');
+    expect(htmlText).toMatch(/piecewise/i);
+  });
+
+  it("guards the sweep so a piecewise document never compiles tones", () => {
+    expect(mainText).toMatch(/piecewiseFallback\(/);
+    expect(mainText).toMatch(/piecewiseMode/);
+    // The guard must run before the tone compiler in playSweep.
+    const sweep = mainText.slice(mainText.indexOf("function playSweep"));
+    const guard = sweep.indexOf("piecewiseMode");
+    const compile = sweep.indexOf("compileSeries");
+    expect(guard).toBeGreaterThan(-1);
+    expect(compile).toBeGreaterThan(guard);
+  });
+
+  it("renders the piecewise table through the shared coordinate table body", () => {
+    expect(mainText).toMatch(/piecewiseTableRows\(/);
+    expect(mainText).toMatch(/renderCoordinateRows\(/);
+  });
+
+  it("adds no network primitive to the stylesheet or page", () => {
+    for (const source of [css, htmlText, mainText]) {
+      expect(source).not.toMatch(/\bfetch\s*\(/);
+      expect(source).not.toMatch(/XMLHttpRequest|WebSocket|EventSource|sendBeacon/);
+    }
+  });
+});

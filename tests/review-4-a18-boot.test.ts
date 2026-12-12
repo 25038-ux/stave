@@ -1,0 +1,360 @@
+/// <reference types="vite/client" />
+// The shipped markup is read as text so the stub document exposes exactly the
+// ids index.html provides; a lookup with no matching id then fails the boot
+// honestly instead of being papered over.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import html from "../index.html?raw";
+import { INSERTABLE_KINDS } from "../src/ui/view";
+import { helpRows } from "../src/ui/describe";
+import { MIRROR_CHANNEL } from "../src/ui/state";
+
+/**
+ * A18 at module level: the real `src/main.ts` shell must boot without throwing
+ * and without emitting any console error or warning, and it must actually wire
+ * the surface it claims to wire.
+ *
+ * There is no browser here and no DOM library (dependencies are fixed), so this
+ * file installs a deliberately small stub document/window that implements only
+ * the members `main.ts` and its transitive UI modules touch. Timers are stubbed
+ * so the 800 ms mirror heartbeat can be driven deterministically.
+ *
+ * This is NOT a browser session: real console output, paint, layout, dialog
+ * behaviour and speech synthesis remain NOTRUN in docs/STATUS.md. What it does
+ * prove is that the integrated boot path executes and produces the expected
+ * structure rather than throwing `STAVE: missing #id` or logging errors.
+ */
+
+class StubText {
+  readonly text: string;
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
+type StubChild = StubElement | StubText;
+
+class StubElement {
+  readonly tag: string;
+  className = "";
+  tabIndex = 0;
+  hidden = false;
+  title = "";
+  type = "";
+  name = "";
+  scope = "";
+  htmlFor = "";
+  value = "";
+  checked = false;
+  disabled = false;
+  max = "";
+  min = "";
+  step = "";
+  id = "";
+  readonly dataset: Record<string, string> = {};
+  readonly attributes: Record<string, string> = {};
+  readonly style: Record<string, string> = {};
+  private kids: StubChild[] = [];
+  private listeners: Record<string, Array<(event: unknown) => void>> = {};
+
+  constructor(tag: string, id = "") {
+    this.tag = tag;
+    this.id = id;
+  }
+
+  readonly classList = {
+    add: (token: string): void => {
+      const parts = this.className ? this.className.split(" ") : [];
+      if (!parts.includes(token)) parts.push(token);
+      this.className = parts.join(" ");
+    },
+    remove: (token: string): void => {
+      this.className = this.className
+        .split(" ")
+        .filter((part) => part && part !== token)
+        .join(" ");
+    },
+    contains: (token: string): boolean => this.className.split(" ").includes(token),
+  };
+
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = String(value);
+  }
+
+  removeAttribute(name: string): void {
+    delete this.attributes[name];
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes[name] ?? null;
+  }
+
+  addEventListener(type: string, handler: (event: unknown) => void): void {
+    (this.listeners[type] ??= []).push(handler);
+  }
+
+  removeEventListener(): void {
+    // Not used by the shell; present so a future call cannot throw here.
+  }
+
+  dispatch(type: string, event: unknown = {}): void {
+    for (const handler of this.listeners[type] ?? []) handler(event);
+  }
+
+  append(...nodes: StubChild[]): void {
+    this.kids.push(...nodes);
+  }
+
+  prepend(...nodes: StubChild[]): void {
+    this.kids.unshift(...nodes);
+  }
+
+  replaceChildren(...nodes: StubChild[]): void {
+    this.kids = [...nodes];
+  }
+
+  remove(): void {
+    this.kids = [];
+  }
+
+  focus(): void {
+    // Focus is browser behaviour; recorded only through `focused` below.
+    StubElement.focused = this;
+  }
+
+  static focused: StubElement | null = null;
+
+  querySelectorAll(selector: string): StubElement[] {
+    const all = this.descendants();
+    if (selector === "[data-selected='true']") {
+      return all.filter((element) => element.dataset.selected === "true");
+    }
+    return [];
+  }
+
+  querySelector(selector: string): StubElement | null {
+    const nodeId = /^\[data-node-id="(.+)"\]$/.exec(selector);
+    if (!nodeId) return null;
+    return this.descendants().find((element) => element.dataset.nodeId === nodeId[1]) ?? null;
+  }
+
+  closest<T>(): T | null {
+    return null;
+  }
+
+  get children(): StubChild[] {
+    return this.kids;
+  }
+
+  get childNodes(): StubChild[] {
+    return this.kids;
+  }
+
+  get firstChild(): StubChild | null {
+    return this.kids[0] ?? null;
+  }
+
+  set textContent(value: string) {
+    this.kids = value ? [new StubText(String(value))] : [];
+  }
+
+  get textContent(): string {
+    return this.text();
+  }
+
+  set innerHTML(value: string) {
+    this.kids = value ? [new StubText(String(value))] : [];
+  }
+
+  text(): string {
+    return this.kids.map((kid) => (kid instanceof StubElement ? kid.text() : kid.text)).join("");
+  }
+
+  descendants(): StubElement[] {
+    const out: StubElement[] = [];
+    for (const kid of this.kids) {
+      if (kid instanceof StubElement) out.push(kid, ...kid.descendants());
+    }
+    return out;
+  }
+}
+
+const globalScope = globalThis as unknown as Record<string, unknown>;
+const originalDocument = globalScope.document;
+const originalWindow = globalScope.window;
+const originalCss = globalScope.CSS;
+
+/** One element per id in the shipped markup, exactly as a browser would see. */
+function stubDocument(): {
+  doc: Record<string, unknown>;
+  byId: Map<string, StubElement>;
+  documentElement: StubElement;
+} {
+  const byId = new Map<string, StubElement>();
+  for (const match of html.matchAll(/id="([^"]+)"/g)) {
+    byId.set(match[1], new StubElement("div", match[1]));
+  }
+  const documentElement = new StubElement("html");
+  const doc: Record<string, unknown> = {
+    readyState: "complete",
+    hidden: false,
+    title: "STAVE",
+    documentElement,
+    activeElement: null,
+    getElementById: (id: string): StubElement | null => byId.get(id) ?? null,
+    createElement: (tag: string): StubElement => new StubElement(tag),
+    createElementNS: (_ns: string, tag: string): StubElement => new StubElement(tag),
+    createTextNode: (text: string): StubText => new StubText(text),
+    querySelector: (): StubElement | null => null,
+    querySelectorAll: (): StubElement[] => [],
+    addEventListener: (): void => {},
+  };
+  return { doc, byId, documentElement };
+}
+
+function stubWindow(intervals: Array<{ handler: () => void; delay: number }>): Record<string, unknown> {
+  const listeners: Record<string, Array<() => void>> = {};
+  return {
+    location: { search: "", href: "http://localhost:5173/" },
+    setInterval: (handler: () => void, delay: number): number => {
+      intervals.push({ handler, delay });
+      return intervals.length;
+    },
+    clearInterval: (): void => {},
+    setTimeout: (): number => 0,
+    clearTimeout: (): void => {},
+    addEventListener: (type: string, handler: () => void): void => {
+      (listeners[type] ??= []).push(handler);
+    },
+    removeEventListener: (): void => {},
+    open: (): null => null,
+    dispatch: (type: string): void => {
+      for (const handler of listeners[type] ?? []) handler();
+    },
+  };
+}
+
+type Boot = ReturnType<typeof stubDocument> & {
+  intervals: Array<{ handler: () => void; delay: number }>;
+  win: Record<string, unknown>;
+  errors: unknown[][];
+  warnings: unknown[][];
+  logs: unknown[][];
+};
+
+let boots: Boot | null = null;
+
+/** Boots a fresh copy of the real shell against the stub surface. */
+async function boot(options: { search?: string } = {}): Promise<Boot> {
+  vi.resetModules();
+  const { doc, byId, documentElement } = stubDocument();
+  const intervals: Array<{ handler: () => void; delay: number }> = [];
+  const win = stubWindow(intervals);
+  if (options.search !== undefined) (win.location as { search: string }).search = options.search;
+
+  const errors: unknown[][] = [];
+  const warnings: unknown[][] = [];
+  const logs: unknown[][] = [];
+  const errorSpy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+    errors.push(args);
+  });
+  const warnSpy = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+    warnings.push(args);
+  });
+  const logSpy = vi.spyOn(console, "log").mockImplementation((...args: unknown[]) => {
+    logs.push(args);
+  });
+
+  globalScope.document = doc;
+  globalScope.window = win;
+  if (!globalScope.CSS) globalScope.CSS = { escape: (value: string): string => value };
+
+  await import("../src/main");
+
+  errorSpy.mockRestore();
+  warnSpy.mockRestore();
+  logSpy.mockRestore();
+
+  boots = { doc, byId, documentElement, intervals, win, errors, warnings, logs };
+  return boots;
+}
+
+beforeEach(() => {
+  StubElement.focused = null;
+});
+
+afterEach(() => {
+  // Let the shell unregister its mirror and timers the way a page unload does.
+  const win = boots?.win as { dispatch?: (type: string) => void } | undefined;
+  win?.dispatch?.("pagehide");
+  globalScope.document = originalDocument;
+  globalScope.window = originalWindow;
+  globalScope.CSS = originalCss;
+  boots = null;
+});
+
+describe("review-4 A18: student boot", () => {
+  it("boots the real shell without throwing or logging", async () => {
+    const { errors, warnings, logs } = await boot();
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(logs).toEqual([]);
+  });
+
+  it("wires the structure editor, palette, table and status line", async () => {
+    const { byId } = await boot();
+    const expression = byId.get("expression") as StubElement;
+    expect(expression.getAttribute("role")).toBe("group");
+    expect(expression.getAttribute("aria-label")).toContain("Arrow keys");
+    expect(expression.descendants().length).toBeGreaterThan(0);
+
+    expect((byId.get("palette") as StubElement).descendants().length).toBeGreaterThan(0);
+    expect((byId.get("kind-select") as StubElement).children.length).toBe(
+      INSERTABLE_KINDS.length,
+    );
+    const helpCells = (byId.get("help-body") as StubElement)
+      .descendants()
+      .filter((element) => element.tag === "td");
+    expect(helpCells.map((cell) => cell.textContent)).toEqual(
+      helpRows().map((row) => row.action),
+    );
+    expect((byId.get("coordinate-body") as StubElement).descendants().length).toBeGreaterThan(0);
+    expect((byId.get("status") as StubElement).textContent).toMatch(/Quadratic demo loaded/);
+  });
+
+  it("announces through exactly one live region and keeps reduced motion off by default", async () => {
+    const { byId, documentElement } = await boot();
+    expect((byId.get("announcer") as StubElement).getAttribute("aria-live")).toBe("off");
+    expect((byId.get("status") as StubElement).getAttribute("aria-live")).toBe("off");
+    expect(documentElement.dataset.reducedMotion).toBe("false");
+  });
+
+  it("registers one mirror heartbeat and publishes a schema-valid message from it", async () => {
+    const { intervals } = await boot();
+    const heartbeat = intervals.filter((entry) => entry.delay === 800);
+    expect(heartbeat).toHaveLength(1);
+
+    const received: unknown[] = [];
+    const listener = new BroadcastChannel(MIRROR_CHANNEL);
+    listener.addEventListener("message", (event: MessageEvent) => received.push(event.data));
+    try {
+      heartbeat[0].handler();
+      await vi.waitFor(() => expect(received.length).toBeGreaterThan(0), { timeout: 1000 });
+    } finally {
+      listener.close();
+    }
+    const message = received[0] as { tree: { root: string; nodes: Record<string, unknown> } };
+    expect(Object.keys(message.tree.nodes).length).toBeGreaterThan(0);
+    expect(received[0]).not.toHaveProperty("url");
+  });
+});
+
+describe("review-4 A18: instructor mirror boot", () => {
+  it("boots the read-only mirror window without throwing or logging", async () => {
+    const { errors, warnings, byId } = await boot({ search: "?mirror=1" });
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    const mirrorWindow = byId.get("mirror-window") as StubElement;
+    expect(mirrorWindow.hidden).toBe(false);
+    expect((byId.get("app") as StubElement).hidden ?? true).toBeFalsy();
+  });
+});
