@@ -1,4 +1,5 @@
-import type { PackId, StaveTree } from "../core/types";
+import type { Node, PackId, StaveTree } from "../core/types";
+import { NODE_KINDS } from "../core/types";
 import type { AnnouncementMode, Register } from "../core/speech";
 import { validateTreeInvariants } from "../core/tree";
 import { buildQuadratic } from "../core/tree";
@@ -125,6 +126,39 @@ function isPackId(value: unknown): value is PackId {
   return value === "algebra" || value === "chem" || value === "mech";
 }
 
+const NODE_KIND_SET: ReadonlySet<string> = new Set(NODE_KINDS);
+
+/**
+ * Shape of one persisted node, checked before anything reads it.
+ *
+ * `validateTreeInvariants` only checks links (ids, parents, children), so a
+ * document from another build — or a hand-edited store — could carry a `kind`
+ * outside `NODE_KINDS`. That tree survived loading and then threw inside the
+ * speech table at boot (`SPEECH_TEMPLATES[kind]` is undefined), leaving a page
+ * error and no usable document. Unknown shapes are rejected as a whole, so the
+ * app falls back to the demo instead of rendering invented semantics.
+ */
+function isStoredNode(value: unknown, id: string): value is Node {
+  if (!isRecord(value)) return false;
+  if (value.id !== id) return false;
+  if (typeof value.kind !== "string" || !NODE_KIND_SET.has(value.kind)) return false;
+  if (!isPackId(value.pack)) return false;
+  if (value.parent !== null && typeof value.parent !== "string") return false;
+  if (!Array.isArray(value.children) || value.children.some((child) => typeof child !== "string")) {
+    return false;
+  }
+  if (value.value !== undefined && typeof value.value !== "string") return false;
+  if (value.meta !== undefined && !isRecord(value.meta)) return false;
+  return true;
+}
+
+/** True when every stored node has the documented field types and kind. */
+export function isStoredTree(value: unknown): value is StaveTree {
+  if (!isRecord(value) || typeof value.root !== "string" || !isRecord(value.nodes)) return false;
+  const nodes = value.nodes;
+  return Object.keys(nodes).every((id) => isStoredNode(nodes[id], id));
+}
+
 /** Returns null for a missing, corrupt or structurally invalid document. */
 export function loadState(storage?: StorageLike | null): LoadedState | null {
   if (!storage) return null;
@@ -132,9 +166,8 @@ export function loadState(storage?: StorageLike | null): LoadedState | null {
     const raw = storage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || !isRecord(parsed.tree)) return null;
-    const tree = parsed.tree as unknown as StaveTree;
-    if (typeof tree.root !== "string" || !isRecord(tree.nodes)) return null;
+    if (!isRecord(parsed) || !isStoredTree(parsed.tree)) return null;
+    const tree = parsed.tree;
     if (!validateTreeInvariants(tree).ok) return null;
     const cursorId =
       typeof parsed.cursorId === "string" && Object.prototype.hasOwnProperty.call(tree.nodes, parsed.cursorId)

@@ -71,3 +71,31 @@ logic is unit-tested.
   no page errors. Known limit: two terms placed side by side with no operator
   still concatenate in LaTeX (`6=0` + `9.81` → `6=09.81`); that is authoring,
   not serialisation, and was left unchanged.
+
+## review-41 — old local data: stored documents are shape-checked
+
+- Evidence (before): a persisted document whose root node had `kind: "Gizmo"`
+  (a store written by another build, or a hand-edited store) passed
+  `validateTreeInvariants`, which checks links only. `loadState` returned it,
+  and boot reached `SPEECH_TEMPLATES[kind][register]` and threw
+  `TypeError: Cannot read properties of undefined (reading 'standard')`, so the
+  student window started with no usable document. Reproduced against the module
+  before the change; a headless-Chromium reload with that stored document now
+  boots the demo with zero `pageerror`s and works keyboard-only.
+- Change (`src/ui/state.ts` only): `isStoredNode` / `isStoredTree` check every
+  persisted node's `id` against its key, `kind` against `NODE_KINDS`, `pack`
+  against the pack ids, `parent`, `children` (array of strings), `value`
+  (string) and `meta` (record). `loadState` rejects the whole document when the
+  shape does not match, so the app falls back to the demo rather than reading
+  invented semantics. Documents written by `saveState` are unchanged.
+- Tests: `tests/review-41-old-data.test.ts` (8 cases) pins the round trip,
+  rejection of an unknown kind/non-string value/missing pack/key-id mismatch/
+  non-id children, acceptance of every documented kind, a `__proto__`-keyed
+  node with no prototype pollution, a 10,000-character value read without
+  truncation, and the demo boot fallback. `npm test` → 65 files / 607 tests;
+  `npm run build` OK (97.96 kB JS / 31.72 kB gzip); gate → `coldMs 55`,
+  `desktop 0`, `narrow 0`, `visibleEditing 0`, `nav true`, `errors []`,
+  `external []`, `axe []`.
+- NOTRUN: no real screen reader; the rejection is silent to the user (the demo
+  simply appears). Whether an author should be told "your saved document could
+  not be loaded" is an open product question, not claimed as done.
