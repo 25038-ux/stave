@@ -1,35 +1,20 @@
-# STAVE demo script (≤ 3:00, one unbroken screen recording)
+# STAVE · Notation that plays back
 
-Setup before recording:
+Plan for one continuous recording under three minutes. Rehearse with a timer. These are target times.
 
-```bash
-npm install        # already installed in this workspace
-npm run dev        # open the printed localhost URL, Chrome or Firefox
-```
+Use a fresh browser profile and the quadratic example. Keep the student and instructor windows on the same origin in the same profile. Reset clears local work, so never reset a student's existing document for a recording. Use `npm ci` and `npm run dev` for a local checkout. Check browser audio before recording and leave browser focus outside text fields for shortcuts.
 
-Recording notes:
-- One unbroken shot inside the app; no cuts. Zoom the browser to 100 %.
-- Start from the fresh demo (`Reset` restores it; state is stored per browser).
-- Say “estimate”, never “mastery”; say “consistent with”, never “proves”.
-- Do not claim first/best/superior, and do not claim screen-reader or user
-  testing — those were not run (see `docs/STATUS.md`).
+| Time | Action | Suggested narration |
+| --- | --- | --- |
+| 0:00 | Show the equation and graph. | “Can you hear where this parabola dips below zero? I’ll use the keyboard to find out.” |
+| 0:12 | Press **P** for the sweep. Let it finish, then press **T** to open the coordinate table. | “Pitch follows height. I hear the dip. The table gives me two roots, 2 and 3, and a minimum at 2.5, negative 0.25.” |
+| 0:36 | Move the scrubber and use **S** outside the control to speak the selected point. | “Sound tells me the shape. When I need a number, I can ask for that point.” |
+| 0:52 | From the root, press **N** three times, pausing for speech. Press **↑**, then **↓**. | “Here is the numerator, five. Its parent is the fraction. Moving back down takes me to five again.” |
+| 1:13 | With the numerator selected, change **Selected node value** to 7 and choose **Commit value**. Select the denominator, change it to 2 and commit. | “I’ve changed five over one to seven over two. Now the coefficient is negative 3.5. Watch the graph move.” |
+| 1:42 | Show **MathML**, **LaTeX** and **Alt text**. Point out the same fraction in each. | “These three exports all come from the structure I edited.” |
+| 2:03 | Open the instructor view. In the student window, select a term and use **N** or **Shift+N**. | “My instructor can follow the cursor in this read-only window. I keep control of the equation.” |
+| 2:26 | Show the chemistry and mechanics palettes if time permits. Return to the editor and show the reduced-motion control. | “The same navigation model extends to other notation. The student chooses how to receive feedback.” |
+| 2:47 | Return to the graph and finish. | “STAVE lets me write the structure, hear its shape and share exactly what I changed.” |
 
-| Time | Beat | What you press / say |
-|------|------|----------------------|
-| 0:00 | Cold open | “Chemistry and algebra are where blind students are most often told to give up. STAVE is a structural editor you can hear.” |
-| 0:10 | Land on the demo | Show `x^2 - 5x + 6 = 0` with the cursor at the root. “The cursor starts at the root. Every move is announced: node, depth, path.” |
-| 0:25 | Walk the structure | `↓` into the row, `→` along terms, `↓` into `x^2`, `↓` into the fraction `frac`, `↑`/`Esc` back out. Let the spoken path play between moves. |
-| 0:55 | Edit in place | `E`, type `7`, `Enter` — the constant changes and the equation re-renders. `Ctrl+Z` restores it. |
-| 1:10 | Play the parabola | `Space` plays the serial sweep (400–1400 Hz); `S` speaks the exact vertex, not a rounded one. Drag the scrub slider to land on a sampled point. |
-| 1:35 | Export | Open the export panel: `Alt text`, `MathML`, `LaTeX`. Read the alt-text line aloud. “Same tree, three notations, read-only output.” |
-| 2:00 | Switch domain | Change the pack to `chem`, insert `2H2 + O2 -> 2H2O`, note the subscript haptics chip. Then the `mech` pack: set mass to `0` and show the accessible, non-blocking warning. |
-| 2:25 | Instructor mirror | Open the mirror view in a second window: read-only snapshot with speech line, cursor path and packing facts. “The instructor sees exactly what the student hears.” |
-| 2:40 | Reduced motion | Toggle reduced motion; repeat one cursor move — same tree, same announcement, no transition. |
-| 2:52 | Close | “Not a viewer. An instrument.” |
+If audio fails to record, disclose that limitation. Distinguish automated browser checks from assistive-technology or user testing. Do not claim measured learning gains or independent validation. Verify the controls against the actual recording build before submitting.
 
-If audio output is unavailable during recording, narrate the on-screen
-`status`/announcer text instead — the same strings are visible text, and say
-plainly that the audio was not captured.
-
-Timing check before publishing: the script is 2:52 by design, which stays
-under the 3:00 limit.
