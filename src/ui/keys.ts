@@ -30,6 +30,7 @@ export type Shortcut =
   | "new-document"
   | "toggle-mirror"
   | "coordinate-table"
+  | "quick-symbol"
   | "help";
 
 type KeyLike = {
@@ -132,6 +133,19 @@ function hasCommandModifier(event: KeyLike): boolean {
   return event.ctrlKey === true || event.metaKey === true || event.altKey === true;
 }
 
+/**
+ * Digits address the palette by position: 1-9 for the first nine symbols and 0
+ * for the tenth. The palette prints itself in the same order, so the mapping is
+ * read off the screen instead of memorised, and a symbol the lexicon has no
+ * letter for (plus, equals, fraction bar) is reachable without the mouse.
+ */
+export function quickSymbolSlot(key: string): number | null {
+  if (key.length !== 1) return null;
+  if (key >= "1" && key <= "9") return Number(key);
+  if (key === "0") return 10;
+  return null;
+}
+
 /** Maps a key event to a structural or product command, or null. */
 export function shortcutForEvent(event: KeyLike): Shortcut | null {
   if (hasCommandModifier(event)) return null;
@@ -143,6 +157,8 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     if (SLIDER_KEYS.has(event.key)) return null;
     if (event.key === " ") return "toggle-graph-audio";
   }
+
+  if (quickSymbolSlot(event.key) !== null) return "quick-symbol";
 
   switch (event.key) {
     case "ArrowLeft":

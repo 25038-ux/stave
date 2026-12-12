@@ -48,11 +48,17 @@ import {
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
-import { symbolsFor } from "./ui/lexicon";
+import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
-import { expressionExit, isFormControlTarget, isTextEntryTarget, shortcutForEvent } from "./ui/keys";
+import {
+  expressionExit,
+  isFormControlTarget,
+  isTextEntryTarget,
+  quickSymbolSlot,
+  shortcutForEvent,
+} from "./ui/keys";
 import { createFocusReturn } from "./ui/focus-return";
 import { leaveValueField } from "./ui/value-draft";
 import type { Shortcut } from "./ui/keys";
@@ -535,6 +541,8 @@ function bootStudentWindow(): void {
 
   function renderPalette(): void {
     const symbols: PaletteSymbol[] = symbolsFor(state.pack);
+    // The digit shortcut is only discoverable if the order it walks is printed.
+    el("palette-hint").textContent = `Press 1 to 9 for the symbol in that position, 0 for the tenth. ${symbols.length} symbols in this lexicon.`;
     palette.replaceChildren(
       ...symbols.map((symbol) => {
         const button = document.createElement("button");
@@ -1142,6 +1150,10 @@ function bootStudentWindow(): void {
     status.textContent = "Empty equation ready. Insert a term or palette symbol; U undoes this.";
   }
 
+  // Digit shortcuts carry the palette position the key addressed; every other
+  // command ignores it, so the handler keeps its single-argument call shape.
+  let digitSlot: number | null = null;
+
   function handleShortcut(shortcut: Shortcut): void {
     switch (shortcut) {
       case "left":
@@ -1212,6 +1224,25 @@ function bootStudentWindow(): void {
       case "new-document":
         startNewDocument();
         return;
+      // Digits address the palette by position so a keyboard user can reach
+      // plus, equals and the fraction bar, which no letter is bound to.
+      case "quick-symbol": {
+        const slot = digitSlot;
+        if (slot === null) return;
+        const symbols: PaletteSymbol[] = symbolsFor(state.pack);
+        const symbol = symbolAtSlot(state.pack, slot);
+        if (!symbol) {
+          announce(
+            `Slot ${slot} is empty: this lexicon has ${symbols.length} symbols, so digits 1 to ${Math.min(
+              symbols.length,
+              10,
+            )} insert here.`,
+          );
+          return;
+        }
+        apply({ type: "insert", kind: symbol.kind, value: symbol.token, pack: state.pack });
+        return;
+      }
       case "repeat-announcement":
         announce(
           state.speechLine || describeCursor(state.tree, state.cursor, state.settings.register),
@@ -1314,6 +1345,7 @@ function bootStudentWindow(): void {
     }
 
     event.preventDefault();
+    digitSlot = quickSymbolSlot(event.key);
     handleShortcut(shortcut);
   });
 

@@ -89,3 +89,13 @@ export const PALETTE_ORDER: PackId[] = ["algebra", "chem", "mech"];
 export function symbolsFor(pack: PackId): PaletteSymbol[] {
   return PALETTES[pack].symbols;
 }
+
+/**
+ * Palette entry at a 1-based keyboard slot (digits 1-9, then 0 for the tenth),
+ * or null past the end. The digit shortcut, the palette hint and the tests all
+ * read this one function so the printed order and the keyed order cannot drift.
+ */
+export function symbolAtSlot(pack: PackId, slot: number): PaletteSymbol | null {
+  if (!Number.isInteger(slot) || slot < 1) return null;
+  return PALETTES[pack]?.symbols[slot - 1] ?? null;
+}
