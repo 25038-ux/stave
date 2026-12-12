@@ -1,6 +1,6 @@
 import type { CursorState, NodeKind, PackId, StaveTree } from "../core/types";
-import { createCursor, focusNode, moveCursor } from "../core/cursor";
-import type { CursorCommand } from "../core/cursor";
+import { createCursor, focusNode, moveCursor, scanOperand } from "../core/cursor";
+import type { CursorCommand, OperandDirection } from "../core/cursor";
 import {
   buildQuadratic,
   findNode,
@@ -34,6 +34,7 @@ export type AppState = {
 
 export type AppAction =
   | { type: "move"; command: CursorCommand }
+  | { type: "scan-operand"; direction: OperandDirection }
   | { type: "select"; nodeId: string }
   | { type: "insert"; kind: NodeKind; value?: string; pack?: PackId }
   | { type: "remove" }
@@ -211,6 +212,21 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       const moved = cursor.nodeId !== state.cursor.nodeId;
       const base = describeCursor(state.tree, cursor, state.settings.register);
       const edge = moved ? "" : " Already at the edge of this level.";
+      return transition(
+        { ...state, cursor },
+        `${base}${edge}`,
+        cursor.nodeId,
+        node ? hapticClassFor(state.tree, node.id) : null,
+      );
+    }
+    case "scan-operand": {
+      const cursor = scanOperand(state.tree, state.cursor, action.direction);
+      const node = findNode(state.tree, cursor.nodeId);
+      const moved = cursor.nodeId !== state.cursor.nodeId;
+      const base = describeCursor(state.tree, cursor, state.settings.register);
+      const edge = moved
+        ? ""
+        : ` Already at the ${action.direction === "next" ? "last" : "first"} operand.`;
       return transition(
         { ...state, cursor },
         `${base}${edge}`,

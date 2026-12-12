@@ -821,6 +821,12 @@ function bootStudentWindow(): void {
       case "shiftTab":
         apply({ type: "move", command: "shiftTab" });
         return;
+      case "next-operand":
+        apply({ type: "scan-operand", direction: "next" });
+        return;
+      case "previous-operand":
+        apply({ type: "scan-operand", direction: "previous" });
+        return;
       case "speak-coordinates":
         speakCurrentPoint();
         return;

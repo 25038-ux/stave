@@ -93,6 +93,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Enter", action: "Descend into the first child; commit a value edit" },
     { keys: "Escape", action: "Level up; stop sonification; leave a text field" },
     { keys: "Tab / Shift+Tab (equation surface)", action: "Next or previous node in document order; elsewhere Tab moves focus normally" },
+    { keys: "N / Shift+N", action: "Next or previous operand (leaf token), e.g. a fraction numerator; jumps past container levels and announces the full path" },
     { keys: "S", action: "Speak the exact coordinates of the selected graph point" },
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
     { keys: "R", action: "Repeat the current node announcement" },

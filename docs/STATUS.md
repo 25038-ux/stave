@@ -9,7 +9,7 @@ logic is unit-tested.
 | ID  | Verdict | Evidence |
 |-----|---------|----------|
 | A1  | PASS (unit) | Every structural move announces: `tests/C-app.test.ts` “announces every structural move and never leaves the tree”, `tests/A-cursor.test.ts` “announces node, depth and path as deterministic data”. Live screen-reader delivery not run. |
-| A2  | PARTIAL (measured) | Review-3 measured it exhaustively (`tests/review-3-a2-nav.test.ts`, BFS over all 8 documented commands, 4 fixtures): every node reachable, no trap, worst case in the demo fixture is **6 keys** for exactly one node (`num`, the fraction numerator); 12 of 13 demo nodes are ≤ 5. Literal “5 keys or fewer from root” is therefore not met; the streams documented the reinterpretation in `docs/streams/A.md` §A2. What exists: O(1) `focusNode` direct access (`tests/A-cursor.test.ts` “supports bounded direct focus…”), DFS reachability of every fixture node (`tests/integration.test.ts` “reaches every demo node…”), and a published depth bound `DEMO_MAX_DEPTH = 4` announced when exceeded (`tests/A-validate.test.ts`). |
+| A2  | PARTIAL (measured) | Review-3 measured it exhaustively (`tests/review-3-a2-nav.test.ts`, BFS over the 8 structural commands, 4 fixtures): every node reachable, no trap, worst case in the demo fixture **6 keys** for exactly one node (`num`, the fraction numerator); 12 of 13 demo nodes ≤ 5. Review-10 adds an additive operand scan (`N` / `Shift+N`; `tests/review-10-a2-operand-scan.test.ts`) and reruns the exhaustive BFS over all 8 commands **plus** both scans on the same 4 fixtures: every node still reachable, no trap, and **all 13 demo nodes ≤ 5 keys** (worst case 4; `num` is 3). The arrows-only cost map is pinned in the test at 6 keys for `num`, so the fixed fixture and existing navigation were not retuned. What exists: O(1) `focusNode` direct access (`tests/A-cursor.test.ts` “supports bounded direct focus…”), DFS reachability of every fixture node (`tests/integration.test.ts` “reaches every demo node…”), and a published depth bound `DEMO_MAX_DEPTH = 4` announced when exceeded (`tests/A-validate.test.ts`). Keyboard-only/AT walkthrough remains MANUAL NOTRUN. |
 | A3  | PASS (module) | All 16 `NODE_KINDS` render through the real renderer: `tests/review-2-a3-render.test.ts` (8 tests) asserts one element per node of the all-kinds fixture, the accessible label per kind, fraction numerator/bar/denominator order, nested children preserved, and the read-only mirror variant. All three speech registers cover all 16 kinds (`tests/B-speech.test.ts`). Real browser visual output is **NOTRUN** (no DOM/browser here; the test uses a minimal document stub). |
 | A4  | PASS (unit) | Prosody queue with 90 ms structural gaps: `tests/B-speech.test.ts` (queue FIFO, gap, coalescing, cancellation). Audible output not listened to. |
 | A5  | PASS | Inclusive 400–1400 Hz band: `tests/B-sonify.test.ts` “uses an inclusive 400-1400 Hz hard limit”; `tests/integration.test.ts` “keeps every sonification tone inside the 400-1400 Hz band”. |
@@ -137,3 +137,34 @@ logic is unit-tested.
   (22.99 kB gzip), 11.34 kB CSS (3.15 kB gzip). A14 and A18 remain **PARTIAL**
   (same-process and stub evidence only); A9, A12, A20 and all hardware /
   screen-reader / human testing remain **NOTRUN**.
+
+## Review-10 addendum (A2 operand scan)
+
+- **Gap:** with only the eight structural commands, `num` (the `5` numerator inside
+  `x -> frac`) costs six keys: `Down` (lhs), `Down` (term), `Right` (minus),
+  `Right` (x), `Down` (frac), `Down` (num). Old route, pinned in the new test.
+- **Alternatives considered:** (a) make `Down` on `lhs` skip to `x` — changes the
+  documented child-entry semantics; (b) make `Right` skip operators — changes
+  “next sibling” and the visible walk; (c) number keys for direct child access —
+  collides with screen-reader quick navigation and adds hidden state. Rejected:
+  all three weaken or retune existing navigation.
+- **Change:** additive operand scan. `N` = next leaf token in document order,
+  `Shift+N` = previous. From a container, `N` enters its first operand; at either
+  end the cursor stays put and the reducer says “Already at the first/last
+  operand.” No wrap, no trap, tree never mutated. `src/core/cursor.ts` gains
+  `operandOrder` and `scanOperand`; `CursorState`, `CursorCommand`, `StaveTree`
+  and the spec are unchanged. Wired through `src/ui/keys.ts`, `src/ui/app.ts`
+  (`scan-operand` action), `src/main.ts`, and the help table in
+  `src/ui/describe.ts` (the in-app guide is generated from `helpRows()`).
+- **Exhaustive reachability evidence:** `tests/review-10-a2-operand-scan.test.ts`
+  runs BFS over 8 commands + 2 scans on the quadratic demo, the 16-kind showcase,
+  a chemistry reaction and a mechanics system; every node reachable, every
+  transition stays in the tree with a consistent cursor; the quadratic max is
+  **4** (`frac`, `plus`, `den`), `num` is **3** (`N`,`N`,`N`). It also pins the
+  fixed 13-node fixture shape and the arrows-only cost map (num = 6) so the
+  fixture cannot be softened to fake the bound, and tests key routing, text-field
+  suppression, announcements, edge messages, and tree immutability.
+- **Totals:** 35 test files, 305 tests passing; build 24 modules, 71.39 kB JS
+  (23.27 kB gzip), 11.34 kB CSS (3.15 kB gzip). A2 keyboard-only/AT walkthrough
+  and all screen-reader/hardware/user checks remain **NOTRUN**.
+

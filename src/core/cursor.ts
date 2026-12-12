@@ -62,6 +62,46 @@ export function traversalOrder(tree: StaveTree): string[] {
   return order;
 }
 
+export type OperandDirection = "next" | "previous";
+
+/**
+ * Leaf nodes in document (pre-order) order: the operands and tokens of the
+ * equation. Containers are deliberately excluded; this is the scan target set.
+ */
+export function operandOrder(tree: StaveTree): string[] {
+  return traversalOrder(tree).filter((id) => {
+    const node = findNode(tree, id);
+    return node !== undefined && node.children.length === 0;
+  });
+}
+
+/**
+ * A2 shortcut: scan operand to operand. Moves to the next (or previous) leaf
+ * token in document order and starts inside a container when it has no operand
+ * before it. At either end the cursor stays put, so a scan can never leave the
+ * tree, skip a node's announcement or trap focus. Existing commands are
+ * unchanged; this is purely additive.
+ */
+export function scanOperand(
+  tree: StaveTree,
+  cursor: CursorState,
+  direction: OperandDirection,
+): CursorState {
+  const order = traversalOrder(tree);
+  const index = order.indexOf(cursor.nodeId);
+  if (index < 0) return createCursor(tree);
+  const operands = operandOrder(tree);
+  if (operands.length === 0) return cursor;
+  if (direction === "next") {
+    const target = operands.find((id) => order.indexOf(id) > index);
+    return target === undefined ? cursor : focusNode(tree, target);
+  }
+  for (let i = operands.length - 1; i >= 0; i -= 1) {
+    if (order.indexOf(operands[i]) < index) return focusNode(tree, operands[i]);
+  }
+  return cursor;
+}
+
 /**
  * Apply one structural command. Boundary moves are safe no-ops (the cursor
  * stays on the same node); `down`/`enter` descend into the first child, `up`/

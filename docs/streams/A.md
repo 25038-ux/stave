@@ -153,10 +153,15 @@ value/structure.
 - **Not verified with assistive technology.** No NVDA, JAWS, VoiceOver or
   hardware test was run in this environment; no user testing of any kind.
   Announcement text is data only and its usefulness is unmeasured.
-- **A2 is reinterpreted, not met literally.** Constant five-key access to every
-  node is impossible for unbounded depth (engineering notes). What is tested:
-  every fixture node is reachable by DFS commands without a trap, `focusNode`
-  gives O(1) direct access, and depth > 4 is announced by `validateDepthBound`.
+- **A2: literal bound met on the demo fixture, reinterpreted elsewhere.**
+  Constant five-key access for unbounded depth is still impossible (engineering
+  notes). Review-10 added a documented operand scan (`N` / `Shift+N`) that moves
+  leaf-to-leaf in document order; exhaustive BFS over the 8 structural commands
+  plus both scans puts all 13 quadratic nodes within 4 keys (`num` = 3), while
+  the arrows-only route still costs 6 for `num` — pinned in
+  `tests/review-10-a2-operand-scan.test.ts`. What remains tested: every fixture
+  node is reachable without a trap, `focusNode` gives O(1) direct access, and
+  depth > 4 is announced by `validateDepthBound`.
 - **Charge rule is fixture-defined.** "Net charge zero" matches the A fixture
   (`+1` left, `-1` right balanced). It is not a full ionic charge-conservation
   checker, and no real chemistry equation was validated against it.

@@ -13,6 +13,8 @@ export type Shortcut =
   | "escape"
   | "tab"
   | "shiftTab"
+  | "next-operand"
+  | "previous-operand"
   | "speak-coordinates"
   | "play-graph"
   | "stop-audio"
@@ -77,6 +79,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
       return event.shiftKey === true ? "shiftTab" : "tab";
     case "Escape":
       return "escape";
+    case "n":
+      return "next-operand";
+    case "N":
+      return "previous-operand";
     case "s":
     case "S":
       return "speak-coordinates";
