@@ -23,6 +23,7 @@ export type Shortcut =
   | "stop-audio"
   | "repeat-announcement"
   | "next-issue"
+  | "undo"
   | "toggle-mirror"
   | "coordinate-table"
   | "help";
@@ -108,6 +109,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "e":
     case "E":
       return "next-issue";
+    // U reverses the last destructive edit (remove, insert, value, reset).
+    case "u":
+    case "U":
+      return "undo";
     case "m":
     case "M":
       return "toggle-mirror";

@@ -683,6 +683,11 @@ function bootStudentWindow(): void {
       selected ? `Value of ${nodeLabel(selected)}` : "Selected node value",
     );
     el<HTMLButtonElement>("remove-button").disabled = !selected || selected.parent === null;
+    // The button is a discoverable echo of the U key: it is only enabled when a
+    // snapshot exists, so it can never promise an undo the reducer would refuse.
+    const undoButton = el<HTMLButtonElement>("undo-button");
+    undoButton.disabled = state.history.length === 0;
+    undoButton.textContent = state.history.length === 0 ? "Undo" : `Undo (${state.history.length})`;
 
     packSelect.value = state.pack;
     const pack = PACK_OPTIONS.find((option) => option.value === state.pack);
@@ -1007,6 +1012,9 @@ function bootStudentWindow(): void {
       case "next-issue":
         goToNextIssue();
         return;
+      case "undo":
+        apply({ type: "undo" });
+        return;
       case "repeat-announcement":
         announce(
           state.speechLine || describeCursor(state.tree, state.cursor, state.settings.register),
@@ -1086,6 +1094,7 @@ function bootStudentWindow(): void {
     apply({ type: "insert", kind: kindSelect.value as (typeof INSERTABLE_KINDS)[number]["value"] });
   });
   el("remove-button").addEventListener("click", () => apply({ type: "remove" }));
+  el("undo-button").addEventListener("click", () => apply({ type: "undo" }));
   packSelect.addEventListener("change", () => {
     apply({ type: "set-pack", pack: packSelect.value as AppState["pack"] });
   });
@@ -1126,7 +1135,7 @@ function bootStudentWindow(): void {
       settings: fresh.settings,
       cursorId: fresh.cursorId,
     });
-    status.textContent = "Storage cleared and the quadratic demo restored.";
+    status.textContent = "Storage cleared and the quadratic demo restored. Press U to undo.";
   });
 
   el("export-mathml-button").addEventListener("click", () => showExport("mathml"));

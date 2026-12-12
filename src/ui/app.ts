@@ -17,6 +17,8 @@ import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
 import { describeCursor, nodeLabel } from "./describe";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
+import { pushEdit, takeEdit } from "./history";
+import type { EditSnapshot } from "./history";
 
 /**
  * Pure application model. The DOM layer owns speech, audio and storage; this
@@ -31,6 +33,11 @@ export type AppState = {
   pack: PackId;
   /** Last announcement, for the mirror's speech line. */
   speechLine: string;
+  /**
+   * Bounded undo stack of pre-edit snapshots, oldest first. In-memory only and
+   * never persisted: see src/ui/history.ts.
+   */
+  history: EditSnapshot[];
 };
 
 export type AppAction =
@@ -44,6 +51,7 @@ export type AppAction =
   | { type: "set-pack"; pack: PackId }
   | { type: "settings"; patch: Partial<Settings> }
   | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
+  | { type: "undo" }
   | { type: "reset" };
 
 export type Announcement = {
@@ -87,6 +95,7 @@ export function createAppState(options: CreateAppOptions = {}): AppState {
     settings,
     pack: options.pack ?? "algebra",
     speechLine: describeCursor(tree, cursor, settings.register),
+    history: [],
   };
 }
 
@@ -205,6 +214,24 @@ function countSubtree(tree: StaveTree, nodeId: string): number {
   return total;
 }
 
+/**
+ * Snapshot of the state an edit is about to replace. Only actions that can
+ * change the document call this, so moving, selecting and preference changes
+ * never inflate the stack.
+ */
+function remember(
+  state: AppState,
+  label: string,
+  context: Pick<EditSnapshot, "pack" | "settings"> = {},
+): EditSnapshot[] {
+  return pushEdit(state.history, {
+    tree: state.tree,
+    cursorId: state.cursor.nodeId,
+    label,
+    ...context,
+  });
+}
+
 /** Applies one action. Never throws for user input; errors become announcements. */
 export function reduce(state: AppState, action: AppAction): AppTransition {
   switch (action.type) {
@@ -285,7 +312,7 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
         parent ? nodeLabel(parent) : "the document"
       }. ${describeCursor(tree, cursor, state.settings.register)}`;
       return transition(
-        { ...state, tree, cursor },
+        { ...state, tree, cursor, history: remember(state, `inserted ${inserted ? nodeLabel(inserted) : action.kind}`) },
         text,
         id,
         hapticForNode(action.kind)?.class ?? null,
@@ -311,8 +338,8 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       const cursor = focusNode(tree, parentId);
       const detail = descendants > 0 ? ` and ${descendants} nested node${descendants === 1 ? "" : "s"}` : "";
       return transition(
-        { ...state, tree, cursor },
-        `Removed ${label}${detail}. ${describeCursor(tree, cursor, state.settings.register)}`,
+        { ...state, tree, cursor, history: remember(state, `removed ${label}`) },
+        `Removed ${label}${detail}. Press U to undo. ${describeCursor(tree, cursor, state.settings.register)}`,
         node.id,
         null,
       );
@@ -332,7 +359,12 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       const text = trimmed
         ? `${nodeLabel(updated)}. Value set to ${trimmed}.`
         : `${nodeLabel(updated)}. Value cleared.`;
-      return transition({ ...state, tree, cursor }, text, targetId, hapticClassFor(tree, targetId));
+      return transition(
+        { ...state, tree, cursor, history: remember(state, trimmed ? `changed ${nodeLabel(updated)} to ${trimmed}` : `cleared the value of ${nodeLabel(updated)}`) },
+        text,
+        targetId,
+        hapticClassFor(tree, targetId),
+      );
     }
     case "set-pack": {
       const settings = state.settings;
@@ -360,21 +392,72 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
           ? focusNode(action.tree, action.cursorId)
           : createCursor(action.tree);
       return transition(
-        { ...state, tree: action.tree, cursor, settings, pack: action.pack ?? state.pack },
-        describeCursor(action.tree, cursor, settings.register),
+        {
+          ...state,
+          tree: action.tree,
+          cursor,
+          settings,
+          pack: action.pack ?? state.pack,
+          // Whole-document replacement (the Reset button) is the most
+          // destructive action, so it is undoable like any other edit.
+          history: remember(state, "the document was replaced", {
+            pack: state.pack,
+            settings: state.settings,
+          }),
+        },
+        `${describeCursor(action.tree, cursor, settings.register)} Press U to undo.`,
         cursor.nodeId,
         hapticClassFor(action.tree, cursor.nodeId),
+      );
+    }
+    case "undo": {
+      const { entry, rest } = takeEdit(state.history);
+      if (!entry) {
+        return transition(
+          state,
+          "Nothing to undo. No earlier edit is available in this session.",
+          state.cursor.nodeId,
+          null,
+        );
+      }
+      const tree = entry.tree;
+      const cursor = findNode(tree, entry.cursorId)
+        ? focusNode(tree, entry.cursorId)
+        : createCursor(tree);
+      // A replaced document also carries the lexicon and reading preferences it
+      // was authored under; ordinary edits leave the current settings alone.
+      const pack = entry.pack ?? state.pack;
+      const settings = entry.settings ?? state.settings;
+      const remaining =
+        rest.length === 0
+          ? " No earlier edit is left to undo."
+          : ` ${rest.length} earlier edit${rest.length === 1 ? "" : "s"} can still be undone.`;
+      const text = `Undone: ${entry.label}. ${describeCursor(
+        tree,
+        cursor,
+        settings.register,
+      )}${remaining}`;
+      return transition(
+        { ...state, tree, cursor, pack, settings, history: rest },
+        text,
+        cursor.nodeId,
+        hapticClassFor(tree, cursor.nodeId),
       );
     }
     case "reset": {
       const tree = buildQuadratic();
       const cursor = createCursor(tree);
-      const text = `Document reset to the quadratic demo. ${describeCursor(
+      const text = `Document reset to the quadratic demo. Press U to undo. ${describeCursor(
         tree,
         cursor,
         state.settings.register,
       )}`;
-      return transition({ ...state, tree, cursor, pack: "algebra" }, text, cursor.nodeId, null);
+      return transition(
+        { ...state, tree, cursor, pack: "algebra", history: remember(state, "reset the document") },
+        text,
+        cursor.nodeId,
+        null,
+      );
     }
     default: {
       const never: never = action;
