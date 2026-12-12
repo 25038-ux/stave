@@ -22,6 +22,7 @@ export type Shortcut =
   | "play-graph"
   | "stop-audio"
   | "repeat-announcement"
+  | "read-equation"
   | "next-issue"
   | "undo"
   | "toggle-mirror"
@@ -105,6 +106,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "r":
     case "R":
       return "repeat-announcement";
+    // Reads the whole document once, in reading order, then says where the cursor is.
+    case "w":
+    case "W":
+      return "read-equation";
     // Jumps the structural cursor to the next node validation complained about.
     case "e":
     case "E":

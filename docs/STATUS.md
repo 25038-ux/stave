@@ -314,3 +314,33 @@ NOTRUN: screen-reader announcement of the return, and real AT/browser matrix.
   (80.81 kB JS / 26.38 kB gzip).
 - NOTRUN: screen-reader consumption of the exported MathML (A9) and any
   browser/AT matrix; no claim is made that the fallback wording is understood.
+
+## Pass 23 — `W` reads the whole equation (feature discovery)
+
+- Feature gap: the instrument spoke one node at a time, repeated that node (`R`),
+  described the graph (`G`) and exposed linearised alt text in the export panel,
+  but there was no way to hear the whole document in one action while staying in
+  the editor. Measured baseline: 467 tests after the change; earlier passes could
+  only rebuild the whole reading by arrowing through every node or by opening the
+  export textarea, which moves focus out of the expression.
+- Implemented: `readWholeEquation` (`src/ui/read-all.ts`) speaks the canonical
+  `toAltText` linearisation followed by the focused node and its depth. `W` routes
+  to it through `src/ui/keys.ts`; the help table documents it. The reading and the
+  alt-text export share one `exportOptions()` in `src/main.ts`, so the equation
+  part of the announcement is the export string, not a second description.
+- Edge cases covered: every one of the 13 demo nodes returns the same equation
+  with its own focus sentence; a reducer value edit changes the reading (no stale
+  text); an empty document says it is empty instead of announcing a bare prefix;
+  a removed node is reported as "not on a node in this document" while the
+  surviving document is still read; pack symbol speech is passed through.
+- Verified: `npm test` → 50 files / 467 tests; `npm run build` → OK (85.79 kB JS).
+  Headless Chromium against `dist/`: pressing `W` after `M` put
+  "Whole equation. X to the power of 2 minus x fraction numerator 5 over
+  denominator 1 end fraction plus six equals zero. Focused on row, depth 0."
+  in the mirror speech line, byte-identical to the visible alt-text export, with
+  no page errors. Gate: `coldMs 52`, `desktop 0`, `narrow 0`, `visibleEditing 0`,
+  `nav true`, `errors []`, `external []`, `axe []`.
+- NOTRUN: audible screen-reader delivery, speech rate/length tolerance for long
+  documents, and any user testing of whether one long utterance is preferable to
+  node-by-node reading. The reading is unbounded in length by design; a
+  sentence-by-sentence mode is the follow-up if long documents prove tiring.

@@ -60,6 +60,8 @@ import {
 import type { MirrorMessage, StorageLike } from "./ui/state";
 import { compileEarcon, compileSeries, coordinateSpeech } from "./core/sonify";
 import { exportTree } from "./core/export";
+import type { ExportOptions } from "./core/export";
+import { readWholeEquation } from "./ui/read-all";
 import { detectHapticSupport } from "./core/haptic";
 import { findNode } from "./core/tree";
 import { traversalOrder } from "./core/cursor";
@@ -609,9 +611,13 @@ function bootStudentWindow(): void {
   };
   let exportKind: ExportKind = "altText";
 
-  /** Same tree, same pack: exports never fork the document. */
-  function exportBundle() {
-    return exportTree(state.tree, {
+  /**
+   * Same tree, same pack: exports never fork the document. `W` reuses this
+   * exact option set, so the spoken whole-equation reading is the alt-text
+   * export string rather than a second, drifting description.
+   */
+  function exportOptions(): ExportOptions {
+    return {
       packs: {
         id: state.pack,
         symbols: symbolsFor(state.pack).map((symbol) => ({
@@ -620,7 +626,11 @@ function bootStudentWindow(): void {
           kind: symbol.kind,
         })),
       },
-    });
+    };
+  }
+
+  function exportBundle() {
+    return exportTree(state.tree, exportOptions());
   }
 
   function refreshExport(): void {
@@ -1030,6 +1040,11 @@ function bootStudentWindow(): void {
           "",
         );
         return;
+      case "read-equation": {
+        const reading = readWholeEquation(state.tree, state.cursor, exportOptions());
+        announce(reading.speech);
+        return;
+      }
       case "toggle-mirror":
         if (!el("mirror-panel").hidden) togglePreview();
         else openMirrorWindow();
