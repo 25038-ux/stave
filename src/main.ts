@@ -39,6 +39,7 @@ import type { PaletteSymbol } from "./ui/lexicon";
 import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
 import { expressionExit, isTextEntryTarget, shortcutForEvent } from "./ui/keys";
+import { createFocusReturn } from "./ui/focus-return";
 import type { Shortcut } from "./ui/keys";
 import { MirrorBridge, hideStudentSurface } from "./ui/mirror";
 import {
@@ -226,6 +227,9 @@ function bootStudentWindow(): void {
   const scrub = el<HTMLInputElement>("scrub");
   const scrubOutput = el<HTMLOutputElement>("scrub-output");
   const helpDialog = el<HTMLDialogElement>("help-dialog");
+  // The help dialog is modal, so closing it must hand focus back to the reader's
+  // last control instead of a fixed footer button (F900-3).
+  const helpFocus = createFocusReturn();
 
   kindSelect.replaceChildren(
     ...INSERTABLE_KINDS.map((kind) => {
@@ -894,12 +898,46 @@ function bootStudentWindow(): void {
     }
   }
 
+  /** The element that invoked help, so closing can return there. */
+  function focusOrigin(): HTMLElement | null {
+    const element = document.activeElement as HTMLElement | null;
+    if (!element || element === document.body || element === document.documentElement) return null;
+    return typeof element.focus === "function" ? element : null;
+  }
+
   function showHelp(): void {
     if (!helpDialog.open) {
+      // Capture the origin before showModal moves focus inside the dialog.
+      helpFocus.remember(focusOrigin());
       if (typeof helpDialog.showModal === "function") helpDialog.showModal();
       else helpDialog.setAttribute("open", "");
     }
     el("help-close").focus();
+  }
+
+  /** Hands focus back to where help was opened; the equation is the fallback. */
+  function returnHelpFocus(): void {
+    const target = helpFocus.restore(el<HTMLElement>("expression"));
+    if (!target) return;
+    if (target === expression) {
+      const node = findNode(state.tree, state.cursor.nodeId);
+      const label = node ? nodeLabel(node) : "the equation";
+      status.textContent = `Help closed. Back at ${label}, depth ${state.cursor.depth}.`;
+      announce(`Help closed. Back at ${label}, depth ${state.cursor.depth}.`);
+    } else {
+      status.textContent = "Help closed. Focus returned to the previous control.";
+      announce("Help closed. Focus returned to the previous control.");
+    }
+  }
+
+  /** One close path so every way out of the dialog restores focus once. */
+  function closeHelp(): void {
+    if (typeof helpDialog.close === "function") {
+      helpDialog.close();
+      return;
+    }
+    helpDialog.removeAttribute("open");
+    returnHelpFocus();
   }
 
   function handleShortcut(shortcut: Shortcut): void {
@@ -983,8 +1021,7 @@ function bootStudentWindow(): void {
     if (helpDialog.open) {
       if (shortcut === "escape" || shortcut === "help") {
         event.preventDefault();
-        helpDialog.close();
-        el("help-open").focus();
+        closeHelp();
       }
       return;
     }
@@ -1054,10 +1091,11 @@ function bootStudentWindow(): void {
   el("mirror-open").addEventListener("click", openMirrorWindow);
   el("mirror-show").addEventListener("click", togglePreview);
   el("help-open").addEventListener("click", showHelp);
-  el("help-close").addEventListener("click", () => helpDialog.close());
+  el("help-close").addEventListener("click", closeHelp);
   helpDialog.addEventListener("click", (event) => {
-    if (event.target === helpDialog) helpDialog.close();
+    if (event.target === helpDialog) closeHelp();
   });
+  helpDialog.addEventListener("close", returnHelpFocus);
   el("reset-button").addEventListener("click", () => {
     const fresh = resetState(store);
     scrubIndex = 0;

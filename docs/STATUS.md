@@ -254,3 +254,29 @@ Limits: same-device, same-origin only, and two *student* windows on one channel
 interleave their snapshots (observed while probing; the brief uses one student
 window per device). Screen-reader delivery of the mirror remains NOTRUN, and no
 claim is made about it. A14 stays **PARTIAL** for that reason.
+
+## Review-22 addendum (help returns focus — F900-3 subset)
+
+Found by probing the built app, not by reading the source: focus `#expression`,
+press `?`, press `Escape` → focus landed on the footer `#help-open`, and the next
+`ArrowDown` moved the equation cursor while the visible focus ring stayed on the
+footer button. A keyboard user lost their place in the editor every time they
+consulted help. There is no undo in the app, so the "after undo" half of F900-3
+is out of scope and not claimed; export already sends `Escape` back to the editor.
+
+Change: `src/ui/focus-return.ts` (DOM-free policy) remembers the invoking element
+before `showModal()` and restores it with `preventScroll` on every close path
+(Escape / `?` toggle, Close button, backdrop click). A detached or missing origin
+falls back to `#expression`; only if that is gone does the footer button win.
+Closing announces and shows "Help closed. Back at <node>, depth <n>." The stored
+origin is cleared after one restore, so a later close cannot move focus again.
+
+Measured in headless Chromium 1259 against `dist/`: baseline active element after
+`Escape` = `button#help-open`; after the fix `div#expression`, cursor line still
+"term x" at depth 2, and `ArrowDown` then announces depth 3 while focus stays on
+`#expression`. `?`-toggle, Close-button and backdrop closes all return focus.
+`sh /control/gate.sh`: `coldMs 56`, `desktop 0`, `narrow 0`, `visibleEditing 0`,
+`nav true`, `errors []`, `external []`, `axe []` (no new findings).
+`npm test` → 43 files / 371 tests passing; `npm run build` → OK (79.32 kB JS /
+25.81 kB gzip). Tests: `tests/review-22-help-focus-return.test.ts` (7 policy tests).
+NOTRUN: screen-reader announcement of the return, and real AT/browser matrix.
