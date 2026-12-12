@@ -6,6 +6,15 @@ import { nodeLabel } from "./describe";
  * each node is a plain element, styled by CSS, and every text value goes
  * through textContent. Containers stay clickable so the graph view and the
  * structure editor address the same node ids.
+ *
+ * Accessibility contract: nodes are descriptive, not interactive. Each node
+ * keeps its structural name (e.g. "row", "term x", "fraction") in aria-label
+ * so assistive technology can read the expression piece by piece, but no node
+ * is given a widget role or a tabindex. The single keyboard entry point is the
+ * surrounding surface, which owns every arrow-key and editing command. A
+ * widget role on a nested node produced nested interactive controls (axe
+ * `nested-interactive`) and names that omitted the visible glyphs (axe
+ * `label-content-name-mismatch`); neither is needed for the documented keys.
  */
 
 export type MathRenderOptions = {
@@ -16,21 +25,16 @@ export type MathRenderOptions = {
   onSelect?: (id: string) => void;
 };
 
-function element(tag: string, className: string, id: string, interactive: boolean): HTMLElement {
+function element(tag: string, className: string, id: string): HTMLElement {
   const el = document.createElement(tag);
   el.className = className;
   el.dataset.nodeId = id;
-  if (interactive) {
-    el.tabIndex = -1;
-    el.setAttribute("role", "button");
-  }
   return el;
 }
 
 function renderNode(tree: StaveTree, node: Node, options: MathRenderOptions): HTMLElement {
-  const interactive = options.readOnly !== true;
   const label = nodeLabel(node);
-  const el = element("span", "m-node", node.id, interactive);
+  const el = element("span", "m-node", node.id);
   el.setAttribute("aria-label", label);
   if (node.id === options.selectedId) {
     el.dataset.selected = "true";

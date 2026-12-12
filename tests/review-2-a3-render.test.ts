@@ -213,8 +213,12 @@ describe("review-2 A3: rendering surface contract", () => {
     expect(host.getAttribute("aria-label")).toBe("Structure editor");
     expect(host.className).toBe("math-surface");
     const node = elementsByNodeId(host).get("lhsTerm")!;
-    expect(node.getAttribute("role")).toBe("button");
-    expect(node.tabIndex).toBe(-1);
+    // review-11: nodes are descriptive, not widgets. A role or tabindex on a
+    // nested node created nested interactive controls for assistive
+    // technology, so the surface owns the only keyboard stop.
+    expect(node.getAttribute("role")).toBeNull();
+    expect(node.getAttribute("tabindex")).toBeNull();
+    expect(node.getAttribute("aria-label")).toBe(nodeLabel(buildQuadratic().nodes.lhsTerm));
   });
 
   it("renders the instructor mirror read-only", () => {
@@ -224,8 +228,72 @@ describe("review-2 A3: rendering surface contract", () => {
     for (const element of host.descendants()) {
       if (element.dataset.nodeId) {
         expect(element.getAttribute("role")).toBeNull();
-        expect(element.tabIndex).toBe(0);
+        expect(element.getAttribute("tabindex")).toBeNull();
       }
+    }
+  });
+});
+
+/**
+ * review-11 accessibility contract. The structure surface owns the keyboard:
+ * one tab stop, arrow keys handled there, every node readable on its own. The
+ * previous markup gave every node role="button" tabindex="-1", which axe
+ * reported as five `nested-interactive` failures, and its aria-label "row"
+ * omitted the visible equation text, which produced eighteen
+ * `label-content-name-mismatch` failures. These assertions pin the fix so a
+ * later restyle cannot quietly reintroduce nested widgets.
+ */
+const WIDGET_ROLES = new Set([
+  "button",
+  "link",
+  "checkbox",
+  "radio",
+  "switch",
+  "tab",
+  "menuitem",
+  "option",
+  "slider",
+  "treeitem",
+  "spinbutton",
+  "textbox",
+  "combobox",
+  "searchbox",
+  "scrollbar",
+  "progressbar",
+  "meter",
+]);
+
+describe("review-11 a11y: one keyboard stop, descriptive nodes", () => {
+  it("gives no node a widget role or tabindex, so nothing interactive nests", () => {
+    const tree = buildKindShowcase();
+    const host = render(tree, { selectedId: tree.root });
+    const nodes = [...elementsByNodeId(host).values()];
+    expect(nodes.length).toBeGreaterThan(10);
+    for (const node of nodes) {
+      expect(node.getAttribute("role")).toBeNull();
+      expect(node.getAttribute("tabindex")).toBeNull();
+      expect(WIDGET_ROLES.has(node.getAttribute("role") ?? "")).toBe(false);
+    }
+  });
+
+  it("keeps the surface as the single authoring landmark", () => {
+    const host = render(buildKindShowcase(), { selectedId: "frac" });
+    expect(host.getAttribute("role")).toBe("group");
+    expect(host.getAttribute("aria-label")).toBe("Structure editor");
+    const groups = host.descendants().filter((element) => element.getAttribute("role") !== null);
+    expect(groups).toEqual([]);
+  });
+
+  it("keeps individual structural names and marks exactly one selection", () => {
+    const tree = buildQuadratic();
+    const rendered = elementsByNodeId(render(tree, { selectedId: "frac" }));
+    const current = [...rendered.values()].filter(
+      (element) => element.getAttribute("aria-current") === "true",
+    );
+    expect(current).toHaveLength(1);
+    expect(current[0].dataset.nodeId).toBe("frac");
+    for (const node of Object.values(tree.nodes)) {
+      expect(rendered.get(node.id)?.getAttribute("aria-label"), node.id).toBe(nodeLabel(node));
     }
   });
 });

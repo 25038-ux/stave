@@ -445,7 +445,9 @@ function bootStudentWindow(): void {
         button.type = "button";
         button.className = "button button-quiet";
         button.textContent = "Speak row";
-        button.setAttribute("aria-label", `Speak ${row.speech}`);
+        // WCAG 2.5.3: the accessible name must contain the visible label, so
+        // "Speak row" starts the name instead of being replaced by it.
+        button.setAttribute("aria-label", `Speak row: ${row.speech}`);
         button.addEventListener("click", () => announce(row.speech, null));
         speak.append(button);
         tr.append(label, x, y, speak);
@@ -461,14 +463,20 @@ function bootStudentWindow(): void {
       ...symbols.map((symbol) => {
         const button = document.createElement("button");
         button.type = "button";
-        button.setAttribute("aria-label", `${symbol.speech}, ${symbol.kind}`);
         button.title = `${symbol.speech} (${symbol.kind})`;
+        // The glyph is decorative next to the spelled-out speech word; hiding
+        // it keeps the name "x, Term" while the visible text stays unchanged,
+        // so the name never contradicts what sighted users read (WCAG 2.5.3).
         const token = document.createElement("span");
         token.textContent = symbol.token;
+        token.setAttribute("aria-hidden", "true");
         const speech = document.createElement("span");
         speech.className = "token-speech";
         speech.textContent = symbol.speech;
-        button.append(token, speech);
+        const kind = document.createElement("span");
+        kind.className = "visually-hidden";
+        kind.textContent = `, ${symbol.kind}`;
+        button.append(token, speech, kind);
         button.addEventListener("click", () => {
           apply({ type: "insert", kind: symbol.kind, value: symbol.token, pack: state.pack });
         });
