@@ -32,7 +32,7 @@ logic is unit-tested.
 | A11 | PASS (unit) | Reduced motion changes no tree/cursor/announcement state: `tests/integration.test.ts` “changes no tree, cursor or structural announcement when motion is reduced”; CSS switch asserted in `tests/C-surface.test.ts`. |
 | A12 | NOTRUN | One-column layout at ≤30rem exists in `src/style.css`, but 400 % browser zoom with no horizontal scroll was not measured. |
 | A13 | PARTIAL | Keyboard map is unit-tested (`tests/C-keys.test.ts`, 5 tests: shortcuts, Escape, chords, typing). A full authoring task driven keyboard-only in a browser was not run. |
-| A14 | PARTIAL | Mirror publishes on state change and heartbeat, read-only (`tests/integration.test.ts`, `tests/C-mirror.test.ts`). Speaks, haptic class AND the current speech line are asserted at module level: `tests/review-6-a14-mirror-haptic.test.ts` (sticky haptic class fixed), `tests/review-7-a14-mirror-speech.test.ts` (speech line now follows every spoken line, including S / vertex cue / T / published message). The 100 ms latency and a real second viewport were not measured in a browser. |
+| A14 | PARTIAL | Mirror publishes on state change and heartbeat, read-only (`tests/integration.test.ts`, `tests/C-mirror.test.ts`). Speaks, haptic class AND the current speech line are asserted at module level: `tests/review-6-a14-mirror-haptic.test.ts` (sticky haptic class fixed), `tests/review-7-a14-mirror-speech.test.ts` (speech line now follows every spoken line, including S / vertex cue / T / published message). Cross-window latency in a real second viewport is now measured (review-21 addendum: 14-20 ms cold join, 7-9 ms per key); screen-reader delivery of the mirror is still NOTRUN. |
 | A15 | PASS | `mech` rejects mass ≤ 0 accessibly without blocking authoring: `tests/D-chem-mech.test.ts` (“warns accessibly and disables simulation for mass <= 0”, “does not block authoring…”), warning surfaced through the shared summary in `tests/integration.test.ts`. |
 | A16 | PASS | Reset clears the store and restores the demo: `tests/C-state.test.ts` “resets to a clean quadratic document”; reset button bound in `src/main.ts`. |
 | A17 | PASS (static) | No `fetch`/`XMLHttpRequest`/`WebSocket`/`EventSource`/`sendBeacon` in app code; asserted in `tests/integration.test.ts` and `tests/C-wiring.test.ts`. A packet capture during a live session was not performed. |
@@ -210,3 +210,47 @@ and confirm the added words do not double-speak the slider's own value echo.
 - Target size (SC 2.5.8) re-measured: 16-22px controls pass via the spacing
   exception (clearances 6-42px); no CSS change.
 - Still NOTRUN: screen-reader announcement of the exit status, manual AT walkthrough (A2).
+
+## Review-21 addendum (instructor mirror: two-window latency and stale readouts)
+
+Measured in headless Chromium 1259 (Playwright, `dist/` on 127.0.0.1), one student
+window and one `?mirror=1` window on the documented local `BroadcastChannel`.
+Baseline was taken with the pre-fix build; every number below is a real
+navigation/keystroke measurement, not an estimate.
+
+- **Defect 1 — late join waited for the heartbeat.** The mirror published nothing
+  until the student's 800 ms heartbeat. Load-event to first rendered node:
+  **410 ms** when the mirror URL was opened directly and **706 ms** through the
+  "Open mirror window" button (the student published before the popup had
+  attached its listener). The mirror window now sends a typed
+  `{type:"mirror-request",version:1}` on boot and the student answers with the
+  current snapshot, bypassing the de-duplicating payload cache. Same measurement
+  after the fix: **20 ms** (direct URL) and **14 ms** (button).
+- **Defect 2 — a structural move could be invisible.** Demo root `quad` and its
+  left row `lhs` are both `Row` nodes, so both rendered as "row"; one `ArrowDown`
+  left the mirror's Cursor field byte-identical and a 2 s wait for a change timed
+  out. The readout now carries depth (`row · depth 0` → `row · depth 1`), and the
+  move is visible in **11 ms**. A unit test asserts that every parent/child pair
+  in the shipped demo tree (12 pairs) has a distinct readout.
+- **Steady state:** per-key student→mirror delivery 7-9 ms on four consecutive
+  structural keys (arrow, operand scan, reverse scan, arrow), well inside the
+  100 ms figure.
+- **Rapid input:** ten keys with no waits between them; mirror cursor, speech
+  line and node count were identical to the student's own values afterwards.
+  `BroadcastChannel` preserves order, so no message is skipped.
+- **Reset:** `#reset-button` clears storage and restores the demo; the mirror
+  showed `row · depth 0`, "row. at the root. Path: row.", 13 nodes - identical
+  to the student - and the next move reached it in 9 ms.
+- **Load:** both windows boot with no page errors; the mirror starts at "—" only
+  until its own request is answered (14-20 ms), then reports the live document.
+- `sh /control/gate.sh` (with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`):
+  `coldMs 80`, `desktop 0`, `narrow 0`, `visibleEditing 0`, `nav true`,
+  `errors []`, `external []`, `axe []`.
+- `npm test` 42 files / 364 tests passing (8 new in
+  `tests/review-21-mirror-join.test.ts`); `npm run build` succeeds,
+  78.41 kB JS (25.53 kB gzip), 11.35 kB CSS.
+
+Limits: same-device, same-origin only, and two *student* windows on one channel
+interleave their snapshots (observed while probing; the brief uses one student
+window per device). Screen-reader delivery of the mirror remains NOTRUN, and no
+claim is made about it. A14 stays **PARTIAL** for that reason.

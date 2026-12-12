@@ -133,6 +133,9 @@ function bootMirrorWindow(): void {
       "This browser has no BroadcastChannel, so the live mirror cannot connect. The student window still works locally.";
     return;
   }
+  // BUILD-SPEC-v1 §10: a mirror opened late (or reloaded) asks the student for
+  // the current document rather than showing "waiting" until the next heartbeat.
+  bridge.requestSnapshot();
   window.addEventListener("pagehide", () => bridge.close());
 }
 
@@ -197,7 +200,14 @@ function bootStudentWindow(): void {
     status,
     hapticChip,
   });
-  const mirror = new MirrorBridge(MIRROR_CHANNEL);
+  const mirror = new MirrorBridge(MIRROR_CHANNEL, {
+    onRequest: () => {
+      // A newly opened mirror window has seen nothing yet, so the de-duplicating
+      // payload cache must not suppress the answer.
+      lastMirrorPayload = "";
+      publishMirror();
+    },
+  });
 
   const expression = el<HTMLElement>("expression");
   expression.tabIndex = 0;

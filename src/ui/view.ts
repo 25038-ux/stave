@@ -1,4 +1,4 @@
-import type { NodeKind, PackId, StaveTree } from "../core/types";
+import type { Node, NodeKind, PackId, StaveTree } from "../core/types";
 import type { AnnouncementMode, Register } from "../core/speech";
 import { HAPTIC_PATTERNS } from "../core/haptic";
 import type { HapticClass } from "../core/haptic";
@@ -10,6 +10,7 @@ import {
 } from "./graph";
 import type { CoordinateRow, GraphPoint, QuadraticCoefficients } from "./graph";
 import { nodeLabel } from "./describe";
+import { getDepth } from "../core/tree";
 import type { MirrorMessage } from "./state";
 
 /**
@@ -257,6 +258,23 @@ export type MirrorSnapshot = {
   registerLabel: string;
 };
 
+/**
+ * BUILD-SPEC-v1 §10: the mirror must show where the student is. Several nodes
+ * in the demo share one kind name (the root row and both nested rows are all
+ * "row"), so a kind name alone can be identical before and after a structural
+ * move. The depth makes every move visible to a sighted instructor, and a
+ * malformed peer snapshot still cannot throw here.
+ */
+function mirrorCursorLabel(message: MirrorMessage, node: Node | undefined): string {
+  if (!node) return "selection unavailable";
+  const label = nodeLabel(node);
+  try {
+    return `${label} · depth ${getDepth(message.tree, message.cursorId)}`;
+  } catch {
+    return label;
+  }
+}
+
 /** Read-only projection of a received mirror message for the instructor view. */
 export function mirrorSnapshotModel(message: MirrorMessage): MirrorSnapshot {
   const node = message.tree.nodes[message.cursorId];
@@ -266,7 +284,7 @@ export function mirrorSnapshotModel(message: MirrorMessage): MirrorSnapshot {
   return {
     headline: "Student document",
     speechLine: message.speechLine,
-    cursorLabel: node ? nodeLabel(node) : "selection unavailable",
+    cursorLabel: mirrorCursorLabel(message, node),
     hapticLabel: hapticClassLabel(message.hapticClass),
     issueLabel:
       issues === 0 ? "No issues" : `${issues} issue${issues === 1 ? "" : "s"} (warnings never block)`,

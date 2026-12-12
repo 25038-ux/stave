@@ -12,9 +12,25 @@ export type MirrorChannel = {
   onmessage: ((event: { data: unknown }) => void) | null;
 };
 
+/**
+ * BUILD-SPEC-v1 §10: a second viewport opened after the student has already
+ * settled must not wait for the next heartbeat to show anything. The mirror
+ * window asks for the current snapshot on boot and the student answers with
+ * exactly the payload it would have published on the last change.
+ */
+export const MIRROR_REQUEST_TYPE = "mirror-request";
+
+export type MirrorRequest = { type: typeof MIRROR_REQUEST_TYPE; version: 1 };
+
+export function createMirrorRequest(): MirrorRequest {
+  return { type: MIRROR_REQUEST_TYPE, version: 1 };
+}
+
 export type MirrorBridgeOptions = {
   factory?: (name: string) => MirrorChannel | null;
   onMessage?: (message: MirrorMessage) => void;
+  /** Called when a newly opened mirror window asks for the current snapshot. */
+  onRequest?: () => void;
 };
 
 function defaultFactory(name: string): MirrorChannel | null {
@@ -70,6 +86,12 @@ export function isMirrorMessage(value: unknown): value is MirrorMessage {
   );
 }
 
+export function isMirrorRequest(value: unknown): value is MirrorRequest {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Partial<MirrorRequest>;
+  return candidate.type === MIRROR_REQUEST_TYPE && candidate.version === 1;
+}
+
 export class MirrorBridge {
   readonly supported: boolean;
   private readonly channel: MirrorChannel | null;
@@ -86,6 +108,7 @@ export class MirrorBridge {
     if (channel) {
       channel.onmessage = (event) => {
         if (isMirrorMessage(event.data)) options.onMessage?.(event.data);
+        else if (isMirrorRequest(event.data)) options.onRequest?.();
       };
     }
   }
@@ -94,6 +117,17 @@ export class MirrorBridge {
     if (!this.channel) return false;
     try {
       this.channel.postMessage(message);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Asks the student window for its current snapshot; ignored when unsupported. */
+  requestSnapshot(): boolean {
+    if (!this.channel) return false;
+    try {
+      this.channel.postMessage(createMirrorRequest());
       return true;
     } catch {
       return false;
