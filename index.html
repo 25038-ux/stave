@@ -273,12 +273,16 @@
       id="mirror-window"
       class="mirror-window"
       aria-labelledby="mirror-window-heading"
+      tabindex="-1"
       hidden
     >
       <header class="mirror-window-head">
         <p class="eyebrow">STAVE local instructor mirror</p>
         <h1 id="mirror-window-heading">Student document — read only</h1>
-        <p id="mirror-wait" class="status">Waiting for the student window on this device…</p>
+        <p id="mirror-wait" class="status" role="status">
+          Waiting for the student window on this device. Open STAVE in another window to
+          connect the mirror.
+        </p>
       </header>
       <dl class="mirror-facts">
         <div><dt>Cursor</dt><dd id="mirror-w-cursor">—</dd></div>

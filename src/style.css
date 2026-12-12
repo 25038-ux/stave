@@ -29,6 +29,15 @@
   box-sizing: border-box;
 }
 
+/*
+ * The `hidden` attribute must win over component display rules. Without this,
+ * `.app { display: grid }` and `.site-footer { display: flex }` keep the
+ * student controls rendered and focusable in the read-only mirror window.
+ */
+[hidden] {
+  display: none !important;
+}
+
 html {
   background: var(--canvas);
   color: var(--ink);

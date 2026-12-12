@@ -102,3 +102,38 @@ logic is unit-tested.
 - Current totals: 33 test files, 287 tests passing; build 24 modules,
   70.08 kB JS (22.88 kB gzip), 11.31 kB CSS (3.14 kB gzip).
 - A9, A12, A20 and all hardware/screen-reader/user testing remain NOTRUN.
+
+## Review-9 addendum (instructor mirror)
+
+- **Bug:** at `?mirror=1` seven enabled editable fields were visible and operable.
+  `hidden = true` was applied to `#app` and `.site-footer`, but the authored
+  `.app { display: grid }` and `.site-footer { display: flex }` rules outrank the
+  UA `[hidden] { display: none }` rule. Chromium (1280x820) computed
+  `display: grid` / `flex` with one client rect each, so the student form was
+  still rendered behind the mirror.
+- **Fix:** one global `[hidden] { display: none !important; }` guard in
+  `src/style.css`; `hideStudentSurface()` in `src/ui/mirror.ts` marks
+  `.skip-link`, `.site-header`, `#app`, `.site-footer` and `#help-dialog` as
+  `hidden`, `inert` and `aria-hidden="true"`. The mirror window is
+  `tabindex="-1"` and receives focus on boot; `#mirror-wait` is a
+  `role="status"` live region that moves from its waiting text to
+  "Live. Receiving the student document from this device." on the first
+  message (it is no longer hidden, so the state stays announced).
+- **Chromium evidence (real page, Playwright):** `visibleEditing` **7 → 0**;
+  all five containers `display: none`, zero client rects, `inert`, `aria-hidden`;
+  `document.activeElement` is `#mirror-window`; eight Tab presses stay on
+  `BODY` and never reach a student control; waiting text is announced via
+  `role="status"`; after `ArrowDown` in the student window the mirror shows
+  cursor "term x", 13 rendered nodes and the matching speech line; no page
+  errors. `sh /control/gate.sh`: `visibleEditing 0`, `desktop 0`, `narrow 0`,
+  `nav true`, `errors []`, `external []`, `coldMs 62`.
+- **Axe (measured, not a compliance claim):** the mirror page has **no**
+  serious/critical violations. The student page has two **pre-existing**
+  serious findings in the math editor — `label-content-name-mismatch` (18
+  nodes) and `nested-interactive` (5) — because `src/ui/math.ts` puts
+  `role="button"` on every node, nesting buttons. This change did not
+  introduce or fix them; they are recorded as an open gap.
+- **Totals:** 34 test files, 295 tests passing; build 24 modules, 70.38 kB JS
+  (22.99 kB gzip), 11.34 kB CSS (3.15 kB gzip). A14 and A18 remain **PARTIAL**
+  (same-process and stub evidence only); A9, A12, A20 and all hardware /
+  screen-reader / human testing remain **NOTRUN**.

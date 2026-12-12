@@ -39,7 +39,7 @@ import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
 import { isTextEntryTarget, shortcutForEvent } from "./ui/keys";
 import type { Shortcut } from "./ui/keys";
-import { MirrorBridge } from "./ui/mirror";
+import { MirrorBridge, hideStudentSurface } from "./ui/mirror";
 import {
   MIRROR_CHANNEL,
   createMirrorMessage,
@@ -90,19 +90,28 @@ function isMirrorWindow(): boolean {
 }
 
 function hideForMirror(): void {
-  for (const selector of [".site-header", "#app", ".site-footer", "#help-dialog"]) {
-    const node = document.querySelector<HTMLElement>(selector);
-    if (node) node.hidden = true;
-  }
+  // Student chrome is hidden, inert and out of the accessibility tree; see
+  // `hideStudentSurface` for why `hidden` alone was not enough.
+  hideStudentSurface(document);
   const mirror = el<HTMLElement>("mirror-window");
   mirror.hidden = false;
   document.title = "STAVE — instructor mirror (read only)";
+  try {
+    mirror.focus({ preventScroll: true });
+  } catch {
+    // Older engines without programmatic focus still get the read-only view.
+  }
 }
 
 /** Renders one received mirror message into the read-only second window. */
 function renderMirrorWindow(message: MirrorMessage): void {
   const snapshot: MirrorSnapshot = mirrorSnapshotModel(message);
-  el("mirror-wait").hidden = true;
+  // Keep the status line in the accessibility tree: it is the live region that
+  // tells a screen-reader user the mirror is now receiving updates.
+  const wait = el("mirror-wait");
+  if (wait.textContent !== "Live. Receiving the student document from this device.") {
+    wait.textContent = "Live. Receiving the student document from this device.";
+  }
   el("mirror-w-cursor").textContent = snapshot.cursorLabel;
   el("mirror-w-haptic").textContent = snapshot.hapticLabel;
   el("mirror-w-issues").textContent = snapshot.issueLabel;

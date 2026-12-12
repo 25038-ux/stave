@@ -22,6 +22,39 @@ function defaultFactory(name: string): MirrorChannel | null {
   return new BroadcastChannel(name) as unknown as MirrorChannel;
 }
 
+/**
+ * Student-only chrome that must not be seen, reached by Tab or exposed to
+ * assistive technology inside the read-only mirror window. `hidden` alone is
+ * not enough: author display rules can beat the UA `[hidden]` rule, so the CSS
+ * also enforces `[hidden] { display: none !important }` and every container is
+ * marked `inert` and `aria-hidden` here as well.
+ */
+export const STUDENT_ONLY_SELECTORS = [
+  ".skip-link",
+  ".site-header",
+  "#app",
+  ".site-footer",
+  "#help-dialog",
+] as const;
+
+type HideableDocument = {
+  querySelector(selector: string): unknown;
+};
+
+/** Hides and makes inert every student-only container in the mirror window. */
+export function hideStudentSurface(doc: HideableDocument): void {
+  for (const selector of STUDENT_ONLY_SELECTORS) {
+    const node = doc.querySelector(selector) as
+      | (HTMLElement & { inert?: boolean })
+      | null;
+    if (!node) continue;
+    node.hidden = true;
+    node.inert = true;
+    node.setAttribute("inert", "");
+    node.setAttribute("aria-hidden", "true");
+  }
+}
+
 export function isMirrorMessage(value: unknown): value is MirrorMessage {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Partial<MirrorMessage>;
