@@ -51,9 +51,21 @@
             <h2 id="equation-heading">Equation</h2>
             <p class="eyebrow" id="equation-status">Quadratic demo</p>
           </div>
-          <p id="expression-summary" class="expression-summary"></p>
           <div id="expression" class="expression"></div>
+          <p class="expression-caption">
+            Reads as
+            <span id="expression-summary" class="expression-summary"></span>
+          </p>
           <p id="cursor-line" class="cursor-line"></p>
+          <p id="key-legend" class="key-legend">
+            <span class="key-legend-title">Keys</span>
+            <span class="key-legend-item"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
+            <span class="key-legend-item"><kbd>Enter</kbd> descend</span>
+            <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
+            <span class="key-legend-item"><kbd>U</kbd> undo</span>
+            <span class="key-legend-item"><kbd>W</kbd> read</span>
+            <span class="key-legend-item"><kbd>?</kbd> all keys</span>
+          </p>
 
           <form id="value-form" class="value-form" autocomplete="off">
             <label for="value-input">Selected node value</label>
@@ -121,7 +133,8 @@
             <figcaption id="graph-caption" class="hint"></figcaption>
           </figure>
 
-          <div class="playback" role="group" aria-label="Sonification controls">
+          <p class="group-label" id="sound-group-label">Sound and speech</p>
+          <div class="playback" role="group" aria-labelledby="sound-group-label">
             <button id="play-button" type="button" class="button button-accent">
               Play sweep
             </button>
@@ -139,7 +152,8 @@
             </button>
           </div>
 
-          <div class="playback" role="group" aria-label="Named points">
+          <p class="group-label" id="points-group-label">Named points</p>
+          <div class="playback" role="group" aria-labelledby="points-group-label">
             <button id="named-prev-button" type="button" class="button">
               Previous named point
             </button>

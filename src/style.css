@@ -297,11 +297,25 @@ button {
 
 /* Equation surface and native DOM math */
 
-.expression-summary {
-  margin-bottom: 0.5rem;
-  color: var(--accent);
+/*
+ * The rendered equation is the hero and comes first. This is its plain-text
+ * reading, demoted to a caption: it used to sit above the hero in accent lime
+ * at ~22px, so the duplicate competed with the real equation.
+ */
+.expression-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  color: var(--ink-faint);
+  font-size: var(--text-sm);
+}
+
+.expression-caption .expression-summary {
+  color: var(--ink-dim);
   font-family: var(--serif);
-  font-size: clamp(1.1rem, 2.4vw, 1.35rem);
+  font-size: var(--text-md);
 }
 
 .expression {
@@ -397,6 +411,47 @@ button {
   color: var(--ink-dim);
   font-size: var(--text-base);
   font-family: var(--serif);
+}
+
+/* Visible keyboard affordance beside the hero, not only inside the help dialog. */
+.key-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  margin: 0 0 0.9rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.key-legend-title {
+  color: var(--structure);
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.key-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+kbd {
+  min-width: 1.5rem;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--hairline);
+  border-bottom-width: 2px;
+  border-radius: 0.25rem;
+  background: var(--panel-raised);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--text-2xs);
+  line-height: var(--leading-snug);
+  text-align: center;
 }
 
 .value-form label,
@@ -558,6 +613,22 @@ select:focus {
   margin-top: 0.5rem;
 }
 
+/*
+ * Group labels make the two clusters legible on screen; the groups already had
+ * accessible names, so sighted keyboard users were the ones left guessing.
+ */
+.group-label {
+  margin: 1.1rem 0 0;
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.group-label + .playback {
+  margin-top: 0.4rem;
+}
+
 .playback {
   display: flex;
   flex-wrap: wrap;
@@ -580,6 +651,9 @@ select:focus {
 .scrub-row input[type="range"] {
   width: 100%;
   min-width: 0;
+  /* 40px hit area: the native thumb rendered a 16px target, under the 24px
+     minimum in WCAG 2.2 AA 2.5.8 (target size). */
+  height: 2.5rem;
   accent-color: var(--accent);
 }
 
