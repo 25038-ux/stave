@@ -276,6 +276,11 @@ button {
 }
 
 .panel {
+  /* Pass 114: grid/flex items default to `min-width: auto`, so the coordinate
+     table's min-content width (measured 529px) widened its panel past the
+     viewport even though `.table-scroll` is `overflow-x: auto`. That leaked
+     170px of page-level horizontal scroll at 320px; the scroller must be the
+     table wrapper, not the document. */
   min-width: 0;
   padding: clamp(0.9rem, 2vw, 1.4rem);
   background: var(--panel);
@@ -430,6 +435,18 @@ button {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.12em;
+}
+
+/* Pass 114: a committed value is user text of unbounded length. A single
+   `.m-row`/`.m-unit`/`.m-token` flex item inherited the body's
+   `overflow-wrap` only outside flex layout, so an 80-character value measured
+   a 1668px-wide unbreakable row and dragged the whole document to
+   `scrollWidth 1370` at a 320px viewport (WCAG 1.4.10 reflow). Break inside
+   the token instead, so the expression grows in height, never in page width. */
+.math-surface .m-row,
+.math-surface .m-unit,
+.math-surface .m-token {
+  overflow-wrap: anywhere;
 }
 
 .math-readonly .m-node {
