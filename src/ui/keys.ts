@@ -33,6 +33,7 @@ export type Shortcut =
   | "position"
   | "next-issue"
   | "edit-value"
+  | "remove-part"
   | "undo"
   | "redo"
   | "new-document"
@@ -299,6 +300,15 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
       return "coordinate-table";
     case "?":
       return "help";
+    // Delete removes the selected part and lands on its parent, like the Remove
+    // button but without the 17 Tab presses that walk from the expression to
+    // that button. Backspace is the same physical key on Mac keyboards. The
+    // keydown router refuses both unless focus is inside #expression, so the
+    // destructive key can never fire from the graph, export or settings
+    // controls; a text field still gets its own Backspace (Escape leaves).
+    case "Delete":
+    case "Backspace":
+      return "remove-part";
     default:
       return null;
   }

@@ -73,6 +73,11 @@ describe("visible keyboard affordance beside the hero", () => {
       // chip is allowed because the router really returns "edit-value".
       F: "edit-value",
       U: "undo",
+      // Pass 116: Del removes the selected part; the chip prints the physical
+      // key label, while the DOM key is "Delete" (below). The router only acts
+      // on it inside #expression, which is what makes the destructive key safe
+      // to advertise beside the cursor.
+      Del: "remove-part",
       W: "read-equation",
       // Pass 50: L reads only the selected subtree; the legend chip is allowed
       // because the handler really performs "read-part" (checked in the loop).
@@ -96,15 +101,17 @@ describe("visible keyboard affordance beside the hero", () => {
               ? "ArrowDown"
               : glyph === "→"
                 ? "ArrowRight"
-                : glyph;
+                : glyph === "Del"
+                  ? "Delete"
+                  : glyph;
       expect(shortcutForEvent({ key: domKey }), `legend key ${glyph}`).toBe(shortcut);
     }
   });
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    // 14 chips since Pass 113 added F (edit value), each mapped above.
-    expect(keys.length).toBe(14);
+    // 15 chips since Pass 116 added Del (remove part), each mapped above.
+    expect(keys.length).toBe(15);
     expect(legend).not.toMatch(/aria-live/);
   });
 });

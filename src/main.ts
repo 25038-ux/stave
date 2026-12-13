@@ -1660,6 +1660,12 @@ function bootStudentWindow(): void {
         announce(prompt);
         return;
       }
+      case "remove-part":
+        // Delete on the equation surface: the same reducer as the Remove
+        // button, so the required-operand refusal, the announcement and the
+        // undo entry are identical. The guard above keeps focus in the editor.
+        apply({ type: "remove" });
+        return;
       case "undo":
         apply({ type: "undo" });
         return;
@@ -1805,6 +1811,10 @@ function bootStudentWindow(): void {
     const inExpression = Boolean(target?.closest("#expression"));
     const control = target?.closest("button, a[href], select, input, textarea, summary");
     if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;
+    // Destructive keys act only where the cursor is visible. Outside the
+    // equation, Delete and Backspace keep whatever the focused control or the
+    // browser does with them.
+    if (shortcut === "remove-part" && !inExpression) return;
     // Buttons, links and fields keep their native Enter/Shift+Enter/Tab, so the
     // structural drill never steals activation from a focused control.
     if (
