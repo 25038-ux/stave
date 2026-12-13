@@ -14,6 +14,13 @@ import { buildQuadratic } from "../core/tree";
 export const STORAGE_KEY = "stave.document.v1";
 export const SETTINGS_KEY = "stave.settings";
 export const SPEECH_MODE_KEY = "stave.speech.mode";
+/**
+ * Where a saved document that `loadState` refuses is parked (pass 162).
+ * Measured in Chromium: the first `saveState` of the booted demo lands on
+ * `stave.document.v1` before paint, so an unreadable payload was destroyed
+ * with no notice. Copying it aside first keeps the bytes recoverable.
+ */
+export const UNREADABLE_KEY = "stave.document.unreadable.v1";
 export const MIRROR_CHANNEL = "stave.mirror.v1";
 
 export type StorageLike = {
@@ -202,10 +209,44 @@ export function resetState(storage?: StorageLike | null): LoadedState {
     storage?.removeItem(STORAGE_KEY);
     storage?.removeItem(SETTINGS_KEY);
     storage?.removeItem(SPEECH_MODE_KEY);
+    storage?.removeItem(UNREADABLE_KEY);
   } catch {
     // Blocked storage: still return a clean in-memory document.
   }
   return { tree: buildQuadratic(), pack: "algebra", settings: { ...DEFAULT_SETTINGS } };
+}
+
+/** What happened to a stored document this build could not read. */
+export type ParkedDocument = { found: boolean; kept: boolean };
+
+/**
+ * Copy a stored document that `loadState` rejected out of the live key, so the
+ * demo write cannot overwrite it. Never throws; never removes the original.
+ */
+export function parkUnreadableDocument(storage?: StorageLike | null): ParkedDocument {
+  let raw: string | null = null;
+  try {
+    raw = storage?.getItem(STORAGE_KEY) ?? null;
+  } catch {
+    return { found: false, kept: false };
+  }
+  if (!raw) return { found: false, kept: false };
+  try {
+    storage?.setItem(UNREADABLE_KEY, raw);
+    return { found: true, kept: true };
+  } catch {
+    // Quota or blocked storage: the notice must still tell the student the
+    // saved document was not restored.
+    return { found: true, kept: false };
+  }
+}
+
+/** Boot status sentence for a rejected document, or null when there was none. */
+export function unreadableDocumentNotice(parked: ParkedDocument): string | null {
+  if (!parked.found) return null;
+  return parked.kept
+    ? `A saved document could not be read, so the quadratic demo is loaded. The unreadable copy is kept in this browser under ${UNREADABLE_KEY}.`
+    : `A saved document could not be read, so the quadratic demo is loaded. This browser would not keep a copy, so it is lost when the next edit saves.`;
 }
 
 export type MirrorMessage = {

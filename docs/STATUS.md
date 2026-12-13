@@ -944,3 +944,33 @@ at 1280 and the table adds no horizontal scroll at 320 px. Not measured: any
 real screen reader or screen-reader announcement timing, and whether the extra
 per-row button slows table traversal for real users — 4 more Tab stops in the
 default document, 2-4 in other shapes, which is the cost of this change.
+
+## Pass 162 — a document this build refuses is parked, not silently destroyed
+
+Measured in Chromium against the built bundle (`python3 -m http.server -d dist`,
+Playwright), before the change: with `stave.document.v1` holding a payload from
+another build (`kind: "Gizmo"`), `loadState` returned null, the demo booted, and
+the boot render's `saveState` had already overwritten the live key with the fresh
+quadratic before the page was first read. `#status` said only "Quadratic demo
+loaded", so the saved lesson was gone with no notice and no bytes to recover.
+
+Now `bootStudentWindow` copies a rejected payload to `stave.document.unreadable.v1`
+before the demo save (`parkUnreadableDocument`) and the status line says the
+document could not be read, naming the copy — or says the copy was not kept when
+the second write also fails (quota). Reset removes the parked copy with the other
+STAVE keys, so "Reset" still clears everything this app stores.
+
+After: parked bytes 82 === the seeded payload, live key holds the demo, status
+names `stave.document.unreadable.v1`, arrow navigation works, 0 page errors,
+reset clears the parked key. Gate: cold 58 ms, desktop 0, narrow 0,
+visibleEditing 0, nav true, 0 errors, 0 external, 0 axe. `npm test` 150 files /
+1196 tests (6 new in `tests/review-5-parked-document.test.ts`); `npm run build`
+succeeds.
+
+Not changed (measured, left alone): 40 reset clicks still cost ~33 ms each with
+no DOM or heap growth (667 nodes, 9.5 MB), a 300-node stored document is
+rejected at load like any other malformed tree, reduced motion is already
+satisfied by the `prefers-reduced-motion` media query, and blocked storage boots
+fine. Limitation: the notice is text in `#status` (aria-live off), so it is read
+when a screen reader reaches the region, not announced at boot; the boot does not
+speak without a user gesture.

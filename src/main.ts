@@ -111,8 +111,10 @@ import {
   MIRROR_CHANNEL,
   createMirrorMessage,
   loadState,
+  parkUnreadableDocument,
   resetState,
   saveState,
+  unreadableDocumentNotice,
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
 import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech } from "./core/sonify";
@@ -291,6 +293,17 @@ function graphDescription(model: DrawableModel): string {
 function bootStudentWindow(): void {
   const store = localStore();
   const loaded = loadState(store);
+  /**
+   * Pass 162: a rejected document used to be overwritten by the demo's first
+   * save before paint (measured in Chromium: `stave.document.v1` already held
+   * the demo when the booted page was first read), so the bytes were gone and
+   * the status line only said "Quadratic demo loaded". Park the payload first,
+   * then say what happened.
+   */
+  const parked = loaded
+    ? { found: false, kept: false }
+    : parkUnreadableDocument(store);
+  const unreadableNotice = unreadableDocumentNotice(parked);
   let state: AppState = createAppState({
     tree: loaded?.tree,
     cursorId: loaded?.cursorId,
@@ -2686,7 +2699,7 @@ function bootStudentWindow(): void {
   render();
   status.textContent = loaded
     ? "Saved document restored from this browser."
-    : "Quadratic demo loaded. Arrow keys move the structural cursor.";
+    : (unreadableNotice ?? "Quadratic demo loaded. Arrow keys move the structural cursor.");
 
   // Pass 157: the heartbeat used to skip while `document.hidden`, which is
   // exactly the state the student window is in whenever the instructor is
