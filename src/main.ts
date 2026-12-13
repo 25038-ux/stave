@@ -12,6 +12,7 @@ import {
 import {
   INSERTABLE_KINDS,
   PACK_OPTIONS,
+  GRAPH_FALLBACK_NOTICE,
   REGISTER_OPTIONS,
   SPEECH_MODE_OPTIONS,
   axisPositions,
@@ -231,6 +232,8 @@ type DrawableModel = {
   segments?: GraphPoint[][];
   description?: string;
   coefficients?: QuadraticCoefficients;
+  /** Set by buildGraphModel: whether the curve is the document's or the demo. */
+  source?: "document" | "demo";
 };
 
 /** Graph description used by the SVG's accessible description. */
@@ -522,13 +525,20 @@ function bootStudentWindow(): void {
       points.append(circle);
     }
 
+    // Pass 53: a non-quadratic document still shows the demo curve, so every
+    // readout names it. Otherwise a blind author hears the parabola as theirs.
+    const fallback =
+      model.source === "demo" && !equationIsEmpty() ? GRAPH_FALLBACK_NOTICE : "";
     const description = model.description ?? graphDescription(model);
-    el("graph-desc").textContent = description;
-    el("graph-title").textContent = `Graph of ${model.expression}`;
-    el("graph-summary").textContent = model.coefficients
+    el("graph-desc").textContent = fallback ? `${fallback} ${description}` : description;
+    el("graph-title").textContent = fallback
+      ? `Demo graph of ${model.expression} (not your equation)`
+      : `Graph of ${model.expression}`;
+    const summary = model.coefficients
       ? summarizeQuadratic(model.coefficients).readout
       : "Piecewise example: no single quadratic shape. Press T for exact branch values.";
-    el("graph-caption").textContent = `${model.expression}. Named points: ${model.coordinateRows
+    el("graph-summary").textContent = fallback ? `${fallback} ${summary}` : summary;
+    el("graph-caption").textContent = `${fallback ? `${fallback} ` : ""}${model.expression}. Named points: ${model.coordinateRows
       .map((row) => `${row.label.toLowerCase()} (${formatExact(row.x)}, ${formatExact(row.y)})`)
       .join("; ")}.`;
     el("graph-expression").textContent = model.expression;
@@ -565,9 +575,10 @@ function bootStudentWindow(): void {
   type CoordinateModel = DrawableModel & { coefficients: QuadraticCoefficients };
 
   function renderCoordinates(model: CoordinateModel): void {
+    const fallback = model.source === "demo" ? `${GRAPH_FALLBACK_NOTICE} ` : "";
     renderCoordinateRows(
       coordinateTable(model.coefficients),
-      `Exact coordinates for ${model.expression}. Values are shown and spoken without rounding.`,
+      `${fallback}Exact coordinates for ${model.expression}. Values are shown and spoken without rounding.`,
     );
   }
 
@@ -695,6 +706,8 @@ function bootStudentWindow(): void {
       announce("The equation is empty, so this graph has no named points yet.");
       return;
     }
+    const notice = graphFallbackNotice();
+    const lead = notice ? `${notice} ` : "";
     const step = stepNamedPoint(graphModel.coordinateRows, namedPointLabel, direction);
     if (!step) {
       announce("This graph has no named points to step through.");
@@ -709,8 +722,8 @@ function bootStudentWindow(): void {
     if (step.atEdge) {
       announce(
         direction === 1
-          ? `Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`
-          : `First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+          ? `${lead}Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`
+          : `${lead}First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
       );
       return;
     }
@@ -719,7 +732,7 @@ function bootStudentWindow(): void {
     if (nearest >= 0) scrubIndex = nearest;
     updateMarker();
     announce(
-      `Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+      `${lead}Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
       cue?.haptic ?? "",
     );
     if (cue?.earcon) void presenter.play(compileEarcon(cue.earcon));
@@ -935,6 +948,18 @@ function bootStudentWindow(): void {
     return !piecewiseMode && isBlankEquation(state.tree);
   }
 
+  /**
+   * Pass 53: the sentence every graph readout prepends when the panel is
+   * showing the demo because the document is not a readable quadratic. Empty
+   * for the authored quadratic, the empty document and the piecewise example,
+   * which each have their own honest state.
+   */
+  function graphFallbackNotice(): string {
+    return !piecewiseMode && graphModel.source === "demo" && !equationIsEmpty()
+      ? GRAPH_FALLBACK_NOTICE
+      : "";
+  }
+
   function speakCurrentPoint(): void {
     if (equationIsEmpty()) {
       announce("The equation is empty, so there is no graph point yet. Insert a term to begin.");
@@ -942,16 +967,18 @@ function bootStudentWindow(): void {
     }
     const point = currentPoint();
     if (!point) return;
+    const notice = graphFallbackNotice();
+    const lead = notice ? `${notice} ` : "";
     const named = currentNamedPoint();
     if (named) {
       const index = graphModel.coordinateRows.indexOf(named);
       announce(
-        `Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.`,
+        `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.`,
       );
       return;
     }
     announce(
-      `Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.`,
+      `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.`,
     );
   }
 
@@ -993,6 +1020,12 @@ function bootStudentWindow(): void {
       announce("The equation is empty, so there is no graph to play yet.");
       return;
     }
+    if (graphFallbackNotice()) {
+      cancelSweep();
+      status.textContent = "No sweep: the graph is the demo, not this document.";
+      announce(`${GRAPH_FALLBACK_NOTICE} Playback is withheld because the curve is not yours.`);
+      return;
+    }
     const tones = compileSeries(graphModel.points, { viewport: graphModel.viewport });
     const generation = (sweepGeneration += 1);
     status.textContent = `Playing ${tones.length} tones left to right.`;
@@ -1032,6 +1065,12 @@ function bootStudentWindow(): void {
     if (equationIsEmpty()) {
       status.textContent = "No zero-line sweep: the equation is empty.";
       announce("The equation is empty, so there is no graph to play yet.");
+      return;
+    }
+    if (graphFallbackNotice()) {
+      cancelSweep();
+      status.textContent = "No zero-line sweep: the graph is the demo, not this document.";
+      announce(`${GRAPH_FALLBACK_NOTICE} Playback is withheld because the curve is not yours.`);
       return;
     }
     const tones = compileSignAwareSeries(graphModel.points);
@@ -1081,9 +1120,10 @@ function bootStudentWindow(): void {
       return;
     }
     const summary = summarizeQuadratic(graphModel.coefficients ?? QUADRATIC_DEMO.coefficients);
-    el("graph-summary").textContent = summary.readout;
-    status.textContent = "Graph shape summary spoken.";
-    announce(summary.speech);
+    const fallback = graphFallbackNotice();
+    el("graph-summary").textContent = fallback ? `${fallback} ${summary.readout}` : summary.readout;
+    status.textContent = fallback ? "Demo graph shape spoken: not your equation." : "Graph shape summary spoken.";
+    announce(fallback ? `${fallback} ${summary.speech}` : summary.speech);
   }
 
   /**
@@ -1112,10 +1152,14 @@ function bootStudentWindow(): void {
       return;
     }
     const reading = changeWatch.read(coefficients);
-    el("graph-change").textContent = reading.speech;
-    status.textContent =
-      reading.kind === "changed" ? "Graph change spoken." : "Graph change checked.";
-    announce(reading.speech);
+    const fallback = graphFallbackNotice();
+    el("graph-change").textContent = fallback ? `${fallback} ${reading.speech}` : reading.speech;
+    status.textContent = fallback
+      ? "Demo graph compared: not your equation."
+      : reading.kind === "changed"
+        ? "Graph change spoken."
+        : "Graph change checked.";
+    announce(fallback ? `${fallback} ${reading.speech}` : reading.speech);
   }
 
   /**
@@ -1146,6 +1190,12 @@ function bootStudentWindow(): void {
     }
     if (equationIsEmpty()) {
       announce("The equation is empty, so there is no vertex to cue yet.");
+      return;
+    }
+    if (graphFallbackNotice()) {
+      cancelSweep();
+      status.textContent = "No vertex cue: the graph is the demo, not this document.";
+      announce(`${GRAPH_FALLBACK_NOTICE} The vertex cue is withheld because the curve is not yours.`);
       return;
     }
     void presenter.play(compileEarcon("minimum"));
@@ -1594,7 +1644,8 @@ function bootStudentWindow(): void {
     }
     // Silent refresh: an edit must not re-announce an answer nobody asked for.
     lastProbe = probeAt(lastProbe.x);
-    probeOutput.textContent = lastProbe.readout;
+    const notice = graphFallbackNotice();
+    probeOutput.textContent = notice ? `${notice} ${lastProbe.readout}` : lastProbe.readout;
   }
 
   probeForm.addEventListener("submit", (event) => {
@@ -1627,8 +1678,9 @@ function bootStudentWindow(): void {
     probeInput.removeAttribute("aria-invalid");
     const result = probeAt(parsed.x);
     lastProbe = result;
-    probeOutput.textContent = result.readout;
-    announce(result.speech);
+    const notice = graphFallbackNotice();
+    probeOutput.textContent = notice ? `${notice} ${result.readout}` : result.readout;
+    announce(notice ? `${notice} ${result.speech}` : result.speech);
   });
 
   scrub.addEventListener("input", () => {

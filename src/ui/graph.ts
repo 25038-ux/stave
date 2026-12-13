@@ -174,21 +174,22 @@ export function isBlankEquation(tree: StaveTree): boolean {
 /**
  * Reads coefficients from the shared tree instead of a duplicated constant.
  * Recognises `x`, `5x`, numeric constants, an optional Sup exponent, and the
- * `+`/`-` operator that precedes a term. Falls back to the published demo when
- * the document is not a quadratic.
+ * `+`/`-` operator that precedes a term. Returns null when the document holds
+ * no readable quadratic, so callers can say "this is the demo" instead of
+ * describing the published curve as the author's own.
  */
-export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
+export function readAuthoredQuadratic(tree: StaveTree): QuadraticCoefficients | null {
   const coeffs: QuadraticCoefficients = { a: 0, b: 0, c: 0 };
   const node = (id: string) => tree.nodes[id];
   const root = node(tree.root);
-  if (!root) return { ...QUADRATIC_DEMO.coefficients };
+  if (!root) return null;
 
   // Left-hand side is the first row child before the `=` operator.
   const eqChild = root.children
     .map(node)
     .find((child) => child?.kind === "Op" && child.value === "=");
   const lhs = root.children.map(node).find((child) => child?.kind === "Row");
-  if (!eqChild || !lhs) return { ...QUADRATIC_DEMO.coefficients };
+  if (!eqChild || !lhs) return null;
 
   let sign = 1;
   for (const childId of lhs.children) {
@@ -206,16 +207,16 @@ export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
       const coefficientText = raw.replace("x", "");
       let coefficient =
         coefficientText === "" || coefficientText === "+" ? 1 : Number(coefficientText);
-      // A nested fraction multiplies the literal factor on this term.
+      // A nested fraction multiplies this literal factor on the term.
       // Read the actual fraction nodes, not fixed ids or a second coefficient.
       for (const factor of child.children.map(node)) {
         if (factor?.kind !== "Frac") continue;
         const [top, bottom] = factor.children.map(node);
         if (factor.children.length !== 2 || !top?.value?.trim() || !bottom?.value?.trim() ||
-            top.children.length || bottom.children.length) return { ...QUADRATIC_DEMO.coefficients };
+            top.children.length || bottom.children.length) return null;
         const n = Number(top.value);
         const d = Number(bottom.value);
-        if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return { ...QUADRATIC_DEMO.coefficients };
+        if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) return null;
         coefficient *= n / d;
       }
       if (!Number.isFinite(coefficient)) continue;
@@ -227,8 +228,17 @@ export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
     }
     sign = 1;
   }
-  if (coeffs.a === 0) return { ...QUADRATIC_DEMO.coefficients };
+  if (coeffs.a === 0) return null;
   return coeffs;
+}
+
+/**
+ * Coefficients for the panel. Keeps the long-standing demo fallback for
+ * documents that are not quadratics; use readAuthoredQuadratic when the UI
+ * must distinguish the demo curve from the author's equation.
+ */
+export function readQuadraticFromTree(tree: StaveTree): QuadraticCoefficients {
+  return readAuthoredQuadratic(tree) ?? { ...QUADRATIC_DEMO.coefficients };
 }
 
 /**

@@ -5,7 +5,7 @@ import type { HapticClass } from "../core/haptic";
 import {
   QUADRATIC_DEMO,
   coordinateRows,
-  readQuadraticFromTree,
+  readAuthoredQuadratic,
   sampleQuadratic,
 } from "./graph";
 import type { CoordinateRow, GraphPoint, QuadraticCoefficients } from "./graph";
@@ -135,6 +135,17 @@ export function formatQuadratic(coeffs: QuadraticCoefficients): string {
   return `y = ${parts.join(" ")}`;
 }
 
+/** Demo curve as text, for the one-line provenance notice. */
+export const GRAPH_DEMO_EXPRESSION = formatQuadratic(QUADRATIC_DEMO.coefficients);
+
+/**
+ * Pass 53: the panel only draws a quadratic. When the document is a reaction,
+ * a mechanics row or any other unreadable expression, the demo curve stays on
+ * screen but every graph readout prepends this sentence. A blind author must
+ * never hear "y equals x squared..." and believe it describes their equation.
+ */
+export const GRAPH_FALLBACK_NOTICE = `This document is not a quadratic, so the graph shows the published demo ${GRAPH_DEMO_EXPRESSION}, not your equation.`;
+
 export type Viewport = { xMin: number; xMax: number; yMin: number; yMax: number };
 export type Size = { width: number; height: number; padding?: number };
 
@@ -201,6 +212,12 @@ export function axisPositions(viewport: Viewport, size: Size): AxisPositions {
 
 export type GraphModel = {
   coefficients: QuadraticCoefficients;
+  /**
+   * `document` when the coefficients were read from the author's tree;
+   * `demo` when the panel is showing the published demo because the document
+   * is not a quadratic. Every graph readout must state a `demo` source.
+   */
+  source: "document" | "demo";
   expression: string;
   points: GraphPoint[];
   coordinateRows: CoordinateRow[];
@@ -209,15 +226,17 @@ export type GraphModel = {
 };
 
 /**
- * Graph view model for the current tree. Coefficients come from
- * readQuadraticFromTree, which falls back to the demo when the document is not
- * a quadratic; the UI states that fallback rather than pretending.
+ * Graph view model for the current tree. Coefficients come from the tree when
+ * the document is a readable quadratic, and otherwise from the published demo.
+ * `source` records which happened so the UI can disclose the fallback instead
+ * of describing the demo curve as the author's equation.
  */
 export function buildGraphModel(
   tree: StaveTree,
   size: Size = { width: 600, height: 340, padding: 30 },
 ): GraphModel {
-  const coefficients = readQuadraticFromTree(tree);
+  const authored = readAuthoredQuadratic(tree);
+  const coefficients = authored ?? QUADRATIC_DEMO.coefficients;
   const rows = coordinateRows(coefficients);
   const vertex = rows.find((row) => row.label === "Vertex") ?? { x: 0, y: coefficients.c };
   const span = Math.max(2, Math.abs(vertex.x) + 2);
@@ -232,6 +251,7 @@ export function buildGraphModel(
   );
   return {
     coefficients,
+    source: authored ? "document" : "demo",
     expression: formatQuadratic(coefficients),
     points,
     coordinateRows: rows,

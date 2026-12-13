@@ -111,7 +111,9 @@ describe("review-19: the summary is reachable from the interface", () => {
   it("wires a pointer control, the key handler, the live region and the read-out", () => {
     expect(main).toContain('el("summary-button").addEventListener("click", speakGraphSummary)');
     expect(main).toContain('case "graph-summary":');
-    expect(main).toContain("announce(summary.speech)");
-    expect(main).toContain('el("graph-summary").textContent = summary.readout');
+    // Pass 53: the announcement and read-out now carry the demo provenance
+    // prefix when the curve is not the author's; both branches must stay wired.
+    expect(main).toContain("announce(fallback ? `${fallback} ${summary.speech}` : summary.speech)");
+    expect(main).toContain("el(\"graph-summary\").textContent = fallback ? `${fallback} ${summary.readout}` : summary.readout");
   });
 });
