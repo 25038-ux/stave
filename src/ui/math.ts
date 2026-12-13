@@ -72,8 +72,13 @@ function renderNode(tree: StaveTree, node: Node, options: MathRenderOptions): HT
     case "Sub": {
       const sup = node.kind === "Sup";
       el.classList.add(sup ? "m-sup" : "m-sub");
-      if (value) el.append(document.createTextNode(value));
       const slot = document.createElement(sup ? "sup" : "sub");
+      // Pass 60: the value *is* the script content. `toMathML` emits
+      // `<msup><mi>x</mi><mn>2</mn></msup>` and the spoken form says "to the
+      // power of 2" for exactly this shape, so the value belongs inside the
+      // `<sup>`/`<sub>` slot. Appending it before the slot rendered a baseline
+      // "x2" while every non-visual representation read it as an exponent.
+      if (value) slot.append(document.createTextNode(value));
       children.forEach((child) => slot.append(child));
       el.append(slot);
       break;
