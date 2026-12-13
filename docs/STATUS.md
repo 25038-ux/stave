@@ -9,8 +9,12 @@
 > lost; only review-40 survives. Treat the evidence cells as a faithful but
 > unverified transcription until they are re-checked against `tests/`.
 
-Evidence base (as of the last full run): `npm test` → 64 files, 599 tests passing;
-`npm run build` → `tsc -b && vite build` succeeds (97.43 kB JS / 31.53 kB gzip).
+Evidence base (as of the last full run): `npm test` → 66 files, 612 tests passing;
+`npm run build` → `tsc -b && vite build` succeeds (97.96 kB JS / 31.72 kB gzip);
+`sh /control/gate.sh` → cold 61 ms, no page errors, no external requests, no axe
+findings. The three-minute demo script's key sequence is pinned by
+`tests/review-43-demo-path.test.ts`, which drives the reducer and also fails if
+`docs/DEMO.md` stops naming a key that reaches the denominator.
 Statuses are deliberately conservative. Anything that requires a real browser,
 a real screen reader, or real hardware is `NOTRUN`, even where the underlying
 logic is unit-tested.

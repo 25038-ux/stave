@@ -18,13 +18,16 @@ Run it:
 npm install
 npm run dev      # development
 npm run build    # production build in dist/
-npm test         # 211 unit/integration tests
+npm test         # 612 unit/integration tests
 ```
 
 ## Claims we may make
 
-- “Completes the documented authoring tasks in our tests.” (211 tests pass;
-  `npm run build` succeeds.)
+- “Completes the documented authoring tasks in our tests.” (612 tests pass;
+  `npm run build` succeeds. Among them `tests/review-43-demo-path.test.ts`
+  drives the three-minute demo script's key sequence through the real reducer:
+  N ×3 to the numerator, ↑/↓, → to the denominator, 7 over 2 → coefficient
+  -3.5, and the matching LaTeX / MathML / alt text.)
 - “Designed so every structural move is announced and every state is reachable
   by keyboard.” (Keyboard and announcement logic are unit-tested.)
 - “Exports the same tree as MathML, LaTeX and alt text.”
