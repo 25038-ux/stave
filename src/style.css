@@ -21,6 +21,8 @@
   --ink-faint: rgba(242, 244, 248, 0.55);
   --danger: #ff8f8f;
   --radius: 0.5rem;
+  /* WCAG 2.2 SC 2.5.8 (Target Size, Minimum): 24 px pointer floor. */
+  --target-size: 1.5rem;
   --gap: clamp(0.75rem, 1.6vw, 1.25rem);
   /*
    * Type scale: one step per role, so small text sits on a rhythm instead of
@@ -966,10 +968,25 @@ legend {
   font-size: var(--text-base);
 }
 
+/*
+ * WCAG 2.2 SC 2.5.8 (Target Size, Minimum, AA): a pointer target must be at
+ * least 24 by 24 CSS px. These radio and checkbox inputs are standalone
+ * controls, so the "inline in a sentence" exception does not apply. Measured in
+ * Chromium before this rule at 1280, 400 and 320 px: the raw inputs were
+ * 16.8-18.4 px and the label-plus-input rows 21.7 px high. 1.5rem at the 16 px
+ * root is exactly 24 px; labels get the same floor so the hit area never
+ * depends on which half of the row a pointer lands in.
+ */
 .choice-list input[type="radio"] {
+  width: var(--target-size);
+  height: var(--target-size);
+  margin: 0;
   accent-color: var(--accent);
-  width: 1.05rem;
-  height: 1.05rem;
+}
+
+.choice-list label,
+.switch-row label {
+  min-height: var(--target-size);
 }
 
 .switch-row {
@@ -981,16 +998,19 @@ legend {
 }
 
 .switch-row input[type="radio"] {
-  width: 1.05rem;
-  height: 1.05rem;
-  margin-top: 0.2rem;
+  width: var(--target-size);
+  height: var(--target-size);
+  /* Keeps the first text line optically centred against the larger control. */
+  margin-top: 0;
+  flex: none;
   accent-color: var(--accent);
 }
 
 .switch-row input[type="checkbox"] {
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-top: 0.2rem;
+  width: var(--target-size);
+  height: var(--target-size);
+  margin-top: 0;
+  flex: none;
   accent-color: var(--accent);
 }
 
