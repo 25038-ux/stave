@@ -74,6 +74,7 @@ html[data-mirror="1"] #help-dialog,
 html[data-mirror="1"] #jump-dialog,
 html[data-mirror="1"] #find-dialog,
 html[data-mirror="1"] #outline-dialog,
+html[data-mirror="1"] #symbol-dialog,
 html[data-mirror="1"] #announcer {
   display: none !important;
 }

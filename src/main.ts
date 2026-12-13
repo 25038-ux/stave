@@ -75,6 +75,11 @@ import type { ProbeResult } from "./ui/evaluate";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase, vertexCueLine } from "./ui/landmark";
 import { paletteShortcut, symbolAtSlot, symbolsFor } from "./ui/lexicon";
+import {
+  searchSymbols,
+  symbolSearchSummary,
+  visibleSymbols,
+} from "./ui/symbol-search";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { markSelection, renderMath, syncActiveDescendant } from "./ui/math";
 import { Presenter } from "./ui/present";
@@ -752,7 +757,7 @@ function bootStudentWindow(): void {
   function renderPalette(): void {
     const symbols: PaletteSymbol[] = symbolsFor(state.pack);
     // The digit shortcut is only discoverable if the order it walks is printed.
-    el("palette-hint").textContent = `Press 1 to 9 for the symbol in that position, 0 for the tenth; each of those ten buttons names its key. ${symbols.length} symbols in this lexicon${symbols.length > 10 ? ", so the rest are reached with Tab" : ""}.`;
+    el("palette-hint").textContent = `Press 1 to 9 for the symbol in that position, 0 for the tenth; each of those ten buttons names its key. ${symbols.length} symbols in this lexicon${symbols.length > 10 ? ", so the rest are reached with Tab" : ""} X searches the whole lexicon by name.`;
     // Rebuilding the palette on every render destroyed whichever button the
     // keyboard was on, so focus fell back to <body> and the next Tab restarted
     // at the first symbol (pass 76). Remember the slot and restore it.
@@ -2060,6 +2065,134 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Feature discovery (Pass 182, hypothesis F103-1): the palette is a flat run
+   * of buttons and its digits stop at the tenth symbol, so in the 18-symbol
+   * chemistry lexicon the last eight could only be reached by Tab-walking the
+   * whole editor panel — measured 34 presses from the equation to sodium.
+   * Find (K) searches the document and Outline (O) lists its parts, so nothing
+   * searched the lexicon itself. X opens this picker: typing filters the
+   * current pack's symbols by glyph or spoken name, the highlight follows the
+   * arrows in the combobox pattern, Enter inserts it through the same reducer
+   * action as a palette click, and Escape closes and restores focus. Focus
+   * stays in the field, so there is no Tab trap and no second focus model.
+   */
+  const symbolDialog = el<HTMLDialogElement>("symbol-dialog");
+  const symbolInput = el<HTMLInputElement>("symbol-input");
+  const symbolStatus = el<HTMLElement>("symbol-status");
+  const symbolList = el<HTMLElement>("symbol-list");
+  const symbolFocus = createFocusReturn();
+  // An insert is a completion, not a cancellation: the equation, not the X
+  // button, is where the next keystroke should land.
+  let symbolReturnFocus = true;
+  let symbolMatches: PaletteSymbol[] = [];
+  let symbolActive = 0;
+
+  function renderSymbolOptions(query: string): void {
+    const all = searchSymbols(symbolsFor(state.pack), query);
+    symbolMatches = visibleSymbols(symbolsFor(state.pack), query);
+    symbolActive = 0;
+    symbolList.replaceChildren(
+      ...symbolMatches.map((symbol, index) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "button jump-item symbol-item";
+        item.id = `symbol-option-${index}`;
+        // The row is an option in the listbox the field controls; the glyph is
+        // part of the visible label and of the name, so what is read matches
+        // what is shown (WCAG 2.5.3).
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", index === 0 ? "true" : "false");
+        item.setAttribute("tabindex", "-1");
+        const token = document.createElement("span");
+        token.className = "symbol-token";
+        token.textContent = symbol.token;
+        const speech = document.createElement("span");
+        speech.className = "find-path";
+        speech.textContent = ` ${symbol.speech}, ${symbol.kind}`;
+        item.append(token, speech);
+        item.addEventListener("click", () => insertPaletteSymbol(symbol));
+        // The container is a <ul>: only <li> may sit directly inside it.
+        const li = document.createElement("li");
+        li.setAttribute("role", "none");
+        li.append(item);
+        return li;
+      }),
+    );
+    symbolInput.setAttribute(
+      "aria-activedescendant",
+      symbolMatches.length > 0 ? "symbol-option-0" : "",
+    );
+    symbolInput.setAttribute("aria-expanded", symbolMatches.length > 0 ? "true" : "false");
+    symbolStatus.textContent = symbolSearchSummary(query, all.length, symbolsFor(state.pack).length);
+  }
+
+  /** Moves the highlight without moving focus out of the query field. */
+  function highlightSymbol(index: number): void {
+    const options = [...symbolList.querySelectorAll<HTMLButtonElement>(".symbol-item")];
+    if (options.length === 0) return;
+    const next = Math.max(0, Math.min(options.length - 1, index));
+    symbolActive = next;
+    options.forEach((option, position) => {
+      option.setAttribute("aria-selected", position === next ? "true" : "false");
+    });
+    const active = options[next];
+    symbolInput.setAttribute("aria-activedescendant", active.id);
+    active.scrollIntoView({ block: "nearest" });
+  }
+
+  /** The highlighted symbol, or null when the query matched nothing. */
+  function activeSymbol(): PaletteSymbol | null {
+    return symbolMatches[symbolActive] ?? null;
+  }
+
+  /** One insert path, so a click and Enter behave identically. */
+  function insertPaletteSymbol(symbol: PaletteSymbol): void {
+    symbolReturnFocus = false;
+    closeSymbolPicker();
+    expression.focus({ preventScroll: true });
+    apply({ type: "insert", kind: symbol.kind, value: symbol.token, pack: state.pack });
+    expression.scrollIntoView({ block: "nearest" });
+  }
+
+  function showSymbolPicker(): void {
+    if (!symbolDialog.open) {
+      symbolFocus.remember(focusOrigin());
+      symbolReturnFocus = true;
+      symbolInput.value = "";
+      renderSymbolOptions("");
+      if (typeof symbolDialog.showModal === "function") symbolDialog.showModal();
+      else symbolDialog.setAttribute("open", "");
+    } else {
+      renderSymbolOptions(symbolInput.value);
+    }
+    symbolInput.focus({ preventScroll: true });
+    symbolInput.select();
+  }
+
+  /** Hands focus back to where X was pressed; the equation is the fallback. */
+  function returnSymbolFocus(): void {
+    const target = symbolFocus.restore(expression);
+    if (!target) return;
+    if (target === expression) {
+      const node = findNode(state.tree, state.cursor.nodeId);
+      const label = node ? nodeLabel(node) : "the equation";
+      status.textContent = `Symbol list closed. Back at ${label}, depth ${state.cursor.depth}.`;
+    } else {
+      status.textContent = "Symbol list closed. Focus returned to the previous control.";
+    }
+    announce(status.textContent);
+  }
+
+  function closeSymbolPicker(): void {
+    if (typeof symbolDialog.close === "function") {
+      symbolDialog.close();
+      return;
+    }
+    symbolDialog.removeAttribute("open");
+    if (symbolReturnFocus) returnSymbolFocus();
+  }
+
+  /**
    * Pass 17: validation said what was wrong but never where. E (and the
    * "Go to next issue" button) land the structural cursor on the node behind
    * the next issue and speak the problem with its path, so revision needs no
@@ -2379,6 +2512,9 @@ function bootStudentWindow(): void {
       case "outline-document":
         showOutline();
         return;
+      case "insert-symbol":
+        showSymbolPicker();
+        return;
       default:
         return;
     }
@@ -2416,6 +2552,16 @@ function bootStudentWindow(): void {
       if (slot !== null && slot <= 9) {
         event.preventDefault();
         outlineCache[slot - 1] && jumpToOutlinePart(outlineCache[slot - 1].nodeId);
+      }
+      return;
+    }
+
+    // The symbol picker owns its letters: they are the query, so no shortcut
+    // may fire while it is open. Escape closes it and puts focus back.
+    if (symbolDialog.open) {
+      if (shortcut === "escape" || shortcut === "insert-symbol") {
+        event.preventDefault();
+        closeSymbolPicker();
       }
       return;
     }
@@ -2619,6 +2765,42 @@ function bootStudentWindow(): void {
     const next = event.key === "ArrowDown" ? current + 1 : current - 1;
     if (next >= 0 && next < items.length) items[next].focus();
     else el<HTMLElement>("outline-close").focus();
+  });
+  el("symbol-open").addEventListener("click", showSymbolPicker);
+  el("symbol-close").addEventListener("click", closeSymbolPicker);
+  symbolDialog.addEventListener("click", (event) => {
+    if (event.target === symbolDialog) closeSymbolPicker();
+  });
+  symbolDialog.addEventListener("close", () => {
+    if (symbolReturnFocus) returnSymbolFocus();
+  });
+  symbolInput.addEventListener("input", () => renderSymbolOptions(symbolInput.value));
+  symbolInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const symbol = activeSymbol();
+      if (symbol) insertPaletteSymbol(symbol);
+      else announce(symbolStatus.textContent ?? "No symbol matches. Nothing was inserted.");
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      highlightSymbol(symbolActive + 1);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      highlightSymbol(symbolActive - 1);
+    }
+  });
+  // A click on a row leaves the field, so the options are reachable by pointer
+  // as well as by the arrows; clicking one inserts it like Enter does.
+  symbolList.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const option = (event.target as Element | null)?.closest<HTMLButtonElement>(".symbol-item");
+    if (!option) return;
+    event.preventDefault();
+    option.click();
   });
   el("find-open").addEventListener("click", showFind);
   el("find-close").addEventListener("click", closeFind);

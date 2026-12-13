@@ -47,6 +47,7 @@ export type Shortcut =
   | "jump-panel"
   | "find-part"
   | "outline-document"
+  | "insert-symbol"
   | "quick-symbol"
   | "go-to-root"
   | "help";
@@ -338,6 +339,14 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "o":
     case "O":
       return "outline-document";
+    // Pass 182: X opens the symbol picker. The palette's digits stop at the
+    // tenth symbol, so the eight chemistry symbols from (aq) to s could only be
+    // reached by Tab-walking the editor (measured: 34 presses from the equation
+    // to sodium). X is a bare letter with no browser or OS chord, and the router
+    // refuses it in a text field, so a query can still type "x" itself.
+    case "x":
+    case "X":
+      return "insert-symbol";
     case "?":
       return "help";
     // Delete removes the selected part and lands on its parent, like the Remove

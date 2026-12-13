@@ -55,6 +55,7 @@
       html[data-mirror="1"] #jump-dialog,
       html[data-mirror="1"] #find-dialog,
       html[data-mirror="1"] #outline-dialog,
+      html[data-mirror="1"] #symbol-dialog,
       html[data-mirror="1"] #announcer,
       html[data-mirror="1"] [hidden] {
         display: none !important;
@@ -107,6 +108,9 @@
               </button>
               <button id="outline-open" type="button" class="button button-quiet">
                 Document outline (O)
+              </button>
+              <button id="symbol-open" type="button" class="button button-quiet">
+                Insert symbol (X)
               </button>
             </div>
             <form id="value-form" class="value-form" autocomplete="off">
@@ -567,6 +571,29 @@
         Type a value or part name, such as 5, fraction or numerator.
       </p>
       <ol class="jump-list" id="find-results"></ol>
+    </dialog>
+
+    <dialog id="symbol-dialog" aria-labelledby="symbol-heading" aria-describedby="symbol-hint">
+      <div class="dialog-head">
+        <h2 id="symbol-heading">Insert a symbol</h2>
+        <button id="symbol-close" type="button" class="button button-quiet">Close</button>
+      </div>
+      <p class="hint" id="symbol-hint">
+        Type part of a symbol's name or its glyph, such as sod, hyd or arrow. Every
+        word must match and capitalisation is ignored. Enter inserts the highlighted
+        symbol into the selected part's level, the up and down arrows move through
+        the matches, and Escape closes this list and puts focus back where it was.
+      </p>
+      <div class="help-filter">
+        <label for="symbol-input">Symbol name or glyph</label>
+        <input id="symbol-input" type="text" role="combobox" autocomplete="off"
+               spellcheck="false" aria-autocomplete="list" aria-expanded="true"
+               aria-controls="symbol-list" aria-describedby="symbol-hint symbol-status" />
+      </div>
+      <p class="hint" id="symbol-status" role="status">
+        Type part of a symbol name to narrow the lexicon.
+      </p>
+      <ul class="jump-list" id="symbol-list" role="listbox" aria-label="Matching symbols"></ul>
     </dialog>
 
     <dialog id="outline-dialog" aria-labelledby="outline-heading" aria-describedby="outline-hint">

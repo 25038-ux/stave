@@ -168,6 +168,9 @@ export const STUDENT_ONLY_SELECTORS = [
   "#jump-dialog",
   "#find-dialog",
   "#outline-dialog",
+  // Pass 182: the symbol picker inserts into the student's document, so it is
+  // student chrome like Find and Outline and must not appear in the mirror.
+  "#symbol-dialog",
   // The student's polite live region sits outside #app in the shipped markup;
   // leaving it live would put two speaking channels in the read-only window.
   "#announcer",
