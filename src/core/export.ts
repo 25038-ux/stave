@@ -220,15 +220,28 @@ function unitSideMathML(side: string): string {
   return parts.length === 1 ? parts[0]! : parts.join("<mspace width=\"0.25em\"/>");
 }
 
+/**
+ * Split an authored unit into numerator and denominator sides.
+ *
+ * Division is read left-associatively, the same order the spoken form already
+ * used: "J/mol/K" is (J/mol)/K, joules per mole per kelvin -- not J/(mol/K).
+ * Empty sides are typos rather than factors, so "kg/" and "kg//s" never become
+ * a fraction with a blank divisor ("kg", "kg/s"). A blank numerator is kept:
+ * "/s" is an unstated numerator, not a plain "s".
+ */
+function unitSides(value: string): string[] {
+  return value.split("/").filter((side, index) => index === 0 || side.trim() !== "");
+}
+
 function unitMathML(value: string): string {
-  const parts = value.split("/");
-  if (parts.length === 1) return unitSideMathML(parts[0]!);
+  const sides = unitSides(value);
+  if (sides.length === 1) return unitSideMathML(sides[0]!);
   // mfrac takes exactly two children, so each multi-token side becomes one mrow:
-  // "kg m^2/s^2" is (kg m^2) over (s^2), never a four-argument fraction.
-  const denominator = parts.length === 2
-    ? unitSideMathML(parts[1]!)
-    : `<mrow>${parts.slice(1).map(unitSideMathML).join("<mo>/</mo>")}</mrow>`;
-  return `<mfrac>${groupRow(unitSideMathML(parts[0]!))}${groupRow(denominator)}</mfrac>`;
+  // "kg m^2/s^2" is (kg m^2) over (s^2), never a four-argument fraction. A third
+  // side nests one level further instead of becoming a "/" inside the divisor.
+  let out = `<mfrac>${groupRow(unitSideMathML(sides[0]!))}${groupRow(unitSideMathML(sides[1]!))}</mfrac>`;
+  for (const side of sides.slice(2)) out = `<mfrac>${out}${groupRow(unitSideMathML(side))}</mfrac>`;
+  return out;
 }
 
 /** Chemistry charge script: sign then magnitude, e.g. -1 -> "- 1". */
@@ -536,12 +549,13 @@ function unitSideLatex(side: string): string {
 }
 
 function unitLatex(value: string): string {
-  const parts = value.split("/");
-  if (parts.length === 1) return unitSideLatex(parts[0]!);
-  const denominator = parts.length === 2
-    ? unitSideLatex(parts[1]!)
-    : parts.slice(1).map(unitSideLatex).join("/");
-  return `\\frac{${unitSideLatex(parts[0]!)}}{${denominator}}`;
+  const sides = unitSides(value);
+  if (sides.length === 1) return unitSideLatex(sides[0]!);
+  // Same left-associative reading as unitMathML: each extra side divides the
+  // running value, so "J/mol/K" is \frac{\frac{J}{mol}}{K}.
+  let out = `\\frac{${unitSideLatex(sides[0]!)}}{${unitSideLatex(sides[1]!)}}`;
+  for (const side of sides.slice(2)) out = `\\frac{${out}}{${unitSideLatex(side)}}`;
+  return out;
 }
 
 function latexScriptInner(tree: StaveTree, node: Node): string {
@@ -713,8 +727,7 @@ function templateSpeech(node: Node, r: Resolved): string | undefined {
 
 /** "kg m^2/s" -> "kg times m squared per s": juxtaposition is multiplication. */
 function unitWords(value: string): string {
-  return value
-    .split("/")
+  return unitSides(value)
     .map((side) => side.trim().split(/\s+/).filter((token) => token !== "")
       .map((token) => speakScripts(token).trim())
       .join(" times "))
