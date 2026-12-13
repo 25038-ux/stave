@@ -637,6 +637,12 @@ function bootStudentWindow(): void {
     const symbols: PaletteSymbol[] = symbolsFor(state.pack);
     // The digit shortcut is only discoverable if the order it walks is printed.
     el("palette-hint").textContent = `Press 1 to 9 for the symbol in that position, 0 for the tenth. ${symbols.length} symbols in this lexicon.`;
+    // Rebuilding the palette on every render destroyed whichever button the
+    // keyboard was on, so focus fell back to <body> and the next Tab restarted
+    // at the first symbol (pass 76). Remember the slot and restore it.
+    const focusedSlot = Array.from(palette.children).indexOf(
+      document.activeElement as Element,
+    );
     palette.replaceChildren(
       ...symbols.map((symbol) => {
         const button = document.createElement("button");
@@ -661,6 +667,10 @@ function bootStudentWindow(): void {
         return button;
       }),
     );
+    if (focusedSlot >= 0) {
+      const restored = palette.children[focusedSlot];
+      if (restored instanceof HTMLElement) restored.focus();
+    }
   }
 
   /** The exact named point the marker is parked on, if any. */
