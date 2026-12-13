@@ -1010,3 +1010,16 @@ narrow 0, visibleEditing 0, nav true, 0 errors, 0 external, 0 axe.
 Left alone (measured, not release-critical): `S` pressed while the range slider
 has focus does nothing, because panel controls keep the letter keys — the demo
 row asks for `S` outside the control; no panel releases Escape.
+
+## Pass 170 — the spoken point now says where it sits in the curve
+
+Measured before the change (built bundle, Chromium): `S` at x = 3.85 said only
+"Selected graph point 40 of 61. x equals 3.85, y equals 1.5725, quadrant I." —
+frame geometry, no branch, no relation to the roots, so a falling-branch point and
+a rising-branch point at similar |x| were indistinguishable by ear. `pointStructure`
+in `src/ui/summary.ts` now appends "on the falling side"/"on the rising side",
+"at the turning point", and "left of both roots"/"between the roots"/"at the left
+root"/… ; `withPointPlace` in `src/main.ts` adds it to both point branches and is
+guarded by `graphModel.coefficients`, so piecewise graphs get no shape claim.
+Returns `null` for a === 0 or non-finite input. `tests/review-170-point-structure.test.ts`
+(11 cases). Gate: 158 files / 1251 tests, axe [] , errors [], no overflow.

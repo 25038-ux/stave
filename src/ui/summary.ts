@@ -147,3 +147,81 @@ export function summarizeQuadratic(coeffs: QuadraticCoefficients): GraphSummary 
     vertex,
   };
 }
+
+/**
+ * Pass 170 (feature discovery, reviewed F095-1 and F094-1): where the selected
+ * point sits *inside* the curve's shape.
+ *
+ * Measured before this change: the per-point read-out said "x equals 4, y
+ * equals 2, quadrant I". The quadrant is geometry of the picture frame, not of
+ * the curve: it cannot tell a reader whether they are on the way up or the way
+ * down, or whether they have passed the roots. A sighted reader gets both from
+ * the drawn line; a blind reader had no sentence for either, even though the
+ * whole-shape summary (G) and the monotonic intervals (pass 164) already hold
+ * the same two facts. This helper states them for one point, in the same
+ * wording family, so pressing the point read-out answers "where am I on this
+ * curve" as well as "what are my coordinates".
+ *
+ * F095-1 proposed binding pointer movement to audio tones; that is a different
+ * channel for the same fact and adds auditory fatigue, so the fact is verbal
+ * here instead. F094-1's whole-graph summary already ships as G and is not
+ * duplicated: this is one point, not the shape.
+ *
+ * The sign of y is deliberately absent. For two real roots it follows from the
+ * root relation, and without real roots the whole-shape summary already states it, so
+ * repeating it would be the verbosity F095-2 complains about.
+ */
+export type PointStructure = {
+  /** Spoken and visible sentence about this point. */
+  speech: string;
+  /** Compact visible fragment for the read-out line. */
+  readout: string;
+};
+
+/**
+ * Half of the three decimals `speakValue` prints. Two coordinates that read the
+ * same are the same point to the reader, so the structural claim and the spoken
+ * coordinates agree by construction instead of by float luck.
+ */
+const SAME_SPOT = 0.0005;
+
+export function pointStructure(
+  coeffs: QuadraticCoefficients,
+  point: { x: number; y: number },
+): PointStructure | null {
+  if (!Number.isFinite(coeffs.a) || !Number.isFinite(coeffs.b) || !Number.isFinite(coeffs.c)) {
+    return null;
+  }
+  // A straight line has no turning point, so "falling side" would be a claim
+  // the curve does not support. The whole-shape summary already says so.
+  if (coeffs.a === 0) return null;
+  if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  const vertex = vertexOf(coeffs);
+  if (!Number.isFinite(vertex.x)) return null;
+
+  const near = (value: number): boolean => Math.abs(point.x - value) <= SAME_SPOT;
+  let side: string;
+  if (near(vertex.x)) side = "at the turning point";
+  else if (point.x < vertex.x) side = coeffs.a > 0 ? "on the falling side" : "on the rising side";
+  else side = coeffs.a > 0 ? "on the rising side" : "on the falling side";
+
+  const roots = rootsOf(coeffs);
+  let relation = "";
+  if (roots.length === 2) {
+    if (near(roots[0])) relation = "at the left root";
+    else if (near(roots[1])) relation = "at the right root";
+    else if (point.x < roots[0]) relation = "left of both roots";
+    else if (point.x > roots[1]) relation = "right of both roots";
+    else relation = "between the roots";
+  } else if (roots.length === 1) {
+    if (near(roots[0])) relation = "at the only root";
+    else relation = point.x < roots[0] ? "left of the root" : "right of the root";
+  }
+
+  const parts = relation ? [side, relation] : [side];
+  const sentence = parts.join(", ");
+  return {
+    speech: `${sentence[0].toUpperCase()}${sentence.slice(1)}.`,
+    readout: sentence,
+  };
+}

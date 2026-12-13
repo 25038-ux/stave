@@ -60,7 +60,7 @@ import {
   stepNamedPoint,
   traceTarget,
 } from "./ui/graph";
-import { summarizeQuadratic } from "./ui/summary";
+import { pointStructure, summarizeQuadratic } from "./ui/summary";
 import { GraphChangeWatch } from "./ui/graph-change";
 import {
   PROBE_EMPTY,
@@ -1242,6 +1242,21 @@ function bootStudentWindow(): void {
       : "";
   }
 
+  /**
+   * Pass 170: the quadrant is geometry of the picture frame; the curve's own
+   * shape (which side of the turn, which side of the roots) is what a sighted
+   * reader takes from the drawn line and had no sentence in speech. Appended to
+   * the sentence the point read-out already speaks, so both destinations stay
+   * one sentence, and only when the panel holds a curve that has a turning
+   * point (the piecewise fallback and a blank document have none).
+   */
+  function withPointPlace(sentence: string, point: GraphPoint): string {
+    const shape = graphModel.coefficients
+      ? pointStructure(graphModel.coefficients, point)
+      : null;
+    return shape ? `${sentence} ${shape.speech}` : sentence;
+  }
+
   function speakCurrentPoint(): void {
     if (equationIsEmpty()) {
       announceVisible("The equation is empty, so there is no graph point yet. Insert a term to begin.");
@@ -1259,12 +1274,18 @@ function bootStudentWindow(): void {
     if (named) {
       const index = graphModel.coordinateRows.indexOf(named);
       announceVisible(
-        `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.`,
+        withPointPlace(
+          `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.${tail}`,
+          point,
+        ),
       );
       return;
     }
     announceVisible(
-      `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.${tail}`,
+      withPointPlace(
+        `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.${tail}`,
+        point,
+      ),
     );
   }
 
