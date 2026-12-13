@@ -18,12 +18,12 @@ Run it:
 npm install
 npm run dev      # development
 npm run build    # production build in dist/
-npm test         # 735 unit/integration tests
+npm test         # 852 unit/integration tests (101 files)
 ```
 
 ## Claims we may make
 
-- “Completes the documented authoring tasks in our tests.” (735 tests pass;
+- “Completes the documented authoring tasks in our tests.” (852 tests pass;
   `npm run build` succeeds. Among them `tests/review-43-demo-path.test.ts`
   drives the three-minute demo script's key sequence through the real reducer:
   N ×3 to the numerator, ↑/↓, → to the denominator, 7 over 2 → coefficient

@@ -1663,6 +1663,11 @@ function bootStudentWindow(): void {
   valueForm.addEventListener("submit", (event) => {
     event.preventDefault();
     apply({ type: "set-value", value: valueInput.value });
+    // A pointer press on the Commit button focuses the button, so the next
+    // Escape would be read as a structural shortcut and level the cursor up
+    // (the demo's 1:13 beat then edits the fraction instead of the numerator).
+    // Both commit routes leave the caret in the value field, as DEMO.md says.
+    valueInput.focus({ preventScroll: true });
   });
   el("insert-button").addEventListener("click", () => {
     apply({ type: "insert", kind: kindSelect.value as (typeof INSERTABLE_KINDS)[number]["value"] });

@@ -382,3 +382,26 @@ refused until their exporters read script children.
   each change — fine at the 13-node demo scale, but a measured 200-node session
   should decide whether either needs a structural-sharing or delta approach
   before adding any more per-keystroke work.
+
+## Pass 91 — demo readiness: a pointer commit no longer moves the cursor
+
+- Reproduced in headless Chromium against `dist/`: the DEMO.md 1:13 beat failed
+  on the pointer route. `N` ×3 selected the numerator; setting 7 and clicking
+  **Commit value** left `document.activeElement` on the submit **button**, so the
+  next **Escape** was read by the structural router and levelled the cursor up
+  (numerator → fraction) instead of leaving the field. **→** then never reached
+  the denominator and the second commit wrote 2 into the numerator:
+  `y = x² - 2x + 6`, not the narrated `y = x² - 3.5x + 6`.
+- Cause: the keydown guard uses `isTextEntryTarget || (escape && isFormControlTarget)`
+  and `isFormControlTarget` matches INPUT/TEXTAREA/SELECT, not BUTTON.
+- Fix: the value form's submit handler refocuses `#value-input` after applying,
+  so both commit routes (Enter and pointer) leave the caret in the field, as
+  DEMO.md and the visible `#value-hint` already promised.
+- Evidence: `tests/review-91-demo-commit-focus.test.ts` (3 tests) boots the real
+  shell, emulates a pointer commit (focus on the button, submit from it) and
+  replays the beat; 2 of the 3 fail with the fix reverted. Browser replay after
+  the fix: activeElement `value-input`, Escape keeps `num`, → reaches `den`,
+  graph `y = x² - 3.5x + 6`, no page errors.
+- `SUBMISSION.md` test count corrected to 852 tests / 101 files.
+- Limits: module + one-browser evidence only; A9/A12/A20 stay NOTRUN, A18 stays
+  PARTIAL (no second window, screen reader or audio device was observed).
