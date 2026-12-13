@@ -86,6 +86,33 @@ function kgQuantity(raw: string | undefined): { mass: number; text: string } | n
   return Number.isFinite(mass) ? { mass, text: match[1] } : null;
 }
 
+/**
+ * A sign written as its own palette symbol: `-`, `2 kg` inserted as three
+ * nodes rather than typed into one Term value. The guard only read the Term's
+ * text, so `m = - 2 kg` (Op minus, then Term 2, then Unit kg) reported a
+ * positive mass and `canSimulate: true` (pass 130).
+ */
+const SIGN_OPS = /^[\-\u2212\uff0d]$/;
+
+/** True when the child at `index` sits behind a *unary* minus Op. */
+function unaryMinusBefore(tree: StaveTree, row: Node, index: number): boolean {
+  if (index <= 0) return false;
+  const sign = findNode(tree, row.children[index - 1]);
+  if (!sign || sign.kind !== "Op" || !SIGN_OPS.test((sign.value ?? "").trim())) return false;
+  const beforeSign = index >= 2 ? findNode(tree, row.children[index - 2]) : undefined;
+  // Unary only at the start of the row or directly after another operator.
+  // In `5 - 2 kg` the minus has an operand in front of it, so the 2 stays
+  // positive: this is a subtraction, not a sign, and is deliberately not read.
+  return beforeSign === undefined || beforeSign.kind === "Op";
+}
+
+/** Signed text for the warning, without doubling an existing sign. */
+function signedText(raw: string, negative: boolean): string {
+  const text = raw.trim();
+  if (!negative) return text;
+  return `-${text.replace(/^[+\-\u2212\uff0d]/, "")}`;
+}
+
 function authoredMasses(tree: StaveTree): AuthoredMass[] {
   const found: AuthoredMass[] = [];
   const seen = new Set<string>();
@@ -108,7 +135,8 @@ function authoredMasses(tree: StaveTree): AuthoredMass[] {
       if (number.meta?.quantity === "mass" || unit.meta?.quantity === "mass") continue;
       const mass = parseQuantity(number.value);
       if (mass === null) continue;
-      add(number.id, mass, (number.value ?? "").trim());
+      const negative = unaryMinusBefore(tree, row, index);
+      add(number.id, negative ? -mass : mass, signedText(number.value ?? "", negative));
     }
   }
   // A single Term can carry the whole quantity ("0 kg") after a value edit.
@@ -116,7 +144,11 @@ function authoredMasses(tree: StaveTree): AuthoredMass[] {
     const node = tree.nodes[id];
     if (node.kind !== "Term" || node.meta?.quantity === "mass") continue;
     const read = kgQuantity(node.value);
-    if (read) add(node.id, read.mass, read.text);
+    if (!read) continue;
+    const parent = node.parent ? findNode(tree, node.parent) : undefined;
+    const index = parent ? parent.children.indexOf(id) : -1;
+    const negative = parent !== undefined && index > 0 && unaryMinusBefore(tree, parent, index);
+    add(node.id, negative ? -read.mass : read.mass, signedText(read.text, negative));
   }
   return found;
 }
