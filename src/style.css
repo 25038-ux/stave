@@ -2359,6 +2359,11 @@ html:not([data-mirror="1"]) #play-button:hover {
 
 /* Keep structural selection and plot cues in the system contrast palette. */
 @media (forced-colors: active) {
+  /* Keep the focused notation outline in the user-selected system palette. */
+  #expression:focus-visible {
+    outline-color: Highlight;
+  }
+
   /* The active structural node, without relying on a suppressed box-shadow. */
   .math-surface .m-node[data-selected="true"] {
     background: Canvas;
@@ -2454,3 +2459,77 @@ html:not([data-mirror="1"]) #play-button:hover {
     opacity: 0.35;
   }
 }
+
+
+/*
+ * Phone editing pass: keep the equation legible in one column and make the
+ * controls that sit between the equation and the graph comfortably touchable.
+ * The notation keeps its pale selected fill; the focused field gains a dark
+ * structural outline that also reaches the 3:1 non-text contrast floor.
+ */
+#expression:focus-visible {
+  outline: 2px solid #214842;
+  outline-offset: 2px;
+}
+
+@media (max-width: 30rem) {
+  .equation-sheet,
+  .equation-tools {
+    padding: 0.8rem;
+  }
+
+  .equation-sheet .math-surface {
+    font-size: clamp(2rem, 10vw, 2.45rem);
+  }
+
+  .expression {
+    min-height: 6rem;
+    padding: 0.3rem 0.6rem;
+  }
+
+  .equation-footer {
+    gap: 0.4rem 0.75rem;
+    margin-top: 0.45rem;
+  }
+
+  .cursor-line {
+    padding-block: 0.3rem;
+  }
+
+  /* Two compact rows instead of three full-width links; DOM and tab order
+     are unchanged, while every navigation control reaches a 44px height. */
+  .editor-navigation {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem 0.5rem;
+  }
+
+  .editor-navigation .button {
+    width: 100%;
+  }
+
+  #symbol-open {
+    grid-column: 1 / -1;
+  }
+
+  .equation-tools .field-row {
+    gap: 0.5rem;
+  }
+
+  .button,
+  .equation-tools .button,
+  .panel-graph .button,
+  .document-actions .button,
+  .validation-actions .button,
+  .panel-table .button,
+  .mirror-panel .button {
+    min-height: 2.75rem;
+  }
+
+  .equation-tools .field-row input[type="text"],
+  .equation-tools .field-row select,
+  .panel-graph input[type="text"] {
+    min-height: 2.75rem;
+  }
+}
+
