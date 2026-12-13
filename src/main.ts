@@ -1431,6 +1431,12 @@ function bootStudentWindow(): void {
       case "enter":
         apply({ type: "move", command: "enter" });
         return;
+      case "go-to-root":
+        // One key back to the top from any depth: the documented recovery for a
+        // reader who has lost the nesting while walking a long formula.
+        expression.focus({ preventScroll: true });
+        apply({ type: "select", nodeId: state.tree.root });
+        return;
       case "escape":
         // The help table promises Escape stops playback as well as leveling up.
         sweepPlaying = false;

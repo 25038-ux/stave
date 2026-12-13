@@ -34,6 +34,7 @@ export type Shortcut =
   | "toggle-mirror"
   | "coordinate-table"
   | "quick-symbol"
+  | "go-to-root"
   | "help";
 
 type KeyLike = {
@@ -178,6 +179,9 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
       return event.shiftKey === true ? "shiftTab" : "tab";
     case "Escape":
       return "escape";
+    // Home returns the structural cursor to the document root from any depth.
+    case "Home":
+      return "go-to-root";
     case "n":
       return "next-operand";
     case "N":
