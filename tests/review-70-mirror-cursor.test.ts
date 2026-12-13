@@ -211,8 +211,11 @@ describe("review-70: the read-only mirror marks the student's cursor", () => {
 
     // Cursor moves inside an unchanged tree do not rebuild the surface, so the
     // mark must be applied after the gated rebuild, on every message.
-    expect(windowBody).toContain("markSelection(surface, message.cursorId)");
-    expect(windowBody.indexOf("markSelection(surface, message.cursorId)")).toBeGreaterThan(
+    // Explicitly read-only: the wrapper is not `.math-readonly` itself, so the
+    // class fallback would otherwise put `aria-activedescendant` on a plain
+    // div (review-144 measured it as an axe critical finding on ?mirror=1).
+    expect(windowBody).toContain("markSelection(surface, message.cursorId, { readOnly: true })");
+    expect(windowBody.indexOf("markSelection(surface, message.cursorId, { readOnly: true })")).toBeGreaterThan(
       windowBody.indexOf("if (treeKey !== lastMirrorTreeKey)"),
     );
 

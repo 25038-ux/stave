@@ -193,8 +193,10 @@ describe("review-81: the cursor is exposed through aria-activedescendant", () =>
   it("wires the inline surface, not the mirror, in main.ts", () => {
     expect(mainSource).toContain("syncActiveDescendant(expression, selectedId)");
     expect(mainSource).toContain('idPrefix: "expr"');
-    // The mirror keeps its documented call: the read-only surface is detected
-    // from its class, so a mirror never carries activation state.
-    expect(mainSource).toContain("markSelection(surface, message.cursorId)");
+    // The mirror's wrapper is not the `.math-readonly` surface itself, so the
+    // class fallback inside markSelection cannot see it: the read-only view
+    // must say so explicitly or it carries `aria-activedescendant` on a plain
+    // div (axe aria-allowed-attr, critical — see review-144).
+    expect(mainSource).toContain("markSelection(surface, message.cursorId, { readOnly: true })");
   });
 });

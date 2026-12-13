@@ -209,8 +209,11 @@ function renderMirrorWindow(message: MirrorMessage): void {
   // cursor"): the tree is rebuilt only when the document body changes, so the
   // student's current node is marked in place on every message. The node stays
   // a plain descriptive span — no tabindex, no handler — so the mirror remains
-  // read-only for keyboard and pointer users.
-  markSelection(surface, message.cursorId);
+  // read-only for keyboard and pointer users. `readOnly` also keeps
+  // `aria-activedescendant` off this plain wrapper: it is not focusable and has
+  // no widget role, so the attribute was both meaningless and an axe
+  // `aria-allowed-attr` (critical) violation on the instructor window.
+  markSelection(surface, message.cursorId, { readOnly: true });
 }
 
 function bootMirrorWindow(): void {
