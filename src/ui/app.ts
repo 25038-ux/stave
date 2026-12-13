@@ -21,6 +21,7 @@ import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
 import { describeCursor, kindLabel, nodeLabel, operandSlot } from "./describe";
+import { containerExitCue } from "../core/boundary";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
 import { undoGuidance } from "./value-draft";
@@ -357,6 +358,20 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
   };
 }
 
+/**
+ * Move announcement: the node sentence, prefixed by the container(s) the move
+ * just left ("Left fraction. term x. depth 2, ..."). Only navigation is cued —
+ * edits already announce what changed, and a jump (`select`) is not a walk, so
+ * adding a boundary clause there would describe a path the author never took.
+ * The cue is derived from the two node ids, never from the command name, so an
+ * edge no-op, a sibling move inside the same container and a Tab that stays in
+ * the same scope all stay silent.
+ */
+function moveAnnouncement(state: AppState, cursor: CursorState): string {
+  const cue = containerExitCue(state.tree, state.cursor.nodeId, cursor.nodeId);
+  return `${cue}${describeCursor(state.tree, cursor, state.settings.register)}`;
+}
+
 /** Applies one action. Never throws for user input; errors become announcements. */
 function reduceAction(state: AppState, action: AppAction): AppTransition {
   switch (action.type) {
@@ -364,7 +379,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const cursor = moveCursor(state.tree, state.cursor, action.command);
       const node = findNode(state.tree, cursor.nodeId);
       const moved = cursor.nodeId !== state.cursor.nodeId;
-      const base = describeCursor(state.tree, cursor, state.settings.register);
+      const base = moveAnnouncement(state, cursor);
       const edge = moved ? "" : " Already at the edge of this level.";
       return transition(
         { ...state, cursor },
@@ -390,7 +405,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const cursor = best.depth > state.cursor.depth ? focusNode(state.tree, best.id) : state.cursor;
       const node = findNode(state.tree, cursor.nodeId);
       const moved = cursor.nodeId !== state.cursor.nodeId;
-      const base = describeCursor(state.tree, cursor, state.settings.register);
+      const base = moveAnnouncement(state, cursor);
       const edge = moved ? "" : " Already at the innermost point of this part.";
       return transition(
         { ...state, cursor },
@@ -403,7 +418,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const cursor = scanOperand(state.tree, state.cursor, action.direction);
       const node = findNode(state.tree, cursor.nodeId);
       const moved = cursor.nodeId !== state.cursor.nodeId;
-      const base = describeCursor(state.tree, cursor, state.settings.register);
+      const base = moveAnnouncement(state, cursor);
       const edge = moved
         ? ""
         : ` Already at the ${action.direction === "next" ? "last" : "first"} operand.`;

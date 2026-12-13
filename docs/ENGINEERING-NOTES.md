@@ -64,3 +64,34 @@ after the gated rebuild. Keep it idempotent — repeating a snapshot on the 800 
 heartbeat must not touch `aria-current`, or a screen reader re-reads the node.
 Match nodes by `dataset.nodeId` rather than building a selector from the id.
 Test: `tests/review-70-mirror-cursor.test.ts`.
+
+## Container exit cue (pass 108)
+
+Moving out of a container was silent about the container. Measured through the
+real reducer on the shipped quadratic: numerator → Up → Up announced `term x.
+depth 2, inside row. Path: row, term x.` Nothing names the fraction that was
+just left; the listener has to diff that path against the previous one from
+memory, and the fraction itself announces as "numerator" at depth 3. Entry is
+covered ("inside fraction, as the numerator"); exit was not.
+
+Change: `src/core/boundary.ts` (DOM-free) derives which structural containers
+(`Frac`, `Group`, `Root`, `Sup`, `Sub`, `Func`, `Delim`, `Vector`) are on the old
+path and not on the new one, and `app.ts` prefixes navigation announcements with
+`Left <label>.` — at most two distinct names, deepest first, plus a count. Rows
+and terms are not scopes and are never named; a container still on the
+destination path is not "left", so sibling moves inside a fraction stay silent;
+edge no-ops stay silent; `select` (a jump, not a walk) is unchanged. The clause
+rides the normal announcement, so the mirror line and the live region carry it.
+
+Why not the haptic version (F054-2, double pulse on paren entry/exit): the
+evidence packet at `/evidence/packet-054.json` reports *no significant*
+comprehension or transfer difference from adding haptics to a STEM game, and
+`detectHapticSupport` cannot promise a pulse on a desktop browser, so the cue
+would vanish on the demo machine. The lexical cue is the approach the abstract
+at https://doi.org/10.1002/ets2.12119 (Frankel & Brownstein) describes as under
+evaluation for math speech; the wording here is an engineering default with no
+comprehension study behind it.
+
+Tests: `tests/review-108-container-exit-cue.test.ts` (9 cases) pins the exact
+quadratic line, the two-container Tab, silence on entry / sibling / edge /
+same-id / unknown-id, mirror agreement, and the deepest/scan routes.
