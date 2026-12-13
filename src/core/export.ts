@@ -754,11 +754,22 @@ function scriptAlt(tree: StaveTree, node: Node, r: Resolved): string {
 
 function altFor(tree: StaveTree, node: Node, r: Resolved): string {
   const kids = childrenOf(tree, node);
-  const childText = kids.map((k) => altFor(tree, k, r)).join(" ").replace(/\s+/g, " ").trim();
+  // Lazy, memoised per call: only the containers that read every child at once
+  // (Row, Group, Root, Func) need the joined text. Computing it eagerly for
+  // every node linearised each child twice per nesting level — once here and
+  // once inside scriptAlt — so alt text grew as 2^depth: a 16-level document
+  // took 65 ms and a 20-level one 1.6 s, on a keystroke path (review-90).
+  let cachedChildText: string | undefined;
+  const childText = (): string => {
+    if (cachedChildText === undefined) {
+      cachedChildText = kids.map((k) => altFor(tree, k, r)).join(" ").replace(/\s+/g, " ").trim();
+    }
+    return cachedChildText;
+  };
   const value = (node.value ?? "").trim();
   switch (node.kind) {
     case "Row":
-      return [value !== "" ? plain(value) : "", childText].filter(Boolean).join(" ").trim();
+      return [value !== "" ? plain(value) : "", childText()].filter(Boolean).join(" ").trim();
     case "Term": {
       const sup = kids.find((k) => k.kind === "Sup");
       const sub = kids.find((k) => k.kind === "Sub");
@@ -779,7 +790,7 @@ function altFor(tree: StaveTree, node: Node, r: Resolved): string {
     case "Op":
       return symbolSpeech(node, r) ?? templateAlt(node, r) ?? OP_SPEECH[value] ?? plain(value);
     case "Group":
-      return `open paren ${childText} close paren`.replace(/\s+/g, " ").trim();
+      return `open paren ${childText()} close paren`.replace(/\s+/g, " ").trim();
     case "Frac": {
       const num = kids[0] ? scriptAlt(tree, kids[0], r) : "";
       const den = kids[1] ? scriptAlt(tree, kids[1], r) : "";
@@ -790,12 +801,12 @@ function altFor(tree: StaveTree, node: Node, r: Resolved): string {
     case "Sub":
       return `subscript ${scriptAlt(tree, node, r)}`.replace(/\s+/g, " ").trim();
     case "Root": {
-      const inner = childText !== "" ? childText : plain(value);
+      const inner = childText() !== "" ? childText() : plain(value);
       return `square root of ${inner}`.replace(/\s+/g, " ").trim();
     }
     case "Func": {
       const name = value !== "" ? plain(value) : "function";
-      return [`function ${name}`, childText].filter(Boolean).join(" of ").replace(/\s+/g, " ").trim();
+      return [`function ${name}`, childText()].filter(Boolean).join(" of ").replace(/\s+/g, " ").trim();
     }
     case "Delim":
       return symbolSpeech(node, r) ?? templateAlt(node, r) ?? plain(value);

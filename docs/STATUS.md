@@ -334,3 +334,51 @@ in the announcement, and refuses a duplicate script or a non-Term selection
 without touching the tree, cursor or undo stack. Covered by
 `tests/review-71-script-attachment.test.ts` (6 tests). Group/Vector bases remain
 refused until their exporters read script children.
+
+## Pass 90 — whole-equation alt text no longer costs 2^depth
+- Measured bottleneck (Node 22, this sandbox, before any edit): linearising a
+  chain of nested fractions with `toAltText` took 1.0 ms at depth 8, 5.6 ms at
+  12, 65 ms at 16 and **1628 ms at 20**, while `toMathML` and `validateDocument`
+  on the same trees stayed under 1 ms. A wide row was linear (400 terms: 1.2 ms),
+  so the cost was nesting, not size.
+- Cause (`src/core/export.ts`, `altFor`): the joined child text was computed
+  eagerly for every node, and the `Frac`/`Sup`/`Sub`/`Term` branches then
+  linearised the same children again through `scriptAlt`, so each nesting level
+  did its child's work twice — 2^depth node visits. `W` (whole-equation
+  reading), `L` (selected part) and the export panel all call this from a
+  keystroke handler.
+- Change (`src/core/export.ts` only): `childText` became a memoised closure,
+  evaluated only by the four kinds that read every child at once (`Row`,
+  `Group`, `Root`, `Func`). No wording changed; the same function computes the
+  same strings, once per node.
+- Measured after: depth 8 0.43 ms, 12 0.17, 16 0.30, 20 0.23, 40 1.11, 80 1.48,
+  200 9.70 ms — linear. In headless Chromium against `dist/` with a 14-level
+  fraction restored from `localStorage`, `W` cost 1.6 ms first and 11–17 ms on
+  later presses (frame-bound: each sample waits one `requestAnimationFrame`),
+  with zero `pageerror`s.
+- Tests: `tests/review-90-alttext-scaling.test.ts` (4 cases). The regression
+  guard is a deterministic visit counter — `tree.nodes` wrapped in a Proxy —
+  asserting the deepest node of an 18-level chain is read at most 4 times and
+  the whole walk stays under 4 reads per node, so it cannot pass on a fast
+  machine with 2^depth behaviour. It also pins the exact nested-fraction
+  wording (opened/closed boundary counts, the capitalised first word), a
+  wide-row reading in order, and one generous 250 ms ceiling at depth 24 where
+  the eager version extrapolates to about 26 s (depth 24 was not timed before
+  the fix). `npm test` → 100 files / 849 tests;
+  `npm run build` OK (120.96 kB JS / 38.94 kB gzip, 15.48 kB CSS / 3.87 kB
+  gzip). Gate (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright sh /control/gate.sh`)
+  → `coldMs 64`, `desktop 0`, `narrow 0`, `visibleEditing 0`, `nav true`,
+  `errors []`, `external []`, `axe []`.
+- Observed, not changed: a restored non-quadratic document shows the published
+  demo quadratic in the graph card, and the status line says so in words
+  ("This document is not a quadratic, so the graph shows the published demo").
+  That fallback is labelled; it is not a new mismatch.
+- LIMITS: timings are this sandbox's machine and headless Chromium, not a
+  declared demo laptop or a real screen reader; the 250 ms assertion is a
+  regression guard, not a performance promise. No memory or long-session
+  measurement was made this pass.
+- Future idea / next priority: `insertChild` copies the whole node map on every
+  edit (O(nodes) per keystroke), and the mirror republishes the entire tree on
+  each change — fine at the 13-node demo scale, but a measured 200-node session
+  should decide whether either needs a structural-sharing or delta approach
+  before adding any more per-keystroke work.
