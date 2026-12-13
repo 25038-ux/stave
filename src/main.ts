@@ -863,10 +863,12 @@ function bootStudentWindow(): void {
     )}`;
 
     if (document.activeElement !== valueInput) valueInput.value = selected?.value ?? "";
-    valueInput.setAttribute(
-      "aria-label",
-      selected ? `Value of ${nodeLabel(selected)}` : "Selected node value",
-    );
+    // The visible label owns the field name (WCAG 2.5.3 Label in Name). The
+    // selected node is appended inside that label in a visually hidden span, so
+    // speech input hears "Selected node value of exponent 2" — a phrase that
+    // starts with the words on screen. A replacing `aria-label` ("Value of
+    // exponent 2") used to leave "Selected node value" as unassociated text.
+    el("value-node").textContent = selected ? ` of ${nodeLabel(selected)}` : "";
     el<HTMLButtonElement>("remove-button").disabled = !selected || selected.parent === null;
     // The button is a discoverable echo of the U key: it is only enabled when a
     // snapshot exists, so it can never promise an undo the reducer would refuse.

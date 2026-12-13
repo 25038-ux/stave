@@ -71,7 +71,9 @@
           </p>
 
           <form id="value-form" class="value-form" autocomplete="off">
-            <label for="value-input">Selected node value</label>
+            <label for="value-input" id="value-label">
+              Selected node value<span id="value-node" class="visually-hidden"></span>
+            </label>
             <div class="field-row">
               <input
                 id="value-input"
@@ -79,6 +81,7 @@
                 type="text"
                 inputmode="text"
                 spellcheck="false"
+                aria-labelledby="value-label"
                 aria-describedby="value-hint"
               />
               <button type="submit" class="button">Commit value</button>
