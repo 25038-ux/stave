@@ -218,8 +218,10 @@ describe("export fidelity: speech and alt text", () => {
     const bundle = exportTree(tree, { packs: [pack("chem")] });
     expect(bundle.altText).toBe("Sodium plus one charge.");
     expect(bundle.altText).not.toMatch(/[<>^_]/);
-    expect(bundle.mathml).toContain("<msup><mrow><mi>Na</mi></mrow><mrow><mo>+</mo><mn>1</mn></mrow></msup>");
-    expect(bundle.latex).toBe("Na^{+1}");
+    // Sodium is an element symbol, so it is set upright: an italic Na would
+    // read as the product N·a and disagreed with the on-screen token (pass 63).
+    expect(bundle.mathml).toContain('<msup><mrow><mi mathvariant="normal">Na</mi></mrow><mrow><mo>+</mo><mn>1</mn></mrow></msup>');
+    expect(bundle.latex).toBe("\\mathrm{Na}^{+1}");
   });
 
   it("speaks a decimal coefficient the way it is written", () => {

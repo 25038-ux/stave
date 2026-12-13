@@ -57,11 +57,14 @@ describe("D chemistry MathML/LaTeX fixture: arrow, charge, state", () => {
     const ml = toMathML(chem());
     expect(ml).toBe(
       `<math ${NS} display="inline"><mrow>` +
-        "<mrow><mn>2</mn><mi>H</mi><mn>2</mn></mrow>" +
+        // Element symbols are names, not variables: the export is upright and
+        // matches the upright tokens on the math surface (pass 63).
+        '<mrow><mn>2</mn><mi mathvariant="normal">H</mi><mn>2</mn></mrow>' +
         "<mo>+</mo>" +
-        "<mrow><mi>O</mi><mn>2</mn></mrow>" +
+        '<mrow><mi mathvariant="normal">O</mi><mn>2</mn></mrow>' +
         '<mrow><mo stretchy="true">&#x2192;</mo></mrow>' +
-        "<mrow><msup><mrow><mn>2</mn><mi>H</mi><mn>2</mn><mi>O</mi></mrow>" +
+        '<mrow><msup><mrow><mn>2</mn><mi mathvariant="normal">H</mi><mn>2</mn>' +
+        '<mi mathvariant="normal">O</mi></mrow>' +
         "<mrow><mo>-</mo><mn>1</mn></mrow></msup><mtext>(aq)</mtext></mrow>" +
         "</mrow></math>",
     );
@@ -71,7 +74,7 @@ describe("D chemistry MathML/LaTeX fixture: arrow, charge, state", () => {
 
   it("serialises the same reaction as standard LaTeX", () => {
     expect(toLaTeX(chem())).toBe(
-      "2H2+O2\\rightarrow2H2O^{-1}\\mathrm{(aq)}",
+      "2\\mathrm{H}2+\\mathrm{O}2\\rightarrow2\\mathrm{H}2\\mathrm{O}^{-1}\\mathrm{(aq)}",
     );
   });
 

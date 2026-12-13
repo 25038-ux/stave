@@ -273,22 +273,65 @@ function splitScript(value: string): { base: string; marker: string; script: str
   return { base, marker, script, rest };
 }
 
-function mathmlForValue(value: string): string {
-  const parts = splitScript(value);
-  if (!parts) return mathmlTokens(value);
-  const tag = parts.marker === "^" ? "msup" : "msub";
-  const tail = parts.rest.trim() === "" ? "" : mathmlTokens(parts.rest);
-  // Both slots are single children: `2x^2` or `x^{a b}` otherwise emit an
-  // msup with three or four children, which MathML does not define.
-  return `<${tag}>${groupRow(mathmlTokens(parts.base))}${groupRow(mathmlTokens(parts.script))}</${tag}>${tail}`;
+/**
+ * True when a token sits in the chemistry pack.
+ *
+ * `node.pack` is set on the nodes the editor creates, but a tree built by hand
+ * (or a nested node copied between rows) can leave it on the root only, so the
+ * check walks up to the nearest ancestor that names a pack.
+ */
+function isChemToken(tree: StaveTree, node: Node): boolean {
+  let current: Node | undefined = node;
+  for (let guard = 0; current !== undefined && guard < 256; guard += 1) {
+    if (current.pack === "chem") return true;
+    current = current.parent === null ? undefined : nodeOf(tree, current.parent);
+  }
+  return false;
 }
 
-function latexForValue(value: string): string {
+/**
+ * Chemistry letters, as MathML.
+ *
+ * An element symbol is a name, not a variable: it is upright on the math
+ * surface (`.m-token` sets no italic) and upright in `\mathrm` units, so
+ * `<mi>H</mi>` alone exported an italic hydrogen that no chemistry text sets
+ * and that disagreed with the LaTeX this same tree produced.
+ */
+function chemTokensMathML(value: string): string {
+  if (value.trim() === "") return EMPTY;
+  return runs(value).map((run) => {
+    if (run.type === "digits") return `<mn>${escapeXml(run.text)}</mn>`;
+    if (run.type === "letters") return `<mi mathvariant="normal">${escapeXml(run.text)}</mi>`;
+    if (run.text.trim() === "") return "<mspace width=\"0.25em\"/>";
+    return `<mo>${escapeXml(run.text.trim())}</mo>`;
+  }).join("");
+}
+
+/** Chemistry letters, as LaTeX: `\mathrm{Na}`, never a product N·a. */
+function chemLatex(value: string): string {
+  return runs(value).map((run) =>
+    run.type === "letters" ? `\\mathrm{${escapeLatex(run.text)}}` : escapeLatex(run.text),
+  ).join("");
+}
+
+function mathmlForValue(value: string, chem = false): string {
+  const tokens = chem ? chemTokensMathML : mathmlTokens;
   const parts = splitScript(value);
-  if (!parts) return escapeLatex(value);
+  if (!parts) return tokens(value);
+  const tag = parts.marker === "^" ? "msup" : "msub";
+  const tail = parts.rest.trim() === "" ? "" : tokens(parts.rest);
+  // Both slots are single children: `2x^2` or `x^{a b}` otherwise emit an
+  // msup with three or four children, which MathML does not define.
+  return `<${tag}>${groupRow(tokens(parts.base))}${groupRow(tokens(parts.script))}</${tag}>${tail}`;
+}
+
+function latexForValue(value: string, chem = false): string {
+  const escape = chem ? chemLatex : escapeLatex;
+  const parts = splitScript(value);
+  if (!parts) return escape(value);
   const script = parts.marker === "^" ? "^{" : "_{";
-  const tail = parts.rest.trim() === "" ? "" : escapeLatex(parts.rest);
-  return `${escapeLatex(parts.base)}${script}${escapeLatex(parts.script)}}${tail}`;
+  const tail = parts.rest.trim() === "" ? "" : escape(parts.rest);
+  return `${escape(parts.base)}${script}${escape(parts.script)}}${tail}`;
 }
 
 function scriptContent(node: Node, tree: StaveTree): string {
@@ -304,7 +347,7 @@ function mathmlForTerm(tree: StaveTree, node: Node): string {
   const charge = kids.find((k) => k.kind === "Charge");
   const rest = kids.filter((k) => k !== sup && k !== sub && k !== charge);
   const base = node.value !== undefined && node.value.trim() !== ""
-    ? mathmlForValue(node.value)
+    ? mathmlForValue(node.value, isChemToken(tree, node))
     : rest.length > 0 ? mathmlFor(tree, rest[0]) : EMPTY;
   const others = node.value !== undefined && node.value.trim() !== "" ? rest : rest.slice(1);
   let core = base;
@@ -465,7 +508,7 @@ function latexFor(tree: StaveTree, node: Node): string {
       const charge = kids.find((k) => k.kind === "Charge");
       const rest = kids.filter((k) => k !== sup && k !== sub && k !== charge);
       const base = value.trim() !== ""
-        ? latexForValue(value)
+        ? latexForValue(value, isChemToken(tree, node))
         : rest.length > 0 ? latexFor(tree, rest[0]!) : "";
       const others = value.trim() !== "" ? rest : rest.slice(1);
       const chargeTex = charge ? `^{${escapeLatex((charge.value ?? "").trim())}}` : "";
