@@ -289,3 +289,37 @@ logic is unit-tested.
   Contrast Theme, and not with a human or assistive-technology user.
 - Next priority: the same system-colour treatment for the instructor mirror's
   inline surface, which still relies on tinted `data-selected` backgrounds.
+
+## Pass 70 — instructor mirror marks *where* the student is
+- Edge (reproduced in Chromium on the pre-change build): after N N N the inline
+  mirror panel and a connected `?mirror=1` window both rendered 13 nodes with
+  `data-selected` = 0 and `aria-current` = 0, while the fact row said
+  "term 5 · depth 4". The demo script's line — the teacher "can follow the
+  cursor in this read-only window" — was only true of a text label; the tree
+  gave no position. `renderMath` already accepted `selectedId`, the mirror never
+  passed it, and `markSelection` was dead code.
+- Change: the mirror window passes `selectedId: message.cursorId` when it
+  rebuilds the surface, then calls `markSelection` on every message so a cursor
+  move inside an unchanged document moves the mark (the rebuild is gated by
+  `mirrorTreeKey`). The inline panel passes `selectedId: state.cursor.nodeId`.
+  `markSelection` now matches nodes by comparing `data-node-id` (no interpolated
+  selector / `CSS.escape`) and is idempotent, so the 800 ms heartbeat never
+  rewrites `aria-current` under a screen reader. The mark stays a plain span:
+  no tabindex, no handler, mirror still read-only.
+- Measured after: inline marks `num` → `frac`, window marks `frac` → `x` as the
+  cursor moves; `[tabindex]`/inputs/contenteditable inside the mirror surface: 0.
+  Forced colours: marked node gets `outline: 3px solid Highlight` (computed
+  HighlightText), inheriting the review-68 rule.
+- Tests: `tests/review-70-mirror-cursor.test.ts` (7 cases) — one mark with
+  `aria-current`, no tab stop/handler/`math-readonly`, in-place move, silent on
+  repeated snapshots, stale id clears, source contract for both surfaces, and
+  the forced-colours selector still applies. `npm test` → 85 files / 748 tests;
+  `npm run build` OK (110.11 kB JS / 35.43 kB gzip).
+- Browser gate (`sh /control/gate.sh` with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`):
+  coldMs 65, desktop 0, narrow 0, visibleEditing 0, nav true, errors [],
+  external [], axe [].
+- LIMITS: DOM-stub tests plus headless Chromium measurement; not tested with a
+  human instructor, a screen reader, or on a real high-contrast OS theme.
+- Next priority: the mirror's stale/empty states should clear the mark when the
+  received tree is emptied, and a demo-speed check that the inline panel's
+  per-keystroke rebuild does not announce position twice to a screen reader.

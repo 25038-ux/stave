@@ -140,13 +140,25 @@ export function renderMath(tree: StaveTree, options: MathRenderOptions = {}): HT
   return host;
 }
 
-/** Marks the selected node on an already-rendered surface without re-rendering. */
+/**
+ * Moves the selection mark on an already-rendered surface, without re-rendering
+ * it. Idempotent: when the same node is already marked nothing is written, so a
+ * caller that repeats a snapshot (the instructor mirror beats every 800 ms) does
+ * not rewrite `aria-current` under a screen reader. Nodes are matched by
+ * comparing `data-node-id`, not by interpolating a selector, so no id needs CSS
+ * escaping; an id that is no longer in the tree simply clears the old mark.
+ */
 export function markSelection(host: HTMLElement, selectedId: string): void {
-  host.querySelectorAll<HTMLElement>("[data-selected='true']").forEach((el) => {
+  const nodes = Array.from(host.querySelectorAll<HTMLElement>("[data-node-id]"));
+  if (nodes.some((el) => el.dataset.selected === "true" && el.dataset.nodeId === selectedId)) {
+    return;
+  }
+  for (const el of nodes) {
+    if (el.dataset.selected !== "true") continue;
     delete el.dataset.selected;
     el.removeAttribute("aria-current");
-  });
-  const target = host.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(selectedId)}"]`);
+  }
+  const target = nodes.find((el) => el.dataset.nodeId === selectedId);
   if (target) {
     target.dataset.selected = "true";
     target.setAttribute("aria-current", "true");

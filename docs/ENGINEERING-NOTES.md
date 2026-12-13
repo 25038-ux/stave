@@ -55,3 +55,12 @@ curve teal on white (~1.9:1). After: `outline: 3px solid Highlight` (~6.2:1 in
 the emulated palette), `#graph-path { stroke: CanvasText }`. Keep the normal-mode
 ring: it is tighter than an outline and does not crowd nested fractions. Test:
 `tests/review-68-forced-colors.test.ts`.
+
+## Mirror cursor mark (pass 70)
+
+The mirror rebuilds its tree only when `mirrorTreeKey(message.tree)` changes, so
+cursor moves must be applied separately: `markSelection(surface, message.cursorId)`
+after the gated rebuild. Keep it idempotent — repeating a snapshot on the 800 ms
+heartbeat must not touch `aria-current`, or a screen reader re-reads the node.
+Match nodes by `dataset.nodeId` rather than building a selector from the id.
+Test: `tests/review-70-mirror-cursor.test.ts`.

@@ -64,7 +64,7 @@ import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase } from "./ui/landmark";
 import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
-import { renderMath } from "./ui/math";
+import { markSelection, renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
 import { SPEECH_SPEED } from "./core/speech";
 import {
@@ -188,11 +188,17 @@ function renderMirrorWindow(message: MirrorMessage): void {
   setTextIfChanged(el("mirror-w-nodes"), `${snapshot.nodeCount} nodes`);
   setTextIfChanged(el("mirror-w-speech"), snapshot.speechLine || "No announcement yet.");
   const treeKey = mirrorTreeKey(message.tree);
+  const surface = el<HTMLElement>("mirror-w-surface");
   if (treeKey !== lastMirrorTreeKey) {
     lastMirrorTreeKey = treeKey;
-    const surface = el<HTMLElement>("mirror-w-surface");
     surface.replaceChildren(renderMath(message.tree, { readOnly: true }));
   }
+  // BUILD-SPEC-v1 §10 and the demo narration ("my instructor can follow the
+  // cursor"): the tree is rebuilt only when the document body changes, so the
+  // student's current node is marked in place on every message. The node stays
+  // a plain descriptive span — no tabindex, no handler — so the mirror remains
+  // read-only for keyboard and pointer users.
+  markSelection(surface, message.cursorId);
 }
 
 function bootMirrorWindow(): void {
@@ -439,7 +445,9 @@ function bootStudentWindow(): void {
     el("mirror-pack").textContent = snapshot.packLabel;
     el("mirror-register").textContent = snapshot.registerLabel;
     el("mirror-nodes").textContent = `${snapshot.nodeCount} nodes`;
-    el("mirror-surface").replaceChildren(renderMath(state.tree, { readOnly: true }));
+    el("mirror-surface").replaceChildren(
+      renderMath(state.tree, { readOnly: true, selectedId: state.cursor.nodeId }),
+    );
   }
 
   /**
