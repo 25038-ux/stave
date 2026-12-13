@@ -323,3 +323,14 @@ logic is unit-tested.
 - Next priority: the mirror's stale/empty states should clear the mark when the
   received tree is emptied, and a demo-speed check that the inline panel's
   per-keystroke rebuild does not announce position twice to a screen reader.
+
+## Pass 71 — scripts attach to their base
+
+Inserting Superscript/Subscript/Charge with a Term selected used to append the
+script to the term's parent row, exporting `<msup><mrow></mrow><mn>2</mn></msup>`
+(an exponent of nothing) while announcing "inserted into row". The insert action
+now requires a Term base, attaches the script as that term's child, names the base
+in the announcement, and refuses a duplicate script or a non-Term selection
+without touching the tree, cursor or undo stack. Covered by
+`tests/review-71-script-attachment.test.ts` (6 tests). Group/Vector bases remain
+refused until their exporters read script children.

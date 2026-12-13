@@ -127,6 +127,40 @@ const DIRECT_CONTAINERS: readonly NodeKind[] = ["Row", "Group", "Root", "Func"];
  * rendered accessible name cannot drift apart (Pass 36).
  */
 
+/**
+ * Script kinds attach to a *base*, they do not become row siblings of it. The
+ * fixture (`buildQuadratic`), both exporters and the renderer all agree that an
+ * exponent lives in the base term's children: `Term x { Sup 2 }` exports
+ * `<msup><mi>x</mi><mn>2</mn></msup>`. The editor instead appended the script
+ * to the base's parent row, so "x, insert superscript" exported
+ * `<msup><mrow></mrow><mn>2</mn></msup>` -- an exponent of nothing -- and
+ * announced "exponent inserted into row" (measured, Pass 71). Every insertion
+ * now names the base in speech and refuses instead of writing a shape the
+ * exporters misread.
+ *
+ * Only `Term` carries scripts today: `mathmlForTerm` reads Sup/Sub/Charge from
+ * a term's children, while `mathmlForVector` and the Group renderer would
+ * export a script child as an ordinary following operand. Group/Vector bases
+ * stay refused until their exporters are taught the same shape.
+ */
+const SCRIPT_BASES: readonly NodeKind[] = ["Term"];
+
+type ScriptKind = "Sup" | "Sub" | "Charge";
+
+const SCRIPT_WORDS: Record<ScriptKind, { name: string; noun: string }> = {
+  Sup: { name: "superscript", noun: "an exponent" },
+  Sub: { name: "subscript", noun: "a subscript" },
+  Charge: { name: "charge", noun: "a charge" },
+};
+
+function scriptKindOf(kind: NodeKind): ScriptKind | null {
+  return kind === "Sup" || kind === "Sub" || kind === "Charge" ? kind : null;
+}
+
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Where a new sibling of the selected node should live. */
 function insertionParent(tree: StaveTree, nodeId: string): string {
   const node = findNode(tree, nodeId);
@@ -329,7 +363,34 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       );
     }
     case "insert": {
-      const parentId = insertionParent(state.tree, state.cursor.nodeId);
+      const script = scriptKindOf(action.kind);
+      const selected = findNode(state.tree, state.cursor.nodeId);
+      if (script) {
+        const words = SCRIPT_WORDS[script];
+        // Refuse rather than coerce: a script beside its base reads as an
+        // exponent of nothing to every exporter, and silently rewriting the
+        // selection to a different node would surprise the author mid-flow.
+        if (!selected || !SCRIPT_BASES.includes(selected.kind)) {
+          return transition(
+            state,
+            `A ${words.name} needs a base: select the term it belongs to, then insert the ${words.name}. Nothing was inserted.`,
+            state.cursor.nodeId,
+            "error",
+          );
+        }
+        const existing = selected.children
+          .map((childId) => findNode(state.tree, childId))
+          .find((child) => child?.kind === script);
+        if (existing) {
+          return transition(
+            state,
+            `${capitalised(nodeLabel(selected))} already has ${words.noun}. Select it to change it, or remove it first. Nothing was inserted.`,
+            existing.id,
+            "error",
+          );
+        }
+      }
+      const parentId = script && selected ? selected.id : insertionParent(state.tree, state.cursor.nodeId);
       const parent = findNode(state.tree, parentId);
       const id = makeNodeId(state.tree, action.kind);
       const pack = action.pack ?? state.pack;
@@ -344,9 +405,14 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       tree = scaffolded.tree;
       const cursor = focusNode(tree, scaffolded.focusId);
       const inserted = findNode(tree, id);
-      const text = `${inserted ? nodeLabel(inserted) : action.kind} inserted into ${
-        parent ? nodeLabel(parent) : "the document"
-      }. ${describeCursor(tree, cursor, state.settings.register)}`;
+      const what = inserted ? nodeLabel(inserted) : action.kind;
+      const text = script
+        ? `${capitalised(SCRIPT_WORDS[script].name)} inserted on ${
+          parent ? nodeLabel(parent) : "the selected term"
+        }. ${describeCursor(tree, cursor, state.settings.register)}`
+        : `${what} inserted into ${
+          parent ? nodeLabel(parent) : "the document"
+        }. ${describeCursor(tree, cursor, state.settings.register)}`;
       return transition(
         {
           ...state,
