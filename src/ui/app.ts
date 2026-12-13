@@ -65,7 +65,21 @@ export type AppAction =
   | { type: "remove" }
   | { type: "set-value"; value: string; nodeId?: string }
   | { type: "set-pack"; pack: PackId }
-  | { type: "settings"; patch: Partial<Settings> }
+  | {
+      type: "settings";
+      patch: Partial<Settings>;
+      /**
+       * Optional caller-supplied sentence for this change. The settings
+       * reducer normally speaks a six-fact readout ("Reading register
+       * standard. Announcements ... Haptics ..."), which is right for the
+       * settings panel but wrong for the V register key: V speaks its own
+       * "Verbose register. <current node re-read>" line, and announcing twice
+       * left the visible status showing the readout while the speech line and
+       * the instructor mirror showed the cycle sentence. One field, one line,
+       * so speech, status and mirror cannot disagree.
+       */
+      notice?: string;
+    }
   | {
       type: "replace-tree";
       tree: StaveTree;
@@ -696,11 +710,17 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // A speed tweak speaks only the new speed, so the author hears the rate
       // change immediately instead of a six-fact readout on every arrow step.
       const onlySpeed = Object.keys(action.patch).every((key) => key === "speechSpeed");
-      const text = onlySpeed
-        ? `Speech speed ${speed}.`
-        : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
-            settings.haptics ? "on" : "off"
-          }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`;
+      // A caller sentence wins when it carries words; blank or non-string
+      // notices are ignored rather than silencing the status line.
+      const notice =
+        typeof action.notice === "string" && action.notice.trim() !== "" ? action.notice : null;
+      const text =
+        notice ??
+        (onlySpeed
+          ? `Speech speed ${speed}.`
+          : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
+              settings.haptics ? "on" : "off"
+            }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`);
       return transition({ ...state, settings }, text, state.cursor.nodeId, null);
     }
     case "replace-tree": {

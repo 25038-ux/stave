@@ -428,16 +428,9 @@ function bootStudentWindow(): void {
     packSelect.value = state.pack;
   }
 
-  /**
-   * The radio group is built once at boot, so a shortcut that changes the
-   * register has to move the checked dot itself; otherwise the visible control
-   * would disagree with the stored setting the speech engine uses.
-   */
-  function syncRegisterRadios(register: string): void {
-    for (const input of el("registers").querySelectorAll<HTMLInputElement>("input[type=radio]")) {
-      input.checked = input.value === register;
-    }
-  }
+  // Pass 112: the old syncRegisterRadios() helper is gone. Every settings
+  // change already re-renders through syncSettingInputs(), which moves the
+  // checked dot; a second, hand-rolled path could only drift from it.
 
   function speechFor(value: string): string {
     return value === "instrument"
@@ -1684,9 +1677,17 @@ function bootStudentWindow(): void {
       // node in it, so the change is audible rather than a silent stored flag.
       case "cycle-register": {
         const register = nextRegister(state.settings.register);
-        apply({ type: "settings", patch: { register } });
-        syncRegisterRadios(register);
-        announce(registerCycleAnnouncement(state.tree, state.cursor, register));
+        // Pass 112: the cycle sentence travels *with* the settings action
+        // instead of being announced after it. Two utterances per keypress made
+        // the six-fact readout ("Reading register verbose. Announcements ...
+        // Haptics ...") race the cycle line, and the visible status kept the
+        // readout while the speech line and the mirror showed the cycle
+        // sentence. One action, one line, one source of truth.
+        apply({
+          type: "settings",
+          patch: { register },
+          notice: registerCycleAnnouncement(state.tree, state.cursor, register),
+        });
         return;
       }
       case "repeat-announcement":

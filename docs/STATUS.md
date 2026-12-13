@@ -562,3 +562,31 @@ change) and measure the fold again.
   `.brand-mark` (aria-hidden glyph) and the `kbd` arrow glyphs was reviewed and
   left alone: axe says "element content contains only non-text characters", so
   the text rule does not apply.
+
+## Pass 112 — register cycle: one keypress, one sentence
+
+- Evidence (headless Chromium probe against built `dist/`, before the change):
+  pressing `V` produced **two** utterances. The `settings` transition spoke the
+  six-fact readout ("Reading register verbose. Announcements instrument. Speech
+  speed normal. Haptics on. Reduced motion off.") and then `main.ts` called
+  `announce()` again with `registerCycleAnnouncement(...)`. Because `apply()`
+  writes `#status` from the action's announcement, the visible status showed the
+  readout while the speech line and instructor mirror showed "Verbose register.
+  row begins. at the root. Path: row." — the two surfaces disagreed.
+- Change: `src/ui/app.ts` `settings` gained optional `notice?: string`; a
+  non-blank notice becomes the single announcement text, a blank/non-string
+  notice falls back to the six-fact readout (same shape as `replace-tree.notice`).
+  `src/main.ts` now dispatches one `apply({type:"settings", patch:{register},
+  notice: registerCycleAnnouncement(...)})` and no longer calls `announce()` for
+  `cycle-register`; the dead `syncRegisterRadios()` helper was deleted because
+  `render()` already calls `syncSettingInputs()`.
+- After: probe records exactly one line, `#status` and the mirror show the same
+  sentence, the matching register radio is checked, no page errors.
+  `tests/review-112-register-notice.test.ts` (6 tests) pins: notice becomes both
+  announcement and `speechLine`; one announcement per action; malformed register
+  still falls back to `standard`; blank/whitespace/non-string notice keeps the
+  readout; notice-free panel changes keep the six-fact readout; all three cycle
+  steps name their register. 962 tests / 116 files; gate `coldMs 61`, `desktop 0`,
+  `narrow 0`, `errors []`, `external []`, `axe []`.
+- NOTRUN: no screen reader and no human listening; "one utterance" is the
+  queue/DOM record in headless Chromium, not an audible check.
