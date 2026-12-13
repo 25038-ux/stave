@@ -69,7 +69,8 @@ html[data-mirror="1"] .skip-link,
 html[data-mirror="1"] .site-header,
 html[data-mirror="1"] #app,
 html[data-mirror="1"] .site-footer,
-html[data-mirror="1"] #help-dialog {
+html[data-mirror="1"] #help-dialog,
+html[data-mirror="1"] #announcer {
   display: none !important;
 }
 

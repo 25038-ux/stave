@@ -204,9 +204,9 @@ function renderMirrorWindow(message: MirrorMessage): void {
 function bootMirrorWindow(): void {
   hideForMirror();
   // One speaking channel per document (tests/C-surface "one speaking channel"):
-  // in this window the student's #announcer sits inside the hidden, inert app,
-  // so the received speech line becomes the polite channel instead of adding a
-  // second live region to the student document.
+  // the student's #announcer is a body-level sibling of #mirror-window, so it is
+  // hidden and inerted by STUDENT_ONLY_SELECTORS rather than nested in #app.
+  // The received speech line is therefore this window's only live region.
   el("mirror-w-speech").setAttribute("aria-live", "polite");
   el("mirror-w-speech").setAttribute("aria-atomic", "true");
   const bridge = new MirrorBridge(MIRROR_CHANNEL, { onMessage: renderMirrorWindow });
