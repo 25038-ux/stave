@@ -1,4 +1,4 @@
-import type { CursorState, NodeKind, PackId, StaveTree } from "../core/types";
+import type { CursorState, Node, NodeKind, PackId, StaveTree } from "../core/types";
 import { createCursor, focusNode, moveCursor, scanOperand } from "../core/cursor";
 import type { CursorCommand, OperandDirection } from "../core/cursor";
 import {
@@ -212,6 +212,40 @@ const SCRIPT_WORDS: Record<ScriptKind, { name: string; noun: string }> = {
 
 function scriptKindOf(kind: NodeKind): ScriptKind | null {
   return kind === "Sup" || kind === "Sub" || kind === "Charge" ? kind : null;
+}
+
+/** Short spoken noun for a script kind, used where the long label is too wordy. */
+const SCRIPT_SPOKEN: Record<ScriptKind, string> = {
+  Sup: "exponent",
+  Sub: "subscript",
+  Charge: "charge",
+};
+
+/**
+ * Script children currently attached to a base (`Term x { Sup 2 }` -> the Sup).
+ *
+ * Pass 204: the value field could clear a base out from under its script.
+ * Measured on the quadratic fixture -- select `term x`, commit an empty value
+ * and the document read `<msup><mrow/><mn>2</mn></msup>` / `^{2}` /
+ * "To the power of 2 minus ...", while `validateDocument` still reported no
+ * issues, so E had nothing to jump to. The insert path already refuses to
+ * build that shape ("an exponent of nothing", Pass 71), so the value field was
+ * the last door onto it.
+ */
+function attachedScripts(tree: StaveTree, node: Node): Node[] {
+  if (!SCRIPT_BASES.includes(node.kind)) return [];
+  return node.children
+    .map((id) => findNode(tree, id))
+    .filter((child): child is Node => !!child && scriptKindOf(child.kind) !== null);
+}
+
+/** "the exponent 2" / "the exponent 2 and the subscript 1". */
+function scriptPhrase(scripts: readonly Node[]): string {
+  const parts = scripts.map((script) => {
+    const value = script.value?.trim();
+    return `the ${SCRIPT_SPOKEN[script.kind as ScriptKind]}${value ? ` ${value}` : ""}`;
+  });
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 function capitalised(text: string): string {
@@ -806,6 +840,20 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           "error",
         );
       }
+      // Pass 204: same class as the required-slot refusal above, one level up.
+      // A script is drawn from its base, so blanking the base leaves the script
+      // floating: the quadratic's `x^2` became `<msup><mrow/><mn>2</mn></msup>`
+      // ("To the power of 2") with no validation issue to flag it.
+      const scripts = attachedScripts(state.tree, node);
+      if (!trimmed && scripts.length) {
+        const phrase = scriptPhrase(scripts);
+        return transition(
+          state,
+          `${capitalised(nodeLabel(node))} is the base that ${phrase} attaches to, so its value was not cleared. It is still ${echoValue(previous)}. Type a new base value, or select ${phrase} and remove that instead.`,
+          targetId,
+          "error",
+        );
+      }
       // Pass 156: a group's brackets and a root's radical sign are drawn by the
       // container, and every exporter reads the content from the children. A
       // value committed here is drawn in place of that glyph and is exported
@@ -840,8 +888,15 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const cursor = focusNode(tree, targetId);
       // Pass 22: a value commit is undoable, but the old line said nothing about
       // it, so the most common edit was the only destructive one with no way out.
+      // Pass 204: changing a base that carries a script used to sound like a
+      // plain term edit ("term y. Value set to y.") while the export still read
+      // `y^{2}`. Naming the script that survived keeps speech and export agreed.
+      const kept =
+        trimmed && scripts.length
+          ? ` ${capitalised(scriptPhrase(scripts))} ${scripts.length === 1 ? "stays" : "stay"} attached.`
+          : "";
       const text = trimmed
-        ? `${nodeLabel(updated)}. Value set to ${echoValue(trimmed)}. ${undoGuidance()}`
+        ? `${nodeLabel(updated)}. Value set to ${echoValue(trimmed)}.${kept} ${undoGuidance()}`
         : `${nodeLabel(updated)}. Value cleared. ${undoGuidance()}`;
       return transition(
         {
