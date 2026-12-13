@@ -58,3 +58,23 @@ export function nodeLabel(node: Node): string {
 export function kindLabel(kind: Node["kind"]): string {
   return LABEL_WORDS[kind];
 }
+
+/**
+ * Pass 196: the insert-refusal sentence said "A operator cannot be placed..."
+ * when a digit slot tried to drop an operator beside a fraction operand. The
+ * article was hard-coded, and `LABEL_WORDS` holds three vowel-initial words
+ * (operator, exponent, arrow) beside words that only look vowel-initial to a
+ * naive test (unit is "a unit", not "an unit"). The refusal is spoken, so the
+ * misarticle is read aloud at the exact moment a keyboard author needs to
+ * understand why nothing happened. Chose the article here, next to the words,
+ * so a new kind cannot be added without the sentence staying grammatical.
+ */
+const CONSONANT_SOUND_STARTS = ["uni", "use", "usu", "eu", "one"] as const;
+
+/** "an operator", "a unit", "a fraction" — the indefinite article a word takes. */
+export function withArticle(word: string): string {
+  const lower = word.toLowerCase();
+  const vowelSound =
+    /^[aeiou]/.test(lower) && !CONSONANT_SOUND_STARTS.some((start) => lower.startsWith(start));
+  return `${vowelSound ? "an" : "a"} ${word}`;
+}

@@ -22,6 +22,7 @@ import type { AnnouncementMode, Register } from "../core/speech";
 import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
+import { withArticle } from "../core/labels";
 import { GLYPH_CONTAINERS, describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
 import { echoValue } from "../core/labels";
 import { containerExitCue } from "../core/boundary";
@@ -560,7 +561,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         if (!WRAPPABLE_KINDS.includes(action.kind)) {
           return transition(
             state,
-            `A ${kindLabel(action.kind)} cannot be placed beside the ${slot.slot} ${nodeLabel(selected)}: with no operation between them the two values would export as one run-together number. Change the ${slot.slot}'s value in the value field, or insert a fraction, root, function or group to nest it. Nothing was inserted.`,
+            `${capitalised(withArticle(kindLabel(action.kind)))} cannot be placed beside the ${slot.slot} ${nodeLabel(selected)}: with no operation between them the two values would export as one run-together number. Change the ${slot.slot}'s value in the value field, or insert a fraction, root, function or group to nest it. Nothing was inserted.`,
             selected.id,
             "error",
           );
