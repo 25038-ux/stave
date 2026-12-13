@@ -408,6 +408,69 @@ export function validateOperandRuns(tree: StaveTree): ValidationReport {
   return { ok: true, canSimulate: true, issues };
 }
 
+/**
+ * Pass 120: an infix operator that lost one of its sides.
+ *
+ * Reproduced on the built demo: select the left row of the quadratic
+ * (`x^2 - 5x + 6`) and press Delete twice. The root row was then left holding
+ * `= 0`, `validateDocument` reported `issues: []`, and MathML, LaTeX and the
+ * alt text all began with `=`, so the document read and exported an equation
+ * with no left-hand side. `removeNode` refuses only the root and positional
+ * operands, and no rule looked at whether an operator still had both sides.
+ *
+ * Detection is deliberately narrow. Only an operator that ends up as the
+ * *last* child of a left-to-right surface (a guaranteed missing right operand)
+ * or as the *first* child (a missing left operand) is reported, and a leading
+ * `-`/`+` is exempt because students type one as a sign (`-5`) rather than as
+ * a subtraction. A `Frac`'s children are positional, not ordered, so fractions
+ * are read by `validateFractionOperands` instead.
+ *
+ * Severity is a warning with a node for `E`: authoring stays open.
+ */
+export function validateOperatorOperands(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  const ORDERED: readonly Node["kind"][] = ["Row", "Group", "Root", "Func"];
+  const SIGNS = new Set(["-", "+", "\u2212", "\uff0b"]);
+  for (const parentId of Object.keys(tree.nodes).sort()) {
+    const parent = tree.nodes[parentId];
+    if (!ORDERED.includes(parent.kind)) continue;
+    const children = parent.children
+      .map((childId) => tree.nodes[childId])
+      .filter((child): child is Node => !!child);
+    for (const [index, node] of children.entries()) {
+      if (node.kind !== "Op") continue;
+      const value = (node.value ?? "").trim();
+      const missingLeft = index === 0 && !SIGNS.has(value);
+      const missingRight = index === children.length - 1;
+      if (!missingLeft && !missingRight) continue;
+      const symbol = value || "operator";
+      const message =
+        missingLeft && missingRight
+          ? `Operator ${symbol} has nothing on either side; it is exported on its own.`
+          : missingLeft
+            ? `Operator ${symbol} is first in its ${parent.kind === "Root" ? "root" : parent.kind.toLowerCase()}; it has no left operand and is exported first.`
+            : `Operator ${symbol} is last in its ${parent.kind === "Root" ? "root" : parent.kind.toLowerCase()}; it has no right operand and is exported last.`;
+      const side = missingLeft && missingRight ? "either" : missingLeft ? "left" : "right";
+      const accessibleMessage =
+        (missingLeft && missingRight
+          ? `The ${nodeLabel(node)} has an expression on neither side.`
+          : missingLeft
+            ? `The ${nodeLabel(node)} has nothing before it on its left.`
+            : `The ${nodeLabel(node)} has nothing after it on its right.`) +
+        ` It is still read and exported as a bare ${symbol}, so the result is not the expression you meant. Press E to jump to the operator, insert the missing side beside it, or press U to undo the removal. You can keep editing.`;
+      issues.push({
+        code: "operator-operand",
+        severity: "warning",
+        nodeId: node.id,
+        message,
+        accessibleMessage,
+        meta: { parent: parentId, side, operator: value },
+      });
+    }
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
 export function validateDocument(tree: StaveTree): ValidationReport {
   const issues: ValidationIssue[] = [];
   const invariants = validateTreeInvariants(tree);
@@ -422,6 +485,7 @@ export function validateDocument(tree: StaveTree): ValidationReport {
   }
   issues.push(...validateFractionOperands(tree).issues);
   issues.push(...validateOperandRuns(tree).issues);
+  issues.push(...validateOperatorOperands(tree).issues);
   issues.push(...validateDepthBound(tree).issues);
   if (usesPack(tree, "chem")) issues.push(...validateChemistry(tree).issues);
   if (usesPack(tree, "chem")) issues.push(...validateReactionBalance(tree).issues);
