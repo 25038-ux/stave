@@ -95,6 +95,24 @@ const OP_SPEECH: Record<string, string> = {
   "+": "plus", "-": "minus", "=": "equals", "*": "times", "/": "over",
   "\u00d7": "times", "\u00f7": "divided by", "^": "to the power of",
   "<": "is less than", ">": "is greater than", "\u2212": "minus",
+  "\u2264": "is less than or equal to", "\u2265": "is greater than or equal to",
+  "\u2260": "is not equal to", "\u00b1": "plus or minus", "\u00b7": "times",
+  "\u221e": "infinity",
+};
+
+/**
+ * Characters that need words inside a longer author value.
+ *
+ * `OP_SPEECH` only covers a value that *is* one operator; a term authored as
+ * "0 \u2264 x" is a single value, and read the comparison glyph verbatim.
+ * The words here are deliberately shorter than the operator forms ("less than
+ * or equal to", not "is less than or equal to") because they sit inside a
+ * phrase rather than standing alone.
+ */
+const INLINE_SPEECH: Record<string, string> = {
+  "<": " less than ", ">": " greater than ", "\u2264": " less than or equal to ",
+  "\u2265": " greater than or equal to ", "\u2260": " not equal to ",
+  "\u00b1": " plus or minus ", "\u00b7": " times ", "\u221e": " infinity ",
 };
 
 const OP_LATEX: Record<string, string> = {
@@ -257,6 +275,50 @@ function groupRow(fragment: string): string {
   return topLevelCount(fragment) <= 1 ? fragment : `<mrow>${fragment}</mrow>`;
 }
 
+/**
+ * Split a fragment into everything before its final top-level element and that
+ * element itself. Text never appears outside an element in this serialiser.
+ */
+function splitLastTopLevel(fragment: string): { prefix: string; last: string } {
+  let depth = 0;
+  let start = 0;
+  let end = fragment.length;
+  for (const match of fragment.matchAll(/<(\/?)([A-Za-z][\w-]*)[^>]*?(\/?)>/g)) {
+    const index = match.index ?? 0;
+    const stop = index + match[0].length;
+    if (match[3] === "/") {
+      if (depth === 0) {
+        start = index;
+        end = stop;
+      }
+      continue;
+    }
+    if (match[1] === "/") {
+      if (depth > 0) depth -= 1;
+      if (depth === 0) end = stop;
+      continue;
+    }
+    if (depth === 0) start = index;
+    depth += 1;
+  }
+  return { prefix: fragment.slice(0, start), last: fragment.slice(start, end) };
+}
+
+/**
+ * Attach a script to the last token of a base that serialised to more than one
+ * element, so msup/msub/msubsup keep exactly two/three children.
+ *
+ * `Term "2x"` with an attached `Sup "2"` used to emit
+ * `<msup><mn>2</mn><mi>x</mi><mn>2</mn></msup>`: three children, one of which
+ * MathML ignores. The exponent belongs to the token it follows, so the prefix
+ * stays a coefficient and only the last element is scripted -- the same binding
+ * the LaTeX path already produced (`2x^{2}`).
+ */
+function scriptOnLastElement(base: string, tag: string, scripts: string): string {
+  const { prefix, last } = splitLastTopLevel(base);
+  return `${prefix}<${tag}>${last}${scripts}</${tag}>`;
+}
+
 /** Split "x^2 + 1" into base, script and remainder so carets become real scripts. */
 function splitScript(value: string): { base: string; marker: string; script: string; rest: string } | undefined {
   const i = value.search(/[\^_]/);
@@ -352,11 +414,15 @@ function mathmlForTerm(tree: StaveTree, node: Node): string {
   const others = node.value !== undefined && node.value.trim() !== "" ? rest : rest.slice(1);
   let core = base;
   if (sup && sub) {
-    core = `<msubsup>${base}${scriptContent(sub, tree)}${scriptContent(sup, tree)}</msubsup>`;
+    core = scriptOnLastElement(
+      base,
+      "msubsup",
+      `${scriptContent(sub, tree)}${scriptContent(sup, tree)}`,
+    );
   } else if (sup) {
-    core = `<msup>${base}${scriptContent(sup, tree)}</msup>`;
+    core = scriptOnLastElement(base, "msup", scriptContent(sup, tree));
   } else if (sub) {
-    core = `<msub>${base}${scriptContent(sub, tree)}</msub>`;
+    core = scriptOnLastElement(base, "msub", scriptContent(sub, tree));
   }
   if (charge) core = `<msup><mrow>${core}</mrow>${groupRow(chargeScript(charge, tree))}</msup>`;
   return wrap("mrow", core + others.map((k) => mathmlFor(tree, k)).join(""), node);
@@ -368,7 +434,10 @@ function mathmlForVector(tree: StaveTree, node: Node): string {
     ? mathmlForValue(node.value)
     : kids.length > 0 ? mathmlFor(tree, kids[0]) : EMPTY;
   const rest = node.value !== undefined && node.value.trim() !== "" ? kids : kids.slice(1);
-  return wrap("mrow", `<mover>${base}<mo stretchy="true">&#x2192;</mo></mover>` +
+  // mover takes two children: a vector coefficient ("2v") is one mrow base, the
+  // arrow the overscript. Without the wrap the arrow became a third child and
+  // was dropped, while LaTeX already grouped it (\vec{2v}).
+  return wrap("mrow", `<mover>${groupRow(base)}<mo stretchy="true">&#x2192;</mo></mover>` +
     rest.map((k) => mathmlFor(tree, k)).join(""), node);
 }
 
@@ -427,16 +496,14 @@ function mathmlFor(tree: StaveTree, node: Node): string {
     case "Vector":
       return mathmlForVector(tree, node);
     case "Greek": {
-      const ch = GREEK[(node.value ?? "").trim()];
-      return wrap("mi", escapeXml(ch ?? node.value ?? ""), node);
+      const value = (node.value ?? "").trim();
+      return wrap("mi", escapeXml(GREEK[value] ?? value), node);
     }
     case "Charge":
       return wrap("mrow", mathmlForCharge(node), node);
     case "Arrow": {
       const arrow = ARROWS[(node.value ?? "").trim()] ?? ARROWS["->"]!;
-      const inner = `<mo stretchy="true">${arrow.mathml}</mo>` +
-        childrenOf(tree, node).map((k) => mathmlFor(tree, k)).join("");
-      return wrap("mrow", inner, node);
+      return wrap("mrow", `<mo stretchy="true">${arrow.mathml}</mo>`, node);
     }
     case "State":
       return wrap("mtext", escapeXml(node.value ?? ""), node);
@@ -481,7 +548,7 @@ function latexScriptInner(tree: StaveTree, node: Node): string {
   const value = node.value ?? "";
   return value.trim() !== ""
     ? escapeLatex(value)
-    : childrenOf(tree, node).map((k) => latexFor(tree, k)).join("");
+    : joinLatex(childrenOf(tree, node).map((k) => latexFor(tree, k)));
 }
 
 function latexScripts(tree: StaveTree, node: Node): string {
@@ -494,11 +561,31 @@ function latexScripts(tree: StaveTree, node: Node): string {
   return out;
 }
 
+/**
+ * Join serialised LaTeX fragments without changing what they mean.
+ *
+ * TeX reads a control word as the longest run of letters, so a command emitted
+ * immediately before a letter-led fragment is swallowed into it: term "x", op
+ * "≤", term "y" serialised to `x\leqy`, an undefined control sequence. The
+ * boundary cannot be recovered from the finished string (`\leqy` is itself one
+ * maximal control word), so it is fixed where the fragments meet. A space after
+ * a control word is discarded by TeX, so spacing is unchanged, and a digit
+ * already terminates the word, so `\rightarrow2` keeps its exact text.
+ */
+function joinLatex(parts: string[]): string {
+  let out = "";
+  for (const part of parts) {
+    if (out !== "" && /\\[A-Za-z]+$/.test(out) && /^[A-Za-z]/.test(part)) out += " ";
+    out += part;
+  }
+  return out;
+}
+
 function latexFor(tree: StaveTree, node: Node): string {
   switch (node.kind) {
     case "Row": {
       const own = node.value !== undefined && node.value.trim() !== "" ? escapeLatex(node.value) : "";
-      return own + childrenOf(tree, node).map((k) => latexFor(tree, k)).join("");
+      return joinLatex([own, ...childrenOf(tree, node).map((k) => latexFor(tree, k))]);
     }
     case "Term": {
       const value = node.value ?? "";
@@ -512,32 +599,33 @@ function latexFor(tree: StaveTree, node: Node): string {
         : rest.length > 0 ? latexFor(tree, rest[0]!) : "";
       const others = value.trim() !== "" ? rest : rest.slice(1);
       const chargeTex = charge ? `^{${escapeLatex((charge.value ?? "").trim())}}` : "";
-      return base + latexScripts(tree, node) + chargeTex +
-        others.map((k) => latexFor(tree, k)).join("");
+      return joinLatex([base + latexScripts(tree, node) + chargeTex,
+        ...others.map((k) => latexFor(tree, k))]);
     }
     case "Op": {
       const value = node.value ?? "";
-      return OP_LATEX[value] ?? escapeLatex(value);
+      const command = OP_LATEX[value];
+      return command === undefined ? escapeLatex(value) : command;
     }
     case "Group":
-      return `\\left(${childrenOf(tree, node).map((k) => latexFor(tree, k)).join("")}\\right)`;
+      return `\\left(${joinLatex(childrenOf(tree, node).map((k) => latexFor(tree, k)))}\\right)`;
     case "Frac": {
       const kids = childrenOf(tree, node);
       return `\\frac{${kids[0] ? latexFor(tree, kids[0]) : ""}}{${kids[1] ? latexFor(tree, kids[1]) : ""}}`;
     }
     case "Sup":
-      return `^{${node.value !== undefined && node.value.trim() !== "" ? escapeLatex(node.value) : childrenOf(tree, node).map((k) => latexFor(tree, k)).join("")}}`;
+      return `^{${node.value !== undefined && node.value.trim() !== "" ? escapeLatex(node.value) : joinLatex(childrenOf(tree, node).map((k) => latexFor(tree, k)))}}`;
     case "Sub":
-      return `_{${node.value !== undefined && node.value.trim() !== "" ? escapeLatex(node.value) : childrenOf(tree, node).map((k) => latexFor(tree, k)).join("")}}`;
+      return `_{${node.value !== undefined && node.value.trim() !== "" ? escapeLatex(node.value) : joinLatex(childrenOf(tree, node).map((k) => latexFor(tree, k)))}}`;
     case "Root":
-      return `\\sqrt{${childrenOf(tree, node).map((k) => latexFor(tree, k)).join("") || escapeLatex(node.value ?? "")}}`;
+      return `\\sqrt{${joinLatex(childrenOf(tree, node).map((k) => latexFor(tree, k))) || escapeLatex(node.value ?? "")}}`;
     case "Func": {
       // \\mathrm, not \\operatorname: a plain LaTeX article preamble has no
       // amsmath, and an undefined control sequence is a hard compile error.
       const name = node.value !== undefined && node.value.trim() !== ""
         ? `\\mathrm{${escapeLatex(node.value)}}\\,`
         : "";
-      return name + childrenOf(tree, node).map((k) => latexFor(tree, k)).join("");
+      return name + joinLatex(childrenOf(tree, node).map((k) => latexFor(tree, k)));
     }
     case "Delim":
       return escapeLatex(node.value ?? "");
@@ -549,7 +637,7 @@ function latexFor(tree: StaveTree, node: Node): string {
         ? latexForValue(node.value)
         : kids.length > 0 ? latexFor(tree, kids[0]!) : "";
       const rest = node.value !== undefined && node.value.trim() !== "" ? kids : kids.slice(1);
-      return `\\vec{${base}}` + rest.map((k) => latexFor(tree, k)).join("");
+      return joinLatex([`\\vec{${base}}`, ...rest.map((k) => latexFor(tree, k))]);
     }
     case "Greek": {
       const value = (node.value ?? "").trim();
@@ -561,7 +649,8 @@ function latexFor(tree: StaveTree, node: Node): string {
       return `^{${escapeLatex(node.value ?? "")}}`;
     case "Arrow": {
       const arrow = ARROWS[(node.value ?? "").trim()] ?? ARROWS["->"]!;
-      return arrow.latex + childrenOf(tree, node).map((k) => latexFor(tree, k)).join("");
+      return joinLatex([arrow.latex,
+        ...childrenOf(tree, node).map((k) => latexFor(tree, k))]);
     }
     case "State":
       return `\\mathrm{${escapeLatex(node.value ?? "")}}`;
@@ -588,9 +677,9 @@ function speakScripts(value: string): string {
 }
 
 function plain(value: string): string {
-  return speakScripts(value)
-    .replaceAll("<", " less than ")
-    .replaceAll(">", " greater than ")
+  return [...speakScripts(value)]
+    .map((ch) => INLINE_SPEECH[ch] ?? ch)
+    .join("")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -639,14 +728,14 @@ function templateAlt(node: Node, r: Resolved): string | undefined {
 }
 
 function scriptAlt(tree: StaveTree, node: Node, r: Resolved): string {
-  const value = (node.value ?? "").trim();
-  if (value !== "") return plain(value);
   // A Sup/Sub words itself *through* scriptAlt ("superscript ..."), so
   // recursing into altFor for those two containers would loop. Every other
   // container must keep its own boundary words: joining a nested fraction's
   // children read `numerator 1 x` for (1/x), which is the ambiguity this
   // linear form exists to remove (measured, Pass 50).
   if (node.kind !== "Sup" && node.kind !== "Sub") return altFor(tree, node, r);
+  const value = (node.value ?? "").trim();
+  if (value !== "") return plain(value);
   return childrenOf(tree, node).map((k) => altFor(tree, k, r)).join(" ").replace(/\s+/g, " ").trim();
 }
 
