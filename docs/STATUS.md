@@ -217,3 +217,33 @@ logic is unit-tested.
   voices that ignore `rate`. Next priority: make the slider show its 0.6–1.8
   scale as tick labels for sighted users, and consider a one-line sample
   sentence spoken on commit so the rate difference is audible immediately.
+
+## Pass 58 — mechanics: a mass written with its unit is a number
+- Edge found by probing `validateDocument` on a mech document: `meta.quantity:"mass"`
+  with value `5 kg` reported `mech-mass-nonpositive` and set `canSimulate:false`
+  because `Number("5 kg")` is NaN. The function's own comment promises that a
+  Term like `0 kg` counts, and a unit-bearing mass is the normal authored shape
+  in the mechanics pack, so the warning was factually wrong on a valid document.
+- Fix: one exported `parseQuantity` in `src/core/validate.ts` reads sign + number
+  + optional unit tail, accepts a typed/pasted unicode minus (U+2212, U+FF0D),
+  and returns null when a second number is present (`1/2`, `1 + 2`, `5 m2`) or
+  the text is not a quantity. `numericValue` (mass and charge) now uses it; the
+  mass message says "a number greater than zero".
+- Declined this pass: the Three.js force visualisation. A vector's magnitude is
+  one scalar, so a 3D scene would add WebGL detection, a fallback, a lazy chunk
+  and a new focus surface without explaining a relationship that the existing
+  numeric + spoken + haptic channels do not. No import of `three` was added.
+- Tests: `tests/review-58-mass-quantity.test.ts` (8 cases): bare/exponent/dot
+  forms, unit tails, unicode minus, refusals for empty/text/`1/2`/`1 + 2`/`5 m2`/
+  NaN/Infinity; `5 kg` no longer warns and simulates; `0`, `0 kg`, `-2`, `kg`,
+  empty still warn on the mass node with `ok:true`; a `−1`/`+1` charge pair is
+  balanced while `-2`/`+1` still reports `chem-charge-unbalanced`.
+  `npm test` → 78 files / 704 tests; `npm run build` OK (107.79 kB JS /
+  34.76 kB gzip, 14.40 kB CSS / 3.64 kB gzip).
+- NOTRUN: the browser gate. This recovery sandbox has no Chromium
+  (`browserType.launch` could not find chrome-headless-shell and no system
+  browser is installed), so cold-start, axe and error-collection measures are
+  unchanged from pass 57, not re-measured.
+- Next priority: apply the same quantity reading to the algebra-side coefficient
+  and fraction readers in `src/ui/graph.ts`, which still call `Number()` on node
+  values and so treat `3 kg`/`½` the same way this pass fixed for mass.

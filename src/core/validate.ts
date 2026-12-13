@@ -26,13 +26,33 @@ export type ValidationReport = {
   issues: ValidationIssue[];
 };
 
+/**
+ * One authored quantity: an optional sign, a number, then an optional unit tail
+ * such as "kg" or "m/s\u00b2". `Number("5 kg")` is NaN, which used to turn a
+ * plainly positive mass into "Mass must be greater than zero" and disable
+ * simulation, so units are tolerated here. Anything containing a second number
+ * ("1 + 2", "1/2", "5 m2") stays unreadable rather than being guessed at, and
+ * a leading unicode minus (U+2212, U+FF0D) counts as a sign because that is
+ * what a typed or pasted charge usually carries.
+ */
+const QUANTITY_RE = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(.*)$/;
+
+export function parseQuantity(raw: string | undefined | null): number | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.replace(/\u2212|\uff0d/g, "-").trim();
+  if (text === "") return null;
+  const match = QUANTITY_RE.exec(text);
+  if (!match) return null;
+  const [, number, tail] = match;
+  if (/\d/.test(tail)) return null;
+  const parsed = Number(number);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function numericValue(tree: StaveTree, nodeId: string): number | null {
   const node = findNode(tree, nodeId);
   if (!node) return null;
-  const raw = node.value ?? (typeof node.meta?.magnitude === "number" ? String(node.meta.magnitude) : "");
-  if (raw.trim() === "") return null;
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : null;
+  return parseQuantity(node.value ?? (typeof node.meta?.magnitude === "number" ? String(node.meta.magnitude) : ""));
 }
 
 /**
@@ -55,7 +75,7 @@ export function validateMechanics(tree: StaveTree): ValidationReport {
         code: "mech-mass-nonpositive",
         severity: "warning",
         nodeId: id,
-        message: "Mass must be greater than zero for simulation.",
+        message: "Mass must be a number greater than zero for simulation.",
         accessibleMessage:
           "Mass must be greater than zero to simulate. You can keep editing and fix the mass when ready.",
         meta: { canSimulate: false, quantity: "mass" },
