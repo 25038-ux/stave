@@ -18,6 +18,7 @@ import {
   axisPositions,
   buildGraphModel,
   coordinateTable,
+  equationCaption,
   formatExact,
   hapticClassLabel,
   mirrorSnapshotModel,
@@ -908,12 +909,15 @@ function bootStudentWindow(): void {
         onSelect: (id) => apply({ type: "select", nodeId: id }),
       }),
     );
-    el("expression-summary").textContent = graphModel.expression;
-    el("equation-status").textContent = piecewiseMode
-      ? "Piecewise example · sound withheld"
-      : graphModel.expression === "y = x² - 5x + 6"
-        ? "Quadratic demo"
-        : "Edited quadratic";
+    // Pass 77: the caption pair comes from one tested helper. A blank document
+    // must not inherit the demo's expression string from the graph fallback.
+    const caption = equationCaption({
+      expression: graphModel.expression,
+      blank: equationIsEmpty(),
+      piecewise: piecewiseMode,
+    });
+    el("expression-summary").textContent = caption.summary;
+    el("equation-status").textContent = caption.status;
     el("cursor-line").textContent = `Depth ${state.cursor.depth}. ${describeCursor(
       state.tree,
       state.cursor,

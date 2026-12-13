@@ -146,6 +146,36 @@ export const GRAPH_DEMO_EXPRESSION = formatQuadratic(QUADRATIC_DEMO.coefficients
  */
 export const GRAPH_FALLBACK_NOTICE = `This document is not a quadratic, so the graph shows the published demo ${GRAPH_DEMO_EXPRESSION}, not your equation.`;
 
+/**
+ * Caption pair under the "Equation" heading: the "Reads as" line and the
+ * eyebrow status. `buildGraphModel` deliberately falls back to the published
+ * demo coefficients for a blank document, so its `expression` is the demo
+ * string even when the editor holds nothing. A cleared document therefore
+ * needs its own caption instead of inheriting "y = x² - 5x + 6 · Quadratic
+ * demo", which would tell a reader their empty equation is the demo.
+ */
+export type EquationCaption = { summary: string; status: string };
+
+export function equationCaption(input: {
+  /** `graphModel.expression` for the current document. */
+  expression: string;
+  /** True when the document is a bare root row (nothing authored yet). */
+  blank: boolean;
+  /** True when the piecewise example, not the document, is on screen. */
+  piecewise: boolean;
+}): EquationCaption {
+  if (input.piecewise) {
+    return { summary: input.expression, status: "Piecewise example · sound withheld" };
+  }
+  if (input.blank) {
+    return { summary: "nothing yet: the equation is empty", status: "Empty equation" };
+  }
+  return {
+    summary: input.expression,
+    status: input.expression === GRAPH_DEMO_EXPRESSION ? "Quadratic demo" : "Edited quadratic",
+  };
+}
+
 export type Viewport = { xMin: number; xMax: number; yMin: number; yMax: number };
 export type Size = { width: number; height: number; padding?: number };
 
