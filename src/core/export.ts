@@ -208,6 +208,29 @@ function isTimesSign(factor: UnitFactor): boolean {
 }
 
 /**
+ * Read the text written after a caret as an exponent.
+ *
+ * Two things a pasted or typed unit routinely gets wrong are fixed here rather
+ * than left to each serialiser, so markup and speech can never disagree:
+ *
+ * - a typographic minus (`\u2212`) or fullwidth sign (`\uff0d`, `\uff0b`) is
+ *   the same sign as `-`/`+`. `validate.ts` already normalises those characters
+ *   when it reads a value, and TeX does not accept U+2212 in math mode, so
+ *   "s^\u22121" now exports as `^{-1}` and speaks "minus 1" instead of writing
+ *   the raw glyph into the export and the raw caret into the alt text.
+ * - a caret with no base at the start of the exponent (`"m^^2"`) had nothing to
+ *   raise, so it is dropped instead of becoming an exponent that starts with a
+ *   caret.
+ */
+function normalizeExponent(text: string): string {
+  return text
+    .trim()
+    .replace(/^\^+/, "")
+    .replace(/[\u2212\uff0d]/g, "-")
+    .replace(/\uff0b/g, "+");
+}
+
+/**
  * Split a unit side into factors, each carrying the exponent written after it.
  *
  * The caret used to be located once per side, so everything after the first one
@@ -220,23 +243,54 @@ function isTimesSign(factor: UnitFactor): boolean {
  * multiplication; the sign is kept so export writes back what the author typed.
  * An exponent binds to the factor it follows, including across a sign:
  * "kg*m^2" is kg times m squared, not (kg*m) squared. A caret with no factor
- * before it has no base, so it cannot form a script and is dropped.
+ * before it has no base, so it cannot form a script and is dropped. A factor
+ * already carrying an exponent keeps the first one: a later caret-only token
+ * ("m^2 ^3") has no base of its own and must not silently replace what was
+ * written, which used to export "m^2 ^3" as "m cubed".
  */
 function unitFactors(side: string): UnitFactor[] {
   const factors: UnitFactor[] = [];
   for (const token of side.trim().split(/\s+/).filter((token) => token !== "")) {
     const caret = token.indexOf("^");
     const head = caret === -1 ? token : token.slice(0, caret);
-    const exponent = caret === -1 ? undefined : token.slice(caret + 1).trim();
+    const exponent = caret === -1 ? "" : normalizeExponent(token.slice(caret + 1));
     for (const piece of head.split(/([*\u00b7\u00d7])/).filter((piece) => piece !== "")) {
       factors.push({ text: piece });
     }
     const host = factors.length - 1;
-    if (exponent !== undefined && exponent !== "" && host >= 0) {
+    if (exponent !== "" && host >= 0 && factors[host]!.exponent === undefined) {
       factors[host] = { text: factors[host]!.text, exponent };
     }
   }
   return factors;
+}
+
+/**
+ * One script, e.g. "2" or "2^3".
+ *
+ * A caret inside an exponent is still a script: "m^2^3" nests as m to the 2 to
+ * the 3 rather than exporting the second caret as `<mo>^</mo>` (MathML) and
+ * `\^{}` (LaTeX's text-mode accent, which typesets no superscript at all). One
+ * level is not enough to hold what a unit may say, so the exponent is read the
+ * same way as the side it came from.
+ */
+function scriptMathML(text: string): string {
+  const caret = text.indexOf("^");
+  if (caret === -1) return mathmlTokens(text);
+  const base = text.slice(0, caret);
+  const exponent = normalizeExponent(text.slice(caret + 1));
+  if (exponent === "") return mathmlTokens(base);
+  return `<msup>${groupRow(mathmlTokens(base))}${groupRow(scriptMathML(exponent))}</msup>`;
+}
+
+/** LaTeX twin of `scriptMathML`: the same nesting, escaped once per level. */
+function scriptLatex(text: string): string {
+  const caret = text.indexOf("^");
+  if (caret === -1) return escapeLatex(text);
+  const base = text.slice(0, caret);
+  const exponent = normalizeExponent(text.slice(caret + 1));
+  if (exponent === "") return escapeLatex(base);
+  return `${escapeLatex(base)}^{${scriptLatex(exponent)}}`;
 }
 
 /**
@@ -263,7 +317,7 @@ function unitSideMathML(side: string): string {
     const base = unitTokenMathML(factor.text);
     out += factor.exponent === undefined
       ? base
-      : `<msup>${groupRow(base)}${groupRow(mathmlTokens(factor.exponent))}</msup>`;
+      : `<msup>${groupRow(base)}${groupRow(scriptMathML(factor.exponent))}</msup>`;
   });
   return out || EMPTY;
 }
@@ -597,7 +651,7 @@ function unitSideLatex(side: string): string {
       return;
     }
     const base = `\\mathrm{${escapeLatex(factor.text)}}`;
-    out += factor.exponent === undefined ? base : `${base}^{${escapeLatex(factor.exponent)}}`;
+    out += factor.exponent === undefined ? base : `${base}^{${scriptLatex(factor.exponent)}}`;
   });
   return out;
 }
@@ -746,7 +800,8 @@ function powerWords(n: string, sign?: string): string {
 function speakScripts(value: string): string {
   return value
     .replace(/\\([A-Za-z]+)/g, " $1 ")
-    .replace(/\^\s*\{?\s*([+-])?\s*([0-9]+)\s*\}?/g, (_m, sign: string | undefined, n: string) =>
+    // The number is kept together: "m^0.5" read as "0 .5" splits one value.
+    .replace(/\^\s*\{?\s*([+-])?\s*([0-9]+(?:[.,][0-9]+)?)\s*\}?/g, (_m, sign: string | undefined, n: string) =>
       powerWords(n, sign))
     .replace(/\^\s*\{?\s*([A-Za-z]+)\s*\}?/g, " to the power of $1 ")
     .replace(/_\s*\{?\s*([A-Za-z0-9]+)\s*\}?/g, " sub $1 ");

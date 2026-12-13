@@ -872,3 +872,34 @@ Verified: `npm test` 147 files / 1176 tests (+7,
 `sh /control/gate.sh` → cold 69 ms, no page errors, no external requests, no axe
 findings. Not measured: any real screen reader, TeX compiler or browser MathML
 rendering; this is serialiser evidence only.
+
+## Pass 160 — a unit exponent is a script, never raw text
+
+Pass 159 gave each unit factor its own exponent, so pass 160 probed that new path
+with malformed exponents. Four edges disagreed across the three outputs:
+
+- `"s^−1"` (U+2212, what a pasted document carries) validated, but exported
+  `<mo>−</mo>` / LaTeX `\mathrm{s}^{−1}` — a raw minus sign in math mode, which
+  TeX rejects — and spoke `"Unit s^−1."`. `"K^－1"` (U+FF0D) did the same.
+- `"m^2^3"` left the second caret as content: MathML `<mo>^</mo>`, LaTeX
+  `\mathrm{m}^{2\^{}3}`, where `\^{}` is the *text-mode accent*, so TeX
+  typesets "2 ˆ3" and never superscripts; measured.
+- `"m^^2"` exported an exponent whose first content was a caret.
+- `"m^2 ^3"` was worst: the caret-only token after the space overwrote the
+  written exponent, so the value exported as `m^{3}` and spoke "m cubed".
+- `"m^0.5"` spoke `"0 .5"`, splitting one number into two.
+
+Now `normalizeExponent()` strips leading carets and folds U+2212/U+FF0D to `-`
+and U+FF0B to `+`, matching what `validate.ts` already accepts; `scriptMathML()`
+/ `scriptLatex()` nest a second caret instead of escaping it (`m^{2^{3}}`);
+`unitFactors()` keeps the **first** exponent on a factor; `speakScripts` reads
+signed and decimal exponents whole ("minus 1", "0.5").
+
+Verified: `npm test` 148 files / 1182 tests (+6,
+`tests/review-160-unit-exponent-edges.test.ts`; pass-159 and pass-40 pins
+unchanged), `npm run build` clean, `sh /control/gate.sh` → cold 65 ms, 0 page
+errors, 0 external requests, 0 axe findings, mirror window still has no visible
+editing control. The gate needs `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` in this
+container (the default cache path is absent); without it the browser launch
+fails and no numbers are produced. Not measured: any real screen reader, TeX
+compiler or browser MathML renderer — serialiser and plain-text evidence only.
