@@ -1170,6 +1170,23 @@ function bootStudentWindow(): void {
     publishMirror();
   }
 
+  /**
+   * Pass 163: graph lines were spoken and mirrored but never written to the
+   * visible status line, unlike every tree command (`apply`) and the summary,
+   * change and vertex-cue commands. On a machine with no browser speech voices
+   * — headless Chromium, or a Linux box without TTS — `S` and its "Speak
+   * coordinates" button therefore changed nothing on screen at all: measured
+   * against the built bundle, every visible text node after a click equalled
+   * the one before it, so a recording made without usable audio had no evidence
+   * for the demo's 0:36 beat. One sentence, two destinations: `#status` is
+   * aria-live="off", so the visible copy adds no second announcement to the
+   * single screen-reader channel.
+   */
+  function announceGraphLine(text: string): void {
+    status.textContent = text;
+    announce(text);
+  }
+
   function apply(action: AppAction): void {
     const result = reduce(state, action);
     state = result.state;
@@ -1217,7 +1234,7 @@ function bootStudentWindow(): void {
 
   function speakCurrentPoint(): void {
     if (equationIsEmpty()) {
-      announce("The equation is empty, so there is no graph point yet. Insert a term to begin.");
+      announceGraphLine("The equation is empty, so there is no graph point yet. Insert a term to begin.");
       return;
     }
     const point = currentPoint();
@@ -1231,12 +1248,12 @@ function bootStudentWindow(): void {
     const named = currentNamedPoint();
     if (named) {
       const index = graphModel.coordinateRows.indexOf(named);
-      announce(
+      announceGraphLine(
         `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.`,
       );
       return;
     }
-    announce(
+    announceGraphLine(
       `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.${tail}`,
     );
   }

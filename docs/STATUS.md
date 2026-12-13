@@ -974,3 +974,39 @@ satisfied by the `prefers-reduced-motion` media query, and blocked storage boots
 fine. Limitation: the notice is text in `#status` (aria-live off), so it is read
 when a screen reader reaches the region, not announced at boot; the boot does not
 speak without a user gesture.
+
+## Pass 163 — the spoken point is also the visible point
+
+Measured in Chromium against the built bundle, before the change: `S` from the
+expression announced "Selected graph point 31 of 61. x equals 2.5, y equals
+-0.25, quadrant IV." and left `#status` saying "Quadratic demo loaded" with
+`#announcer` empty — `announce()` only speaks and publishes the mirror, and in
+the default instrument mode the speech goes to the browser voice, not the live
+region. Every other spoken line that matters to the demo (summary, what-changed,
+vertex cue, sweeps) already wrote `#status`; `S` was the outlier, so the 0:36
+beat of `docs/DEMO.md` changed nothing on screen and could not be recorded
+without audio.
+
+Now `announceGraphLine()` (beside `announce()` in `src/main.ts`) writes `#status`
+and then announces, and all three branches of `speakCurrentPoint()` — empty
+equation, named point, sampled point — go through it. After: `S` leaves the
+sentence above in `#status`; `]` then `S` updates scrub output, haptic chip and
+status ("Named point 1 of 4: Left root…"); a fresh click on **Speak
+coordinates** writes the same line; an edited document updates it too. 0 page
+errors. `tests/review-163-speak-coordinates-visible.test.ts` pins the helper, the
+three call sites (no bare `announce(` left in `speakCurrentPoint`) and the exact
+sentence. `#status` is `aria-live="off"`, so nothing is announced twice.
+
+`docs/DEMO.md` 0:36 now names a mouse-free route measured this pass: from the
+table **J**, **2**, **Tab** puts focus on the scrubber (one Tab from the graph
+panel); Escape is a dead end there, as it is in every panel, and the row says so
+instead of implying Escape returns. The row also points at the status line, so
+the beat is visible without sound.
+
+`npm test` 151 files / 1200 tests; `npm run build` succeeds
+(`index-pTtCmUMo.js` 158.25 kB / 50.50 kB gzip); gate cold 67 ms, desktop 0,
+narrow 0, visibleEditing 0, nav true, 0 errors, 0 external, 0 axe.
+
+Left alone (measured, not release-critical): `S` pressed while the range slider
+has focus does nothing, because panel controls keep the letter keys — the demo
+row asks for `S` outside the control; no panel releases Escape.
