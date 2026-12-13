@@ -86,6 +86,7 @@ import {
 import { createDisabledFocusRescue, createFocusReturn } from "./ui/focus-return";
 import { FIND_RESULT_LIMIT, findParts, findResultPath, findSummary } from "./ui/find";
 import { leaveValueField } from "./ui/value-draft";
+import { nudgeValue } from "./ui/nudge";
 import type { Shortcut } from "./ui/keys";
 import {
   MIRROR_HEARTBEAT_MS,
@@ -1926,6 +1927,34 @@ function bootStudentWindow(): void {
         // undo entry are identical. The guard above keeps focus in the editor.
         apply({ type: "remove" });
         return;
+      case "nudge-up":
+      case "nudge-down": {
+        // Pass 155: = and - step the selected number by one through the same
+        // set-value reducer as the value field, so the one-voice announcement,
+        // the undo entry, the resaved exports and the rebuilt graph are exactly
+        // the ones a typed value already gets. A part that holds no single
+        // number is refused with the reason instead of being reinterpreted.
+        const node = findNode(state.tree, state.cursor.nodeId);
+        const direction = shortcut === "nudge-up" ? 1 : -1;
+        const stepped = nudgeValue(node?.value, direction);
+        if (!stepped.ok) {
+          const label = node ? nodeLabel(node) : "the selected part";
+          const reason =
+            stepped.reason === "empty"
+              ? "has no number to step"
+              : stepped.reason === "too-large"
+                ? "is too large to step by one exactly"
+                : stepped.reason === "too-many-decimals"
+                  ? "has too many decimal places to step by one"
+                  : "is not a single number, so it was not stepped";
+          const message = `${label} ${reason}. Press F to type a value.`;
+          status.textContent = message;
+          announce(message);
+          return;
+        }
+        apply({ type: "set-value", value: stepped.value });
+        return;
+      }
       case "move-earlier":
       case "move-later":
         // Pass 122: same reducer path as every other edit, so the sibling swap
@@ -2125,6 +2154,10 @@ function bootStudentWindow(): void {
     // surface-only promise as Delete: a comma typed at a graph control or a
     // settings field can never reshuffle the equation behind the author.
     if ((shortcut === "move-earlier" || shortcut === "move-later") && !inExpression) return;
+    // Stepping a value is an edit too, so it answers to the same surface-only
+    // promise: "-" typed at a graph or settings control can never change the
+    // equation behind the author.
+    if ((shortcut === "nudge-up" || shortcut === "nudge-down") && !inExpression) return;
     // Buttons, links and fields keep their native Enter/Shift+Enter/Tab, so the
     // structural drill never steals activation from a focused control.
     if (

@@ -689,3 +689,38 @@ and a keyboard-only authoring run in a non-headless browser (A13 stays PARTIAL).
 Next priority: A20 (offline reload with the service worker). Follow-up idea:
 the same `afterCursorId` now lets a future pass offer a "redo all" that walks
 the rest of the branch and reports the last node it rebuilt.
+
+## Pass 155 — `=` / `-` step the selected value by one
+
+Measured before the change, on the shipped quadratic: comparing coefficients
+meant `F`, type the whole new number, Enter, Escape, then `G` to hear the curve
+again — six actions per trial. "What happens as a grows?" is the comparison the
+demo asks for, so the cost of a trial was the cost of the lesson.
+
+Change: `=` (and `+`) add one, `-` (and `_`) subtract one, on the selected
+part's value. The step goes through the same `set-value` reducer as a typed
+edit, so it is announced once by the same voice, recorded as one undo entry,
+resaved to exports and rebuilt into the graph with no separate path. The
+arithmetic is narrow on purpose (`src/ui/nudge.ts`): one number with an optional
+unit tail (`5 kg`), typed decimals and sign preserved, `-0` normalised; a
+variable, a fraction or any second number (`1/2`, `5 m2`, `1e3`) is refused with
+the reason instead of guessed at, as are values past 20 decimals or
+`MAX_SAFE_INTEGER`. Like Delete and `,` / `.`, the keys act only while focus is
+on the equation surface, so a `-` typed at a graph or settings control cannot
+edit the equation behind the author.
+
+Verified: `tests/review-155-nudge.test.ts` (9 tests) pins the key map (including
+shifted spellings and that Ctrl/Meta variants stay with the OS), the arithmetic
+on stored values, every refusal, `-0`, and an end-to-end pass through
+`reduce`: step the numerator 5 → 6, hear it, U restores 5 with the cursor still
+on it, and five steps leave the cursor on the same node. `review-34` legend
+guard updated to 20 chips with both new keys mapped through `shortcutForEvent`.
+Full run: 143 files / 1142 tests passing; `npm run build` succeeds (151.79 kB
+JS / 48.64 kB gzip); gate: coldMs 66, desktop 0, narrow 0, visibleEditing 0,
+nav true, no page errors, no external requests, no axe findings. Not measured:
+whether a teacher prefers one-unit steps over typing a target value, and real
+screen-reader delivery of the step announcement (A13 stays PARTIAL).
+
+Next priority: A20 (offline reload with the service worker). Follow-up idea:
+Shift+`=` / Shift+`-` for a ten-unit step once the one-unit step has been tried
+with a real author.

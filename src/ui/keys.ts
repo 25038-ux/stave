@@ -37,6 +37,8 @@ export type Shortcut =
   | "remove-part"
   | "move-earlier"
   | "move-later"
+  | "nudge-up"
+  | "nudge-down"
   | "undo"
   | "redo"
   | "new-document"
@@ -350,6 +352,18 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
       return "move-earlier";
     case ".":
       return "move-later";
+    // Pass 155: = and - step the selected number by one and go through the same
+    // value reducer as the field, so exploring a coefficient does not cost F,
+    // a full retype, Enter, Escape and G per trial. The shifted spellings (+
+    // and _) are the same physical keys. Like Delete and the reorder keys, both
+    // edit the document, so the router below only lets them act while focus is
+    // on the equation surface; a text field keeps its own - and =.
+    case "=":
+    case "+":
+      return "nudge-up";
+    case "-":
+    case "_":
+      return "nudge-down";
     default:
       return null;
   }

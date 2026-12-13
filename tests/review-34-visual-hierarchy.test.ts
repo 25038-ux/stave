@@ -84,6 +84,10 @@ describe("visible keyboard affordance beside the hero", () => {
       // Pass 122: reorder the selected part among its siblings.
       ",": "move-earlier",
       ".": "move-later",
+      // Pass 155: step the selected number by one; both chips are allowed
+      // because the router really returns nudge-up / nudge-down for them.
+      "=": "nudge-up",
+      "-": "nudge-down",
       W: "read-equation",
       // Pass 50: L reads only the selected subtree; the legend chip is allowed
       // because the handler really performs "read-part" (checked in the loop).
@@ -116,8 +120,8 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    // 18 chips since Pass 149 added K (find a part), each mapped above.
-    expect(keys.length).toBe(18);
+    // 20 chips since Pass 155 added = and - (step a value), each mapped above.
+    expect(keys.length).toBe(20);
     expect(legend).not.toMatch(/aria-live/);
   });
 });
