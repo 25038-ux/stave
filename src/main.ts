@@ -65,7 +65,7 @@ import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase } from "./ui/landmark";
 import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
-import { markSelection, renderMath } from "./ui/math";
+import { markSelection, renderMath, syncActiveDescendant } from "./ui/math";
 import { Presenter } from "./ui/present";
 import { SPEECH_SPEED } from "./core/speech";
 import {
@@ -906,9 +906,13 @@ function bootStudentWindow(): void {
     expression.replaceChildren(
       renderMath(state.tree, {
         selectedId,
+        idPrefix: "expr",
         onSelect: (id) => apply({ type: "select", nodeId: id }),
       }),
     );
+    // Review 81: the focusable group owns the virtual cursor, so it points at
+    // the selected node. Chromium does not expose aria-current on these nodes.
+    syncActiveDescendant(expression, selectedId);
     // Pass 77: the caption pair comes from one tested helper. A blank document
     // must not inherit the demo's expression string from the graph fallback.
     const caption = equationCaption({

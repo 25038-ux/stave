@@ -22,6 +22,12 @@ export type MathRenderOptions = {
   selectedId?: string;
   /** Instructor mirror renders without interactive affordances. */
   readOnly?: boolean;
+  /**
+   * Stable prefix for the per-node DOM ids that `aria-activedescendant` points
+   * at. The inline surface passes a fixed value so re-rendering the same tree
+   * reuses the same ids and does not churn the attribute under a screen reader.
+   */
+  idPrefix?: string;
   onSelect?: (id: string) => void;
 };
 
@@ -123,6 +129,46 @@ function renderNode(tree: StaveTree, node: Node, options: MathRenderOptions): HT
   return el;
 }
 
+/**
+ * Review 81: the cursor is the whole product, and it was invisible to assistive
+ * technology. Each node carried `aria-current="true"`, but a measured CDP
+ * Accessibility.getFullAXTree dump of the selected node returned
+ * `{"role":"generic","name":"row","props":[]}` — Chromium does not expose
+ * `aria-current` on generic/group/note/math nodes, so the state never reached
+ * the tree. The surface is a focusable `role="group"` whose arrows move a
+ * virtual cursor, which is exactly what `aria-activedescendant` is for: it is
+ * exposed (`activedescendant` property) and it keeps the single Tab stop, so no
+ * node becomes an interactive control. Ids must be unique: the inline surface
+ * and the instructor mirror render the same node ids twice.
+ */
+let surfaceSeq = 0;
+
+function assignNodeIds(host: HTMLElement, prefix?: string): void {
+  const stable = prefix ?? `math-s${(surfaceSeq += 1)}`;
+  const nodes = Array.from(host.querySelectorAll<HTMLElement>("[data-node-id]"));
+  nodes.forEach((el, index) => {
+    // Document order, so re-rendering an unchanged tree keeps the same values.
+    el.id = `${stable}-n${index}`;
+  });
+}
+
+/**
+ * Points the focusable surface at the node the cursor is on. `owner` is the
+ * element that holds focus and `role="group"` — for the inline editor that is
+ * the `#expression` wrapper, which is not the rendered `.math-surface` itself,
+ * so the search runs over the whole owner subtree.
+ */
+export function syncActiveDescendant(owner: HTMLElement, selectedId?: string): void {
+  const nodes = Array.from(owner.querySelectorAll<HTMLElement>("[data-node-id]"));
+  const target = selectedId ? nodes.find((el) => el.dataset.nodeId === selectedId) : undefined;
+  // An id that is not in the tree would make `aria-activedescendant` a dangling
+  // reference (axe `aria-valid-attr-value`), so it is simply absent instead.
+  const next = target?.id ?? "";
+  if ((owner.getAttribute("aria-activedescendant") ?? "") === next) return;
+  if (next) owner.setAttribute("aria-activedescendant", next);
+  else owner.removeAttribute("aria-activedescendant");
+}
+
 /** Renders a whole tree into a fresh element. */
 export function renderMath(tree: StaveTree, options: MathRenderOptions = {}): HTMLElement {
   const root = tree.nodes[tree.root];
@@ -131,6 +177,7 @@ export function renderMath(tree: StaveTree, options: MathRenderOptions = {}): HT
   host.setAttribute("role", "group");
   host.setAttribute("aria-label", options.readOnly ? "Read-only structure mirror" : "Structure editor");
   if (root) host.append(renderNode(tree, root, options));
+  assignNodeIds(host, options.idPrefix);
   if (options.onSelect && options.readOnly !== true) {
     host.addEventListener("click", (event) => {
       const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-node-id]");
@@ -148,17 +195,26 @@ export function renderMath(tree: StaveTree, options: MathRenderOptions = {}): HT
  * comparing `data-node-id`, not by interpolating a selector, so no id needs CSS
  * escaping; an id that is no longer in the tree simply clears the old mark.
  */
-export function markSelection(host: HTMLElement, selectedId: string): void {
+export function markSelection(
+  host: HTMLElement,
+  selectedId: string,
+  options: { readOnly?: boolean } = {},
+): void {
   const nodes = Array.from(host.querySelectorAll<HTMLElement>("[data-node-id]"));
-  if (nodes.some((el) => el.dataset.selected === "true" && el.dataset.nodeId === selectedId)) {
+  // The mirror is not focusable and never activated, so it gets the visual mark
+  // only; a focusable surface also moves its `aria-activedescendant`.
+  const readOnly = options.readOnly === true || host.className.includes("math-readonly");
+  if (!readOnly) syncActiveDescendant(host, selectedId);
+  const marked = nodes.filter((el) => el.dataset.selected === "true");
+  const target = nodes.find((el) => el.dataset.nodeId === selectedId);
+  const alreadyMarked = target ? marked.length === 1 && marked[0] === target : marked.length === 0;
+  if (alreadyMarked) {
     return;
   }
-  for (const el of nodes) {
-    if (el.dataset.selected !== "true") continue;
+  for (const el of marked) {
     delete el.dataset.selected;
     el.removeAttribute("aria-current");
   }
-  const target = nodes.find((el) => el.dataset.nodeId === selectedId);
   if (target) {
     target.dataset.selected = "true";
     target.setAttribute("aria-current", "true");
