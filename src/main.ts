@@ -62,7 +62,7 @@ import {
   stepNamedPoint,
   traceTarget,
 } from "./ui/graph";
-import { pointStructure, summarizeQuadratic } from "./ui/summary";
+import { appendGraphFrame, graphFrame, pointStructure, summarizeQuadratic } from "./ui/summary";
 import { GraphChangeWatch } from "./ui/graph-change";
 import {
   PROBE_EMPTY,
@@ -674,7 +674,9 @@ function bootStudentWindow(): void {
     const summary = model.coefficients
       ? summarizeQuadratic(model.coefficients).readout
       : "Piecewise example: no single quadratic shape. Press T for exact branch values.";
-    el("graph-summary").textContent = fallback ? `${fallback} ${summary}` : summary;
+    const frame = graphFrame(model.viewport);
+    const summaryText = frame ? `${summary} · ${frame.readout}` : summary;
+    el("graph-summary").textContent = fallback ? `${fallback} ${summaryText}` : summaryText;
     el("graph-caption").textContent = `${fallback ? `${fallback} ` : ""}${model.expression}. Named points: ${model.coordinateRows
       .map((row) => `${row.label.toLowerCase()} (${formatExact(row.x)}, ${formatExact(row.y)})`)
       .join("; ")}.`;
@@ -1622,7 +1624,10 @@ function bootStudentWindow(): void {
       announce("The equation is empty, so there is no graph shape to describe yet.");
       return;
     }
-    const summary = summarizeQuadratic(graphModel.coefficients ?? QUADRATIC_DEMO.coefficients);
+    const summary = appendGraphFrame(
+      summarizeQuadratic(graphModel.coefficients ?? QUADRATIC_DEMO.coefficients),
+      graphModel.viewport,
+    );
     const fallback = graphFallbackNotice();
     el("graph-summary").textContent = fallback ? `${fallback} ${summary.readout}` : summary.readout;
     status.textContent = fallback ? "Demo graph shape spoken: not your equation." : "Graph shape summary spoken.";

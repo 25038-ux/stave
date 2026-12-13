@@ -1,5 +1,6 @@
 import type { QuadraticCoefficients } from "./graph";
 import { formatQuadratic, showValue, speakValue } from "./view";
+import type { Viewport } from "./view";
 import { vertexOf } from "./graph";
 
 /**
@@ -224,4 +225,73 @@ export function pointStructure(
     speech: `${sentence[0].toUpperCase()}${sentence.slice(1)}.`,
     readout: sentence,
   };
+}
+
+/**
+ * Pass 200 (feature discovery): the window the picture is drawn in.
+ *
+ * Measured before this change: G said what the curve does, S named one point,
+ * and T listed the named points, but no channel said *where in the picture* any
+ * of it sits. The frame is not fixed: `buildGraphModel` samples x over
+ * vertex ± max(2, |vertex.x| + 2) and `viewportFor` then pads the data by 6%, so
+ * the drawn extent depends on the curve. Two consequences a blind reader could
+ * not hear: how far left and right the sweep (P) actually went, and whether the
+ * axes are even on screen at all - `axisPositions` hides a zero axis that falls
+ * outside the frame, so "y intercept 6" can be spoken about a picture whose
+ * y-axis is not drawn.
+ *
+ * This helper states the four bounds in the same `speakValue`/`showValue`
+ * wording as every other read-out, plus which side of the picture a missing
+ * axis lies on. It derives only from the viewport the renderer uses, so the
+ * sentence cannot drift from the drawing. Rounded bounds are flagged "about",
+ * exactly like a rounded coordinate; nothing here measures the curve again.
+ */
+export type GraphFrame = {
+  /** Spoken sentence about the drawn window. */
+  speech: string;
+  /** Compact visible fragment, in the style of the summary read-out. */
+  readout: string;
+};
+
+export function graphFrame(viewport: Viewport): GraphFrame | null {
+  const { xMin, xMax, yMin, yMax } = viewport;
+  if (![xMin, xMax, yMin, yMax].every((value) => Number.isFinite(value))) return null;
+  // An inverted window is not a frame any renderer can draw, so no claim is
+  // made rather than a sentence with its bounds swapped.
+  if (xMin > xMax || yMin > yMax) return null;
+  const axisX = xMin > 0 ? "left" : xMax < 0 ? "right" : null;
+  const axisY = yMin > 0 ? "below" : yMax < 0 ? "above" : null;
+  const axisSpeech: string[] = [];
+  const axisReadout: string[] = [];
+  if (axisX) {
+    axisSpeech.push(`The y-axis is ${axisX} of the picture.`);
+    axisReadout.push(`y-axis ${axisX} of frame`);
+  }
+  if (axisY) {
+    axisSpeech.push(`The x-axis is ${axisY} the picture.`);
+    axisReadout.push(`x-axis ${axisY} frame`);
+  }
+  return {
+    speech:
+      `The picture is drawn from x equals ${speakValue(xMin)} to x equals ${speakValue(xMax)}, ` +
+      `and from y equals ${speakValue(yMin)} to y equals ${speakValue(yMax)}. ` +
+      (axisSpeech.length ? axisSpeech.join(" ") : "The origin is inside the picture."),
+    readout:
+      `window x ${showValue(xMin)} to ${showValue(xMax)}, y ${showValue(yMin)} to ${showValue(yMax)}` +
+      (axisReadout.length ? ` · ${axisReadout.join(", ")}` : ""),
+  };
+}
+
+/**
+ * Adds the drawn window to an existing spoken/visible graph summary without
+ * touching the summary itself. A malformed viewport returns the summary
+ * unchanged, so a bad frame can never cost a reader the shape sentence.
+ */
+export function appendGraphFrame<T extends { speech: string; readout: string }>(
+  summary: T,
+  viewport: Viewport,
+): T {
+  const frame = graphFrame(viewport);
+  if (!frame) return summary;
+  return { ...summary, speech: `${summary.speech} ${frame.speech}`, readout: `${summary.readout} · ${frame.readout}` };
 }
