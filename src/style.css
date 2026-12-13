@@ -473,7 +473,11 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.9rem;
+  /* Pass 147: the wrap gap pays for the live register name beside V. At 0.9rem
+     the V chip grew and pushed "? all keys" onto a third line at 1280 (legend
+     66 -> 92 px); at 0.6rem the register name fits without adding a line at
+     1280 and the 320 px legend drops from 7 lines to 6 (199 -> 164 px). */
+  gap: 0.25rem 0.6rem;
   margin: 0 0 0.9rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--hairline);
@@ -493,6 +497,21 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+}
+
+/*
+ * Pass 147: the V chip teaches a key that changes the speech register, but the
+ * register itself only appeared as a radio group far below the equation and as
+ * a transient status line (measured: #status top 5501 px at 320 px wide). With
+ * announcements off, or with the sound off, nothing in the panel showed which
+ * register was active. The current name sits next to the key that changes it,
+ * in the structural teal so it reads as live state rather than another label.
+ * It is plain text: no tab stop and no live region of its own, so the
+ * announcement path for V is unchanged.
+ */
+.key-legend-state {
+  color: var(--structure);
+  font-variant-numeric: tabular-nums;
 }
 
 kbd {

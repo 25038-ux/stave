@@ -860,6 +860,11 @@ function bootStudentWindow(): void {
     );
     el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
     el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
+    // Pass 147: the key legend carries the active register beside the V chip,
+    // so the one setting that changes what the equation sounds like is visible
+    // in the panel without scrolling to the radio group, and it keeps telling
+    // the truth when V or the radio changes it.
+    setTextIfChanged(el("register-name"), state.settings.register);
   }
 
   /** The visible and spoken label for one speed multiplier. */
