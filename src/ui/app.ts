@@ -3,6 +3,7 @@ import { createCursor, focusNode, moveCursor, scanOperand } from "../core/cursor
 import type { CursorCommand, OperandDirection } from "../core/cursor";
 import {
   buildBlank,
+  buildChemistryExample,
   buildQuadratic,
   findNode,
   insertChild,
@@ -65,6 +66,7 @@ export type AppAction =
   | { type: "settings"; patch: Partial<Settings> }
   | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
   | { type: "new-document"; pack?: PackId }
+  | { type: "load-example"; example: "chemistry" }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
@@ -764,6 +766,33 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         text,
         cursor.nodeId,
         hapticClassFor(tree, cursor.nodeId),
+      );
+    }
+    case "load-example": {
+      // Feature discovery (Pass 98): the chemistry lexicon had an empty start
+      // (C) and the algebra demo, but no document in its own vocabulary. A
+      // student who picked Chemistry still had to author a whole reaction
+      // before charge or atom-balance feedback could say anything. This loads
+      // 2H2 + O2 -> 2H2O from the fixture in core/tree.ts: same node kinds,
+      // same validation, undoable like every other whole-document change.
+      const tree = buildChemistryExample();
+      const cursor = createCursor(tree);
+      const text =
+        "Chemistry example loaded: 2 H 2 plus O 2 yields 2 H 2 O, which is already atom-balanced. Press W to read the whole equation or U to undo.";
+      return transition(
+        {
+          ...state,
+          tree,
+          cursor,
+          pack: "chem",
+          ...remember(state, "loaded the chemistry example", {
+            pack: state.pack,
+            settings: state.settings,
+          }),
+        },
+        text,
+        cursor.nodeId,
+        null,
       );
     }
     case "new-document": {

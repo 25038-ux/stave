@@ -357,6 +357,32 @@ export function buildQuadratic(): StaveTree {
 }
 
 /**
+ * Fixture: 2H2 + O2 -> 2H2O, the balanced reaction the chemistry pack and the
+ * demo script both name. Written with the editor's own vocabulary (a
+ * coefficient inside the term's value, one Sub node per subscript, one Arrow
+ * between the sides), so nothing here is a new node kind.
+ *
+ * Why a fixture: the only shipped document is the quadratic, and the chemistry
+ * on-ramp was "press C for an empty row". A student who chose the chemistry
+ * lexicon then had to assemble nine nodes before any chemistry feedback could
+ * fire, and a visitor could not see the pack do its one distinctive thing
+ * without authoring a whole reaction first. Loading this document is undoable.
+ */
+export function buildChemistryExample(): StaveTree {
+  let tree = createTree({ id: "chem", kind: "Row", pack: "chem", meta: { label: "chemistry-example" } });
+  tree = insertChild(tree, "chem", { id: "chem-h2", kind: "Term", pack: "chem", value: "2H" });
+  tree = insertChild(tree, "chem-h2", { id: "chem-h2-sub", kind: "Sub", pack: "chem", value: "2" });
+  tree = insertChild(tree, "chem", { id: "chem-plus", kind: "Op", pack: "chem", value: "+" });
+  tree = insertChild(tree, "chem", { id: "chem-o2", kind: "Term", pack: "chem", value: "O" });
+  tree = insertChild(tree, "chem-o2", { id: "chem-o2-sub", kind: "Sub", pack: "chem", value: "2" });
+  tree = insertChild(tree, "chem", { id: "chem-arrow", kind: "Arrow", pack: "chem", value: "->" });
+  tree = insertChild(tree, "chem", { id: "chem-water", kind: "Term", pack: "chem", value: "2H" });
+  tree = insertChild(tree, "chem-water", { id: "chem-water-sub", kind: "Sub", pack: "chem", value: "2" });
+  tree = insertChild(tree, "chem", { id: "chem-water-o", kind: "Term", pack: "chem", value: "O" });
+  return tree;
+}
+
+/**
  * Empty authoring start: one root Row and nothing else, in the chosen lexicon.
  * "Reset" restores the quadratic demo, which is useful for a talk but useless
  * for authoring a chemistry or mechanics document: before this, a student had

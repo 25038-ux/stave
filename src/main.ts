@@ -1460,6 +1460,25 @@ function bootStudentWindow(): void {
     status.textContent = "Empty equation ready. Insert a term or palette symbol; U undoes this.";
   }
 
+  /**
+   * Feature discovery (Pass 98): the chemistry lexicon was reachable but had no
+   * example of its own. The button (and the reducer action behind it) loads a
+   * balanced reaction so the pack's feedback has something to talk about on the
+   * first click. Every other panel state reset here mirrors startNewDocument,
+   * because the graph is about to describe a different document.
+   */
+  function loadChemistryExample(): void {
+    cancelSweep();
+    piecewiseMode = false;
+    scrubIndex = 0;
+    namedPointLabel = null;
+    const piecewiseButton = el<HTMLButtonElement>("piecewise-button");
+    piecewiseButton.textContent = "Piecewise example";
+    piecewiseButton.setAttribute("aria-pressed", "false");
+    expression.focus({ preventScroll: true });
+    apply({ type: "load-example", example: "chemistry" });
+  }
+
   // Digit shortcuts carry the palette position the key addressed; every other
   // command ignores it, so the handler keeps its single-argument call shape.
   let digitSlot: number | null = null;
@@ -1760,6 +1779,7 @@ function bootStudentWindow(): void {
   });
   helpDialog.addEventListener("close", returnHelpFocus);
   el("new-button").addEventListener("click", startNewDocument);
+  el("chemistry-example-button").addEventListener("click", loadChemistryExample);
   el("reset-button").addEventListener("click", () => {
     cancelSweep();
     const fresh = resetState(store);
