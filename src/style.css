@@ -1218,6 +1218,20 @@ html[data-reduced-motion="true"] *::after {
   }
 
   /*
+   * Pass 123: `.field-row` is a column at this breakpoint, so the desktop
+   * `flex: 1 1 10rem` basis on the value input resolves on the BLOCK axis.
+   * Measured in headless Chromium against the pre-change build at 320 px:
+   * `#value-input` was 160 px tall (computed `flex: 1 1 160px`) instead of the
+   * 42 px it measured at 481 px, where the row is still horizontal. A
+   * one-line field drew as a tall empty box that pushed Commit, Insert and the
+   * whole palette below it. Width is already 100% here, so drop the flex
+   * sizing back to the content box and keep the normal 2.6rem field height.
+   */
+  .field-row input[type="text"] {
+    flex: 0 0 auto;
+  }
+
+  /*
    * Pass 99: 8vw gave 25.6 px at 320 px, smaller than the 28 px brand and only
    * ~1.6x the body text, so the hero read as one more block of chrome. 10vw
    * gives 32 px at 320 px (the brand is 24 px here) and still leaves the row
