@@ -68,7 +68,7 @@ import {
 import type { ProbeResult } from "./ui/evaluate";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase } from "./ui/landmark";
-import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
+import { paletteShortcut, symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { markSelection, renderMath, syncActiveDescendant } from "./ui/math";
 import { Presenter } from "./ui/present";
@@ -657,7 +657,7 @@ function bootStudentWindow(): void {
   function renderPalette(): void {
     const symbols: PaletteSymbol[] = symbolsFor(state.pack);
     // The digit shortcut is only discoverable if the order it walks is printed.
-    el("palette-hint").textContent = `Press 1 to 9 for the symbol in that position, 0 for the tenth. ${symbols.length} symbols in this lexicon.`;
+    el("palette-hint").textContent = `Press 1 to 9 for the symbol in that position, 0 for the tenth; each of those ten buttons names its key. ${symbols.length} symbols in this lexicon${symbols.length > 10 ? ", so the rest are reached with Tab" : ""}.`;
     // Rebuilding the palette on every render destroyed whichever button the
     // keyboard was on, so focus fell back to <body> and the next Tab restarted
     // at the first symbol (pass 76). Remember the slot and restore it.
@@ -665,7 +665,8 @@ function bootStudentWindow(): void {
       document.activeElement as Element,
     );
     palette.replaceChildren(
-      ...symbols.map((symbol) => {
+      ...symbols.map((symbol, index) => {
+        const key = paletteShortcut(index);
         const button = document.createElement("button");
         button.type = "button";
         button.title = `${symbol.speech} (${symbol.kind})`;
@@ -681,7 +682,23 @@ function bootStudentWindow(): void {
         const kind = document.createElement("span");
         kind.className = "visually-hidden";
         kind.textContent = `, ${symbol.kind}`;
-        button.append(token, speech, kind);
+        // Pass 131: the digit mapping used to exist only in the hint and in the
+        // visual order, so a screen-reader user had to count chips to learn it.
+        // The badge prints the key; the hidden suffix appends it to the button's
+        // accessible name. Both are absent past the tenth slot, where no digit
+        // exists, instead of implying a key that would insert nothing.
+        if (key) {
+          const badge = document.createElement("span");
+          badge.className = "palette-slot";
+          badge.textContent = key;
+          badge.setAttribute("aria-hidden", "true");
+          const shortcut = document.createElement("span");
+          shortcut.className = "visually-hidden";
+          shortcut.textContent = `, shortcut ${key}`;
+          button.append(badge, token, speech, kind, shortcut);
+        } else {
+          button.append(token, speech, kind);
+        }
         button.addEventListener("click", () => {
           apply({ type: "insert", kind: symbol.kind, value: symbol.token, pack: state.pack });
         });

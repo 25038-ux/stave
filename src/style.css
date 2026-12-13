@@ -663,6 +663,20 @@ select:focus {
   letter-spacing: 0.02em;
 }
 
+/* Pass 131: the digit that inserts this chip, printed so the 1-0 shortcut can
+   be read off the palette instead of counted. --ink-dim keeps the 11 px key
+   above 4.5:1 on the chip fill; it is information, not decoration. */
+.palette-slot {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding-right: 0.35rem;
+  border-right: 1px solid rgba(34, 224, 200, 0.35);
+  color: var(--ink-dim);
+  font-family: var(--sans);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Graph and sonification */
 
 .graph-figure {

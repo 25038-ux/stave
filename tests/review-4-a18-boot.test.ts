@@ -321,6 +321,33 @@ describe("review-4 A18: student boot", () => {
     expect((byId.get("status") as StubElement).textContent).toMatch(/Quadratic demo loaded/);
   });
 
+  it("prints and names the digit of every palette slot that has one", async () => {
+    // review-131: the 1-9 then 0 mapping was only a position rule in the hint,
+    // so the shipped shell must now make it readable and hearable per button.
+    const { byId } = await boot();
+    const buttons = (byId.get("palette") as StubElement).children;
+    expect(buttons.length).toBe(17); // algebra lexicon
+    const digits = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+    buttons.forEach((child, index) => {
+      const button = child as StubElement;
+      const badge = button.children
+        .filter((node): node is StubElement => node instanceof StubElement)
+        .find((node) => node.className === "palette-slot");
+      const suffix = button.descendants().find(
+        (node) => node.className === "visually-hidden" && /, shortcut/.test(node.textContent),
+      );
+      if (index < 10) {
+        expect(badge?.textContent, `slot ${index + 1} badge`).toBe(digits[index]);
+        expect(badge?.attributes["aria-hidden"]).toBe("true");
+        expect(suffix?.textContent, `slot ${index + 1} name`).toBe(`, shortcut ${digits[index]}`);
+      } else {
+        expect(badge, `slot ${index + 1} must not claim a digit`).toBeUndefined();
+        expect(suffix, `slot ${index + 1} must not announce a digit`).toBeUndefined();
+      }
+    });
+    expect((byId.get("palette-hint") as StubElement).textContent).toContain("names its key");
+  });
+
   it("names the quadrant or axis of the scrubbed point in the visible read-out", async () => {
     // review-16 / F003-1: the same boot path that ships in dist/ must put the
     // axis-relative location in the <output>, not only in derived unit data.

@@ -99,3 +99,15 @@ export function symbolAtSlot(pack: PackId, slot: number): PaletteSymbol | null {
   if (!Number.isInteger(slot) || slot < 1) return null;
   return PALETTES[pack]?.symbols[slot - 1] ?? null;
 }
+
+/**
+ * The digit key that addresses a palette slot, or null when the slot has none.
+ * `index` is zero-based, matching `symbols` order; the tenth slot is `0`.
+ * Kept here beside `symbolAtSlot` so the printed badge, the spoken button name
+ * and the key handler cannot drift apart: `quickSymbolSlot` maps these same
+ * keys back to the one-based slot.
+ */
+export function paletteShortcut(index: number): string | null {
+  if (!Number.isInteger(index) || index < 0 || index > 9) return null;
+  return index === 9 ? "0" : String(index + 1);
+}
