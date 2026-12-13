@@ -261,6 +261,23 @@ export function nearestSampleIndex(points: GraphPoint[], x: number): number {
   return best;
 }
 
+/**
+ * Pass 125: pointer picking on the plotted curve. A pointer lands between
+ * samples, so the nearest sample index sets the slider position; a pointer
+ * within half a sample of an exact named point parks on that point instead, so
+ * pointing at a root keeps its written value (2, not 2.05) and the exact table
+ * and the spoken value cannot disagree.
+ */
+export function pickGraphSample(
+  points: GraphPoint[],
+  rows: CoordinateRow[],
+  x: number,
+): { index: number; row: CoordinateRow | null } {
+  const step = points.length > 1 ? Math.abs(points[1].x - points[0].x) : 0;
+  const row = rows.find((entry) => Math.abs(entry.x - x) <= step / 2) ?? null;
+  return { index: nearestSampleIndex(points, row ? row.x : x), row };
+}
+
 export type NamedPointStep = {
   row: CoordinateRow;
   /** Zero-based position in the coordinate-table order. */

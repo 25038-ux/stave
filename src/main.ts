@@ -27,6 +27,7 @@ import {
   mirrorSnapshotModel,
   projectPoint,
   seriesPath,
+  xAtPlotPixel,
 } from "./ui/view";
 import type {
   CoordinateTableRow,
@@ -52,6 +53,7 @@ import {
   graphRegion,
   isBlankEquation,
   nearestSampleIndex,
+  pickGraphSample,
   stepNamedPoint,
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
@@ -2157,6 +2159,44 @@ function bootStudentWindow(): void {
     updateMarker();
   });
   scrub.addEventListener("change", speakCurrentPoint);
+
+  /**
+   * Pass 125: pointing at the curve names the sample under the pointer. Until
+   * now the graph could only be inspected by dragging the scrub slider or by
+   * the arrow keys, so a sighted colleague looking at a shape had no way to ask
+   * "what is this point" without hunting for the slider handle. The click only
+   * moves the existing scrub position and then reuses speakCurrentPoint(), so
+   * there is exactly one announcement path (A1) and no second readout to drift.
+   * A click within half a sample of an exact landmark parks on that landmark, so
+   * pointing at a root still speaks x equals 2 and not x equals 2.05.
+   */
+  const graphSvg = el("graph") as unknown as SVGSVGElement;
+  graphSvg.addEventListener("click", (event) => {
+    if (equationIsEmpty()) {
+      announce("The equation is empty, so there is no graph point yet. Insert a term to begin.");
+      return;
+    }
+    if (graphModel.points.length === 0) {
+      announce("This graph has no plotted points to point at yet.");
+      return;
+    }
+    const rect = graphSvg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    // The viewBox is fixed and the CSS width is fluid, so client pixels have to
+    // be scaled back into viewBox units before the inverse projection.
+    const localX = ((event.clientX - rect.left) / rect.width) * graphModel.size.width;
+    const x = xAtPlotPixel(localX, graphModel.viewport, graphModel.size);
+    if (sweepPlaying) {
+      cancelSweep();
+      status.textContent = "Sweep stopped for pointing. Point at the curve to hear a point.";
+    }
+    const picked = pickGraphSample(graphModel.points, graphModel.coordinateRows, x);
+    namedPointLabel = picked.row ? picked.row.label : null;
+    if (picked.index >= 0) scrubIndex = picked.index;
+    updateMarker();
+    scrub.focus();
+    speakCurrentPoint();
+  });
 
   el("help-body").replaceChildren(
     ...helpRows().map((row) => {

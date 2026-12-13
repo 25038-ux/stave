@@ -177,6 +177,22 @@ export function equationCaption(input: {
 }
 
 export type Viewport = { xMin: number; xMax: number; yMin: number; yMax: number };
+
+/**
+ * Pass 125: the exact inverse of projectPoint's horizontal axis, so a pointer
+ * on the plotted curve can be turned back into the data x under it. Out-of-plot
+ * clicks clamp to the viewport edges; a click in the padding therefore names the
+ * first or last visible x instead of a value the curve never shows.
+ */
+export function xAtPlotPixel(px: number, viewport: Viewport, size: Size): number {
+  const padding = size.padding ?? 24;
+  const innerWidth = Math.max(1, size.width - padding * 2);
+  const spanX = viewport.xMax - viewport.xMin || 1;
+  const raw = viewport.xMin + ((px - padding) / innerWidth) * spanX;
+  if (!Number.isFinite(raw)) return viewport.xMin;
+  return Math.min(viewport.xMax, Math.max(viewport.xMin, raw));
+}
+
 export type Size = { width: number; height: number; padding?: number };
 
 /** Padded viewport; flat or empty data expands to a usable 2-unit box. */

@@ -259,6 +259,7 @@ export function helpRows(): HelpRow[] {
     { keys: "T", action: "Jump to the exact coordinate table" },
     { keys: "J", action: "Open the panel list, then press the number printed beside a panel to go there: 1 equation surface, 2 graph and playback, 3 export, 4 exact coordinates, 5 reading and feedback, 6 instructor mirror. Any panel is two keys from the equation surface (the graph's Play button measured 38 Tab presses); Escape closes the list and returns focus where it was" },
     { keys: "?", action: "Open or close this help panel" },
+    { keys: "Click or tap the curve", action: "Hear the graph sample under the pointer and park the marker on it, then focus the scrub slider so the arrow keys continue one sample from there; a click within half a sample of a root, the vertex or the y intercept names that exact landmark, and pointing stops a running sweep" },
     { keys: "Space (in graph controls)", action: "Play or stop the sweep; arrowing scrubs points" },
   ];
 }

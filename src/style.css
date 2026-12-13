@@ -671,6 +671,9 @@ select:focus {
   display: block;
   width: 100%;
   height: auto;
+  /* Pass 125: the plot answers a click with the sample under the pointer, so it
+     advertises that affordance instead of the default arrow cursor. */
+  cursor: crosshair;
   background: rgba(8, 9, 11, 0.55);
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
