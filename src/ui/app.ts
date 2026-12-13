@@ -761,6 +761,20 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           hapticClassFor(state.tree, targetId),
         );
       }
+      // Pass 127: the value field could blank an operand the removal path
+      // refuses to remove. Measured: select the denominator of the quadratic's
+      // fraction and commit an empty value; the export read
+      // `x^{2}-x\frac{5}{}+6=0` while validation reported "No issues to fix",
+      // so E had nothing to jump to and the empty slot shipped silently.
+      const requiredSlot = trimmed ? null : operandSlot(state.tree, targetId);
+      if (requiredSlot) {
+        return transition(
+          state,
+          `The ${requiredSlot.slot} is required in a ${requiredSlot.parentLabel}, so its value was not cleared. It is still ${previous}. Type a new value, or press Escape to select the whole ${requiredSlot.parentLabel} and remove that.`,
+          targetId,
+          "error",
+        );
+      }
       if (trimmed) updated.value = trimmed;
       else delete updated.value;
       const tree = { ...state.tree, nodes: { ...state.tree.nodes, [targetId]: updated } };

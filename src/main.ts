@@ -1963,7 +1963,15 @@ function bootStudentWindow(): void {
 
   valueForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    apply({ type: "set-value", value: valueInput.value });
+    const committed = valueInput.value;
+    apply({ type: "set-value", value: committed });
+    // Pass 127: an empty commit on a required fraction operand is refused, so
+    // the field must not stay blank while the document still holds the old
+    // value. Only an empty commit can be refused, so resync under that test.
+    if (!committed.trim()) {
+      const held = state.tree.nodes[state.cursor.nodeId]?.value ?? "";
+      if (valueInput.value !== held) valueInput.value = held;
+    }
     // A pointer press on the Commit button focuses the button, so the next
     // Escape would be read as a structural shortcut and level the cursor up
     // (the demo's 1:13 beat then edits the fraction instead of the numerator).
