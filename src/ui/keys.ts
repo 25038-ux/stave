@@ -19,6 +19,7 @@ export type Shortcut =
   | "previous-named-point"
   | "speak-coordinates"
   | "graph-summary"
+  | "graph-change"
   | "play-graph"
   | "zero-line-sweep"
   | "stop-audio"
@@ -191,6 +192,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "g":
     case "G":
       return "graph-summary";
+    // D answers what changed since the last time D (or a fresh graph) was read.
+    case "d":
+    case "D":
+      return "graph-change";
     case "p":
     case "P":
       return "play-graph";

@@ -64,6 +64,7 @@
             <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
             <span class="key-legend-item"><kbd>U</kbd> undo</span>
             <span class="key-legend-item"><kbd>W</kbd> read</span>
+            <span class="key-legend-item"><kbd>D</kbd> changes</span>
             <span class="key-legend-item"><kbd>?</kbd> all keys</span>
           </p>
 
@@ -133,6 +134,7 @@
               <g id="graph-marker" aria-hidden="true"></g>
             </svg>
             <p id="graph-summary" class="hint" aria-live="off"></p>
+            <p id="graph-change" class="hint" aria-live="off"></p>
             <figcaption id="graph-caption" class="hint"></figcaption>
           </figure>
 
@@ -152,6 +154,14 @@
             <button id="stop-button" type="button" class="button">Stop</button>
             <button id="coords-button" type="button" class="button">Speak coordinates</button>
             <button id="summary-button" type="button" class="button">Describe graph</button>
+            <button
+              id="graph-change-button"
+              type="button"
+              class="button"
+              title="What moved since the last check (D)"
+            >
+              What changed
+            </button>
             <button id="vertex-cue-button" type="button" class="button">Vertex cue</button>
             <button
               id="piecewise-button"

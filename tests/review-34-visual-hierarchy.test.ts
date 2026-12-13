@@ -67,6 +67,9 @@ describe("visible keyboard affordance beside the hero", () => {
       Tab: "tab",
       U: "undo",
       W: "read-equation",
+      // Pass 47 added the "what changed" reading; the chip stays only because
+      // D really performs it (verified by the loop below).
+      D: "graph-change",
       "?": "help",
     };
     expect(keys).toEqual(Object.keys(expected));
@@ -87,7 +90,7 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    expect(keys.length).toBe(9);
+    expect(keys.length).toBe(10);
     expect(legend).not.toMatch(/aria-live/);
   });
 });

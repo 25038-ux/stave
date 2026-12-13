@@ -48,6 +48,7 @@ import {
   stepNamedPoint,
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
+import { GraphChangeWatch } from "./ui/graph-change";
 import { PROBE_EMPTY, PROBE_PIECEWISE, parseProbeX, probeQuadratic } from "./ui/evaluate";
 import type { ProbeResult } from "./ui/evaluate";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
@@ -229,6 +230,9 @@ function bootStudentWindow(): void {
     settings: loaded?.settings,
   });
   let graphModel: DrawableModel = buildGraphModel(state.tree);
+  // Pass 47: remembers the curve the author was last told about, so D can
+  // report what moved instead of re-reading the whole shape.
+  const changeWatch = new GraphChangeWatch(graphModel.coefficients ?? null);
   let scrubIndex = 0;
   /**
    * F900-1: label of the exact named point the marker is parked on, or null
@@ -782,6 +786,10 @@ function bootStudentWindow(): void {
     graphModel = piecewiseMode
       ? piecewiseGraphModel(PIECEWISE_DEMO)
       : buildGraphModel(state.tree);
+    // A blank equation and the piecewise example have no quadratic landmarks to
+    // compare: the next D explains the command instead of inventing a diff.
+    // This also covers C, U/Y back to an empty document and the reset button.
+    if (piecewiseMode || equationIsEmpty()) changeWatch.reset(null);
     const selectedId = state.cursor.nodeId;
     const selected = findNode(state.tree, selectedId);
 
@@ -1058,6 +1066,38 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Pass 47 (reviewed F021-2): reports which named points moved since the last
+   * reading, using the same exact rows the accessible table shows. A sighted
+   * author watches the picture move; this is the equivalent for an author who
+   * cannot, without replaying the whole shape summary.
+   */
+  function speakGraphChange(): void {
+    if (piecewiseMode) {
+      status.textContent = "No quadratic landmarks: piecewise example.";
+      announce(
+        "The piecewise example has no quadratic landmarks to compare. Leave the piecewise example, or press T for its exact branch values.",
+      );
+      return;
+    }
+    if (equationIsEmpty()) {
+      status.textContent = "No graph: the equation is empty.";
+      announce("The equation is empty, so there is no graph change to describe yet.");
+      return;
+    }
+    const coefficients = graphModel.coefficients;
+    if (!coefficients) {
+      status.textContent = "No quadratic landmarks to compare.";
+      announce("This graph has no quadratic landmarks, so there is no change to report.");
+      return;
+    }
+    const reading = changeWatch.read(coefficients);
+    el("graph-change").textContent = reading.speech;
+    status.textContent =
+      reading.kind === "changed" ? "Graph change spoken." : "Graph change checked.";
+    announce(reading.speech);
+  }
+
+  /**
    * Cancels any in-flight sweep: increments the generation so late promise
    * callbacks cannot write status or reset the playing flag, then silences the
    * tones. Speech is untouched, so callers can announce their own next step.
@@ -1274,6 +1314,9 @@ function bootStudentWindow(): void {
       case "graph-summary":
         speakGraphSummary();
         return;
+      case "graph-change":
+        speakGraphChange();
+        return;
       case "play-graph":
         playSweep();
         return;
@@ -1485,6 +1528,10 @@ function bootStudentWindow(): void {
   el("export-latex-button").addEventListener("click", () => showExport("latex"));
   el("export-alt-button").addEventListener("click", () => showExport("altText"));
   el("export-copy-button").addEventListener("click", () => void copyExport());
+  el("graph-change-button").addEventListener("click", () => {
+    // A pointer user gets the same reading, and focus stays on the button.
+    speakGraphChange();
+  });
   el("issue-next-button").addEventListener("click", goToNextIssue);
   el("validation-speak").addEventListener("click", () => {
     const summary = validationSummary(reportFor(state));
