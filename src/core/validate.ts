@@ -55,11 +55,76 @@ function numericValue(tree: StaveTree, nodeId: string): number | null {
   return parseQuantity(node.value ?? (typeof node.meta?.magnitude === "number" ? String(node.meta.magnitude) : ""));
 }
 
+const KG_UNIT = /^kg$/i;
+
+/**
+ * Pass 82: the only way to be a mass was `meta.quantity === "mass"`, but no
+ * authoring path writes that meta — palette insertion records only kind and
+ * value — so `mech-mass-nonpositive` could not fire on a document a student
+ * actually typed. Measured before this change: `0` + `kg` inserted from the
+ * mechanics palette reported `canSimulate: true` with no issues, while a
+ * hand-built tree with `meta.quantity: "mass"` reported the warning.
+ * An authored `<number> kg` pair is the normal shape of a mass in this pack.
+ * The reading stays deliberately conservative: the number must be a quantity
+ * this module can read (a symbolic `m kg` states no magnitude), the unit must
+ * be exactly `kg`, and a further unit in the same row (`kg m/s^2`) makes the
+ * pair part of a composite quantity such as a force, not a lone mass.
+ */
+type AuthoredMass = { nodeId: string; mass: number; text: string };
+
+/** `<number> kg` as one text token, the shape a Term takes when it is edited. */
+const KG_QUANTITY = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*kg$/i;
+
+function kgQuantity(raw: string | undefined): { mass: number; text: string } | null {
+  if (typeof raw !== "string") return null;
+  const text = raw.replace(/\u2212|\uff0d/g, "-").trim();
+  const match = KG_QUANTITY.exec(text);
+  if (!match) return null;
+  const mass = Number(match[1]);
+  return Number.isFinite(mass) ? { mass, text: match[1] } : null;
+}
+
+function authoredMasses(tree: StaveTree): AuthoredMass[] {
+  const found: AuthoredMass[] = [];
+  const seen = new Set<string>();
+  const add = (nodeId: string, mass: number, text: string): void => {
+    if (seen.has(nodeId)) return;
+    seen.add(nodeId);
+    found.push({ nodeId, mass, text });
+  };
+  for (const id of Object.keys(tree.nodes).sort()) {
+    const row = tree.nodes[id];
+    for (let index = 0; index + 1 < row.children.length; index += 1) {
+      const number = findNode(tree, row.children[index]);
+      const unit = findNode(tree, row.children[index + 1]);
+      if (!number || !unit) continue;
+      if (number.kind !== "Term" || unit.kind !== "Unit") continue;
+      if (!KG_UNIT.test((unit.value ?? "").trim())) continue;
+      const afterId = row.children[index + 2];
+      if (afterId !== undefined && findNode(tree, afterId)?.kind === "Unit") continue;
+      // Already reported by the declared-quantity pass below; never warn twice.
+      if (number.meta?.quantity === "mass" || unit.meta?.quantity === "mass") continue;
+      const mass = parseQuantity(number.value);
+      if (mass === null) continue;
+      add(number.id, mass, (number.value ?? "").trim());
+    }
+  }
+  // A single Term can carry the whole quantity ("0 kg") after a value edit.
+  for (const id of Object.keys(tree.nodes).sort()) {
+    const node = tree.nodes[id];
+    if (node.kind !== "Term" || node.meta?.quantity === "mass") continue;
+    const read = kgQuantity(node.value);
+    if (read) add(node.id, read.mass, read.text);
+  }
+  return found;
+}
+
 /**
  * Mechanics: a mass must be a finite number greater than zero to simulate.
- * Any node carrying `meta.quantity === "mass"` counts (a Unit such as `kg`, or
- * a Term such as "0 kg"). Authoring stays open; the issue is an accessible
- * warning and `canSimulate` turns false.
+ * A node carrying `meta.quantity === "mass"` counts (a Unit such as `kg`, or a
+ * Term such as "0 kg"), and so does an authored `0 kg` pair (pass 82).
+ * Authoring stays open; the issue is an accessible warning and `canSimulate`
+ * turns false.
  */
 export function validateMechanics(tree: StaveTree): ValidationReport {
   const issues: ValidationIssue[] = [];
@@ -81,6 +146,18 @@ export function validateMechanics(tree: StaveTree): ValidationReport {
         meta: { canSimulate: false, quantity: "mass" },
       });
     }
+  }
+  for (const { nodeId, mass, text } of authoredMasses(tree)) {
+    if (mass > 0) continue;
+    canSimulate = false;
+    issues.push({
+      code: "mech-mass-nonpositive",
+      severity: "warning",
+      nodeId,
+      message: `Mass ${text} kg must be a number greater than zero for simulation.`,
+      accessibleMessage: `Mass ${text} kilograms must be greater than zero to simulate. You can keep editing and fix the mass when ready.`,
+      meta: { canSimulate: false, quantity: "mass", authored: true },
+    });
   }
   return { ok: true, canSimulate, issues };
 }
