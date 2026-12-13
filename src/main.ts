@@ -1072,6 +1072,10 @@ function bootStudentWindow(): void {
       expression: graphModel.expression,
       blank: equationIsEmpty(),
       piecewise: piecewiseMode,
+      // Pass 172: the caption must not present the graph's demo fallback as the
+      // author's equation. `source` is "demo" exactly when the document is not a
+      // readable quadratic.
+      source: graphModel.source,
     });
     el("expression-summary").textContent = caption.summary;
     el("equation-status").textContent = caption.status;

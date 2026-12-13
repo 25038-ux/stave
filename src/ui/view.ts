@@ -190,12 +190,29 @@ export function equationCaption(input: {
   blank: boolean;
   /** True when the piecewise example, not the document, is on screen. */
   piecewise: boolean;
+  /**
+   * `graphModel.source`. Pass 172: `expression` is the *demo* string whenever
+   * the author's document is not a readable quadratic, because the graph falls
+   * back to the published curve. The caption sits under the Equation heading,
+   * so repeating that string there told a reader their edited equation was
+   * "y = x² - 5x + 6 · Quadratic demo" — measured on a real value edit
+   * (exponent 2 -> 7) while the live region and W both said "... to the power
+   * of 7". Optional and defaulting to "document" so blank, piecewise and
+   * quadratic callers keep their pinned captions.
+   */
+  source?: "document" | "demo";
 }): EquationCaption {
   if (input.piecewise) {
     return { summary: input.expression, status: "Piecewise example · sound withheld" };
   }
   if (input.blank) {
     return { summary: "nothing yet: the equation is empty", status: "Empty equation" };
+  }
+  if (input.source === "demo") {
+    return {
+      summary: `not a quadratic: the graph shows the demo ${input.expression}, not this equation`,
+      status: "Not a quadratic · demo graph",
+    };
   }
   return {
     summary: input.expression,
