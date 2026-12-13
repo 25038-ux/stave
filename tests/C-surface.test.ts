@@ -135,4 +135,20 @@ describe("C surface: mirror and responsive layout", () => {
     expect(css).toContain('html[data-reduced-motion="true"]');
     expect(main).toContain("document.documentElement.dataset.reducedMotion");
   });
+
+  it("gives exponents and subscripts a box the selected cue can paint", () => {
+    // Pass 69: `line-height: 0` collapsed the `x^2` node to a zero-height box
+    // (measured 17.9x0 in Chromium while the glyph still painted 30px tall), so
+    // `[data-selected="true"]`'s background and inset accent ring had no area
+    // and the only visible cue for a sighted keyboard user disappeared on
+    // exponents and subscripts. Real layout is verified in the browser gate;
+    // this pins the stylesheet contract that makes it possible.
+    const block =
+      css.match(/\.math-surface \.m-sup sup,\s*\.math-surface \.m-sub sub \{[^}]*\}/)?.[0] ?? "";
+    const rule = block.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rule).toContain("font-size: 0.66em");
+    expect(rule).not.toMatch(/line-height:\s*0(?![.\d])/);
+    expect(Number(rule.match(/line-height:\s*([\d.]+)/)?.[1])).toBeGreaterThanOrEqual(1);
+    expect(Number(rule.match(/padding-block:\s*([\d.]+)em/)?.[1])).toBeGreaterThan(0);
+  });
 });

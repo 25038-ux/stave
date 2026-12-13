@@ -383,7 +383,14 @@ button {
 .math-surface .m-sup sup,
 .math-surface .m-sub sub {
   font-size: 0.66em;
-  line-height: 0;
+  /* Pass 69: `line-height: 0` gave every exponent and subscript a zero-height
+     box (measured 17.9x0 around a 30px glyph), so the selected-node background
+     and its inset accent ring had no area to paint: the only visible cue for a
+     sighted keyboard user vanished exactly on `x^2`. Reserve a real box around
+     the glyph; the flex parent still centres it, so the raised/lowered
+     position is unchanged. */
+  line-height: 1.2;
+  padding-block: 0.04em;
 }
 
 .math-surface .m-root .m-radicand {
