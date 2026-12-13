@@ -61,7 +61,16 @@ export function leaveValueField(
  * (typing `u` has to stay possible), so `U` only undoes once focus is back on
  * the equation. Promising "press U" without that condition named a key that
  * types a character instead — the same defect the discard policy fixes.
+ *
+ * Pass 67: the condition was named but the route was not. After a commit focus
+ * stays in the value field, where an arrow key moves the text caret instead of
+ * the structural cursor, and every letter is a character. The demo script told
+ * the presenter to press `→` straight from that field, so the move did nothing
+ * and the next edit landed on the numerator again (measured in Chromium against
+ * `dist/`: the scripted 7/2 became 2/1). Escape is the documented way back —
+ * `leaveValueField` resyncs the field and `main.ts` focuses the equation — so
+ * the confirmation names it instead of leaving the reader to guess.
  */
 export function undoGuidance(): string {
-  return "Press U on the equation to undo.";
+  return "Press Escape to return to the equation, then U to undo.";
 }

@@ -111,12 +111,18 @@ describe("review-27 value draft: the commit announcement names a key that works"
     expect(result.announcement?.text).toContain("to undo");
   });
 
-  it("does not promise the raw U key while a text field holds focus", () => {
+  it("names both the route back to the equation and the undo key", () => {
     // `shortcutForEvent` deliberately ignores single letters in a text field, so
-    // the guidance must not say a bare "Press U" with no condition.
+    // the guidance must not say a bare "Press U" with no condition. Pass 67: a
+    // commit leaves focus in the field, so naming the condition ("on the
+    // equation") was not enough - it now names Escape as the route there, and
+    // still names U, not Escape, as the undo key.
     const guidance = undoGuidance();
     expect(guidance).toContain("equation");
-    expect(guidance.startsWith("Press Escape")).toBe(false);
+    expect(guidance).toContain("Escape");
+    expect(guidance).toMatch(/\bthen U to undo\b/);
+    // Escape returns focus; it must never be described as the undo itself.
+    expect(guidance.toLowerCase()).not.toContain("escape to undo");
   });
 
   it("undo after a commit returns the node to its earlier value", () => {
