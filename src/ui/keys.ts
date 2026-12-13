@@ -211,7 +211,13 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "Escape":
       return "escape";
     // Home returns the structural cursor to the document root from any depth.
+    // Released on form controls (export-scope radio, pack select, scrub slider,
+    // checkboxes): there Home is the browser's own "first item / start of field"
+    // key, and claiming it moved an off-screen cursor and pulled focus out of
+    // the export section while the control's value stayed put. Escape already
+    // carries "back to the equation" from every control.
     case "Home":
+      if (isFormControlTarget(event.target)) return null;
       return "go-to-root";
     case "n":
       return "next-operand";

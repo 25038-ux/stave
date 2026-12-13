@@ -232,7 +232,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Enter", action: "Descend into the first child; commit a value edit" },
     { keys: "Shift+Enter", action: "Jump to the innermost point of this part: the deepest operand, first in reading order when two are tied, announced with its full path; the fraction numerator inside term x is one press from the root instead of six arrow presses, and on a leaf it says already at the innermost point" },
     { keys: "Escape", action: "Level up; stop sonification; in the value field it returns to the equation and discards text you typed but did not commit" },
-    { keys: "Home", action: "Jump to the whole equation from any depth; announces the root and leaves focus on the equation surface" },
+    { keys: "Home", action: "Jump to the whole equation from any depth; announces the root and leaves focus on the equation surface. A focused form control (export scope, pack select, scrub slider) keeps its own Home; Escape returns to the equation from there" },
     { keys: "Tab / Shift+Tab (equation surface)", action: "Next or previous node in document order; at the last or first node it leaves the editor for the next or previous control, so the editor is never a keyboard trap; elsewhere Tab moves focus normally" },
     { keys: "N / Shift+N", action: "Next or previous operand (leaf token), e.g. a fraction numerator; jumps past container levels and announces the full path" },
     { keys: "[ / ]", action: "Previous or next exact named point on the graph: roots, vertex, y intercept. Speaks the exact x and y without rounding, then names the landmark: on the x-axis or y-axis with the intersection tick, or a minimum or maximum with the rising or falling earcon" },
