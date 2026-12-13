@@ -48,6 +48,14 @@ function normalizeTo(value: number, min: number, max: number): number {
   return clamp((value - min) / (max - min), 0, 1);
 }
 
+/**
+ * Gain for a sample that carries no delta channel. The zero-line sweep already
+ * sounds its samples at SIGN_SWEEP.sampleGain; without this the standard sweep
+ * of the same data collapsed onto the audio adapter's 0.01 floor, which
+ * measured about 22 dB below every other cue the app plays.
+ */
+export const NO_DELTA_GAIN = 0.5;
+
 export function pointToTone(
   point: GraphPoint,
   viewport: Viewport,
@@ -56,7 +64,14 @@ export function pointToTone(
   const ny = normalizeTo(point.y, viewport.yMin, viewport.yMax);
   const nx = normalizeTo(point.x, viewport.xMin, viewport.xMax);
   const deltaScale = Math.max(1e-9, options.deltaScale ?? 1);
-  const gain = clamp(Math.abs(point.delta ?? 0) / deltaScale, 0, 1);
+  // An absent (or unreadable) delta channel is not the claim "nothing changed":
+  // only delta 0 means a flat step. Points that never carried a delta - every
+  // sample of the demo curve - take the sampling level instead, so the standard
+  // sweep and the zero-line sweep of the same curve sound at the same loudness.
+  const gain =
+    point.delta === undefined || !Number.isFinite(point.delta)
+      ? NO_DELTA_GAIN
+      : clamp(Math.abs(point.delta) / deltaScale, 0, 1);
   return {
     frequencyHz: clampFrequency(
       SONIFY_LIMITS.minHz + ny * (SONIFY_LIMITS.maxHz - SONIFY_LIMITS.minHz),

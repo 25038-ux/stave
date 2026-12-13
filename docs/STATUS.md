@@ -1023,3 +1023,28 @@ root"/… ; `withPointPlace` in `src/main.ts` adds it to both point branches and
 guarded by `graphModel.coefficients`, so piecewise graphs get no shape claim.
 Returns `null` for a === 0 or non-finite input. `tests/review-170-point-structure.test.ts`
 (11 cases). Gate: 158 files / 1251 tests, axe [] , errors [], no overflow.
+
+## Pass 174 — the standard sweep sounds as loud as the zero-line sweep
+
+Measured before the change (built bundle, Chromium, instrumented `AudioContext`):
+`P` scheduled every one of its 61 sweep voices at a 0.01 gain peak (~-52 dBFS
+amplitude 0.0025), while `Z`'s samples scheduled 0.125 and its reference tone
+0.15, and the `V` earcon 0.125 — the same curve, about 22 dB apart, so the
+primary playback was the quietest thing in the app. Root cause: `pointToTone`
+read a missing delta channel as `delta: 0`, which is the *flat step* claim, so
+every un-deltad sample collapsed onto the audio adapter's anti-silence floor.
+`NO_DELTA_GAIN = 0.5` in `src/core/sonify.ts` now covers an absent or non-finite
+delta; an explicit `delta: 0` still earns the quiet end, so loudness remains a
+signal rather than a constant. After: `P` peaks at 0.125, exactly matching `Z`.
+`tests/review-174-audio-parity.test.ts` (5 cases) pins the distinction, the
+cross-sweep peak parity and the ceiling.
+
+Also measured this pass, no change needed: Escape mid-sweep cancels the live
+gain ramps, fades to 0.0001 within 20 ms and leaves no oscillator without a
+scheduled stop (0 orphans across 6 voices); rapid `P`/Escape/`P`/Escape did the
+same and a later `P` still sounded; `piecewise -> quadratic` restored
+`scrub.max` 60, redrew the marker and re-enabled the sweep ("Quadratic graph
+restored"), while piecewise withholds the sweep with a spoken reason.
+
+Gate: 161 files / 1269 tests, cold 71 ms, desktop 0, narrow 0, visibleEditing 0,
+nav true, 0 errors, 0 external, 0 axe.
