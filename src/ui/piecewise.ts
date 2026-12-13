@@ -1,4 +1,5 @@
 import { coordinateSpeech } from "../core/sonify";
+import { gridValue } from "./graph";
 import type { CoordinateRow, GraphPoint } from "./graph";
 import { formatExact, viewportFor } from "./view";
 import type { CoordinateTableRow, Size, Viewport } from "./view";
@@ -125,9 +126,13 @@ export function samplePiecewise(
     const points: GraphPoint[] = [];
     for (let index = 0; index < perBranch; index += 1) {
       const t = index / (perBranch - 1);
-      const x = branch.xMin + (branch.xMax - branch.xMin) * t;
+      // The same twelve-significant-digit rule as the quadratic grid: the lerp
+      // accumulates binary noise (x² at 0.05 is 0.0025000000000000005) and the
+      // S key and the scrub readout speak these numbers verbatim. y is
+      // evaluated at the cleaned x, so the spoken pair can never disagree.
+      const x = cleanZero(gridValue(branch.xMin + (branch.xMax - branch.xMin) * t));
       const y = branch.evaluate(x);
-      points.push({ x: cleanZero(x), y: Number.isFinite(y) ? cleanZero(y) : 0 });
+      points.push({ x, y: Number.isFinite(y) ? cleanZero(gridValue(y)) : 0 });
     }
     return points;
   });
@@ -138,8 +143,10 @@ export function samplePiecewise(
     const rightBranch = spec.branches[index + 1];
     const x = leftBranch.xMax;
     if (x !== rightBranch.xMin) continue;
-    const left = cleanZero(leftBranch.evaluate(x));
-    const right = cleanZero(rightBranch.evaluate(x));
+    // Cleaned the same way as the samples, so the seam comparison above and
+    // openEndNote below still match the last sample of each branch.
+    const left = cleanZero(gridValue(leftBranch.evaluate(x)));
+    const right = cleanZero(gridValue(rightBranch.evaluate(x)));
     breakpoints.push({
       x: cleanZero(x),
       left,
@@ -194,9 +201,13 @@ export function piecewiseCoordinateRows(spec: PiecewiseSpec): CoordinateRow[] {
 }
 
 function labelled(label: string, x: number, y: number): CoordinateRow {
-  const exactX = formatExact(x);
-  const exactY = formatExact(y);
-  return { label, x, y, speech: `${label}: x equals ${exactX}, y equals ${exactY}` };
+  // -0 and 0 are the same value but different table cells; the module already
+  // speaks plain zero, so the stored rows use it too and match the samples.
+  const cleanX = cleanZero(x);
+  const cleanY = cleanZero(y);
+  const exactX = formatExact(cleanX);
+  const exactY = formatExact(cleanY);
+  return { label, x: cleanX, y: cleanY, speech: `${label}: x equals ${exactX}, y equals ${exactY}` };
 }
 
 /** Table rows for the shared coordinate table body. */

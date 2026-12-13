@@ -114,7 +114,7 @@ function labeled(label: string, x: number, y: number): CoordinateRow[] {
  * every decimal an author can see and removes only that artifact; `y` is
  * evaluated at the cleaned `x`, so the spoken pair can never disagree.
  */
-function gridValue(value: number): number {
+export function gridValue(value: number): number {
   return Number.isFinite(value) ? Number(value.toPrecision(12)) : value;
 }
 
