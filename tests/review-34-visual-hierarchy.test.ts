@@ -105,15 +105,20 @@ describe("visible keyboard affordance beside the hero", () => {
 describe("playback clusters are grouped on screen as well as in the tree", () => {
   const groups = Array.from(html.matchAll(/<div class="playback" role="group"([^>]*)>/g), (m) => m[1]);
 
-  it("labels both groups by visible text, not only a hidden name", () => {
-    expect(groups).toHaveLength(2);
+  it("labels every group by visible text, not only a hidden name", () => {
+    // Pass 99 split the old two groups into three: "Named points", "Sound and
+    // speech" and "Example curve" (the Piecewise loader replaces the document,
+    // so it is not an audio action). The count is part of the change, not the
+    // invariant; the invariant is that every group names a *visible* label and
+    // that no two groups share one.
+    expect(groups).toHaveLength(3);
     const labelledBy = groups.map((attrs) => {
       const match = /aria-labelledby="([^"]+)"/.exec(attrs);
       expect(match, "group needs a visible label reference").not.toBeNull();
       expect(attrs).not.toMatch(/aria-label=/);
       return match![1];
     });
-    expect(new Set(labelledBy).size).toBe(2);
+    expect(new Set(labelledBy).size).toBe(groups.length);
     for (const id of labelledBy) {
       // The label element itself is the visible text, so it must exist and say something.
       const label = new RegExp(`<p class="group-label" id="${id}">([^<]+)</p>`).exec(html);

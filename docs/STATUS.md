@@ -485,3 +485,52 @@ refused until their exporters read script children.
   nested fraction pack) to confirm the jump stays useful when "deepest" is not
   the node the reader wanted; if it misfires, consider announcing the other
   tied candidate.
+
+## Pass 99 — visual pass: the curve's own controls sit with the curve
+
+**Measured before** (headless Chromium on built `dist/`, 1280×900 and 320×800):
+the graph card ran figure → 8-button "Sound and speech" → "Named points" →
+scrub, so the slider that *is* the graph's keyboard control was the 11th
+focusable in the card, 334 px below the figure at 1280 and 724 px below it at
+320. The Piecewise loader, which replaces the document, sat inside the audio
+group. Separately, `h1` computed to 28 px while `.math-surface` computed to
+25.6 px at 320 px: the brand was the largest text on the page.
+
+**Change (no behaviour, tree or export contract touched).**
+- `index.html`, graph card order is now figure → scrub → "Named points" →
+  "Sound and speech" → "Example curve" → probe form. Button ids, handlers,
+  shortcut chords and live-region wiring are unchanged; only document order
+  and one new visible group label (`#example-group-label`) are new.
+- `src/style.css`: brand `h1` drops to `clamp(1.5rem, 3.2vw, 2.25rem)` and is
+  pinned to `1.5rem` at the 30rem breakpoint; `.math-surface` at that
+  breakpoint rises from `clamp(1.3rem, 8vw, 2rem)` to
+  `clamp(1.75rem, 10vw, 2.3rem)`.
+
+**Measured after.** Scrub is focusable #1 in the card and 116 px below the
+figure at 1280 / 159 px at 320 (the remainder is the figure's own caption,
+summary and change lines). Hero vs brand: 32 px vs 24 px at 320, 41.6 px vs
+36 px at 1280. `documentElement.scrollWidth === clientWidth` at 320, no page
+errors, no element escaping the panel horizontally, no stacked-block overlap,
+scrub target still 40 px tall, focus ring still 2 px solid and `:focus-visible`,
+and ArrowRight ×2 still moves the readout point 31 → 33.
+
+**Tests.** `npm test` → 106 files / 890 tests pass (new
+`tests/review-99-visual-grouping.test.ts`, 9 tests: scrub adjacency and
+first-focusable position, named points second, loader outside the sound group
+with its own visible label, sound-group order and accent primary intact, and
+hero-over-brand arithmetic read from the real `clamp()` values).
+`tests/review-34-visual-hierarchy.test.ts` counted exactly two playback groups
+as a stand-in for "both are visibly labelled"; it now asserts three groups,
+each uniquely and visibly labelled, which is the actual invariant.
+`npm run build` OK. Gate: `coldMs 64`, `desktop 0`, `narrow 0`,
+`visibleEditing 0`, `nav true`, `errors []`, `external []`, `axe []`.
+
+**Limits.** Layout measurements are headless Chromium only; no human visual
+review and no screen-reader session. The hero is larger by measurement but
+whether 32 px serif actually reads better at 320 px is not established here.
+
+**Next priority.** The page is still ~3.0 k px tall at 1280 with the graph
+starting at y≈1055, below a 900 px fold, so a demo audience cannot see the
+equation and the curve together without scrolling: try a desktop-only
+hero|graph two-up (keeping DOM order so the 320 px column and Tab order do not
+change) and measure the fold again.

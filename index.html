@@ -144,6 +144,31 @@
             <figcaption id="graph-caption" class="hint"></figcaption>
           </figure>
 
+          <!--
+            Pass 99 grouping. The trace slider is the graph's own keyboard
+            control, so it sits directly under the figure instead of below ten
+            buttons (measured before: 334 px at 1280, 724 px at 320, ten Tab
+            stops from the figure). Named points follow it because both answer
+            "where on this curve", then the sound and speech actions, and the
+            Piecewise loader last: it replaces the document, so it is not an
+            audio action and no longer sits inside the sound group.
+          -->
+          <div class="scrub-row">
+            <label for="scrub">Scrub graph points</label>
+            <input id="scrub" type="range" min="0" max="60" value="0" step="1" />
+            <output id="scrub-output" for="scrub">point 1</output>
+          </div>
+
+          <p class="group-label" id="points-group-label">Named points</p>
+          <div class="playback" role="group" aria-labelledby="points-group-label">
+            <button id="named-prev-button" type="button" class="button">
+              Previous named point
+            </button>
+            <button id="named-next-button" type="button" class="button">
+              Next named point
+            </button>
+          </div>
+
           <p class="group-label" id="sound-group-label">Sound and speech</p>
           <div class="playback" role="group" aria-labelledby="sound-group-label">
             <button id="play-button" type="button" class="button button-accent">
@@ -169,6 +194,10 @@
               What changed
             </button>
             <button id="vertex-cue-button" type="button" class="button">Vertex cue</button>
+          </div>
+
+          <p class="group-label" id="example-group-label">Example curve</p>
+          <div class="playback" role="group" aria-labelledby="example-group-label">
             <button
               id="piecewise-button"
               type="button"
@@ -177,22 +206,6 @@
             >
               Piecewise example
             </button>
-          </div>
-
-          <p class="group-label" id="points-group-label">Named points</p>
-          <div class="playback" role="group" aria-labelledby="points-group-label">
-            <button id="named-prev-button" type="button" class="button">
-              Previous named point
-            </button>
-            <button id="named-next-button" type="button" class="button">
-              Next named point
-            </button>
-          </div>
-
-          <div class="scrub-row">
-            <label for="scrub">Scrub graph points</label>
-            <input id="scrub" type="range" min="0" max="60" value="0" step="1" />
-            <output id="scrub-output" for="scrub">point 1</output>
           </div>
 
           <form id="probe-form" class="probe-row" autocomplete="off">

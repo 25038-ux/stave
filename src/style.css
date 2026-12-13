@@ -117,8 +117,15 @@ h3 {
   letter-spacing: 0.01em;
 }
 
+/*
+ * The brand is a label, not the subject. Measured before pass 99 at 320 px:
+ * h1 computed to 28 px while .math-surface computed to 25.6 px, so the largest
+ * word on the page was "STAVE" instead of the equation. The brand now tops out
+ * at 36 px on wide screens and is explicitly smaller than the hero at the
+ * 30rem breakpoint below, so the equation is always the display-scale element.
+ */
 h1 {
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
   letter-spacing: 0.08em;
 }
 
@@ -1169,8 +1176,18 @@ html[data-reduced-motion="true"] *::after {
     width: 100%;
   }
 
+  /*
+   * Pass 99: 8vw gave 25.6 px at 320 px, smaller than the 28 px brand and only
+   * ~1.6x the body text, so the hero read as one more block of chrome. 10vw
+   * gives 32 px at 320 px (the brand is 24 px here) and still leaves the row
+   * wrapping inside the panel: no horizontal overflow was measured.
+   */
+  h1 {
+    font-size: 1.5rem;
+  }
+
   .math-surface {
-    font-size: clamp(1.3rem, 8vw, 2rem);
+    font-size: clamp(1.75rem, 10vw, 2.3rem);
   }
 
   .site-footer {
