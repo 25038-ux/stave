@@ -48,6 +48,7 @@ export type Shortcut =
   | "find-part"
   | "outline-document"
   | "insert-symbol"
+  | "insert-part"
   | "quick-symbol"
   | "go-to-root"
   | "help";
@@ -281,9 +282,15 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "L":
       return "read-part";
     // Says which child of how many the cursor is, at every level to the root.
+    // Shift+I is the structural counterpart of X: the Insert node select sits
+    // after the whole equation in the tab order (measured: 18 presses from
+    // #expression, 19 to Insert), so a part could not be added without that
+    // walk. The shifted letter is free: nothing else uses it, and a text field
+    // keeps its own I and Shift+I because the router refuses both there.
     case "i":
-    case "I":
       return "position";
+    case "I":
+      return event.shiftKey === true ? "insert-part" : "position";
     // A names what is *around* the selected part — its place among siblings,
     // the part before and after it, its parent and what Down would enter —
     // without moving the cursor. Hearing the neighbour on the other side used

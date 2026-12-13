@@ -138,7 +138,7 @@
             <div class="insert-row">
               <label for="kind-select">Insert node</label>
               <div class="field-row">
-                <select id="kind-select"></select>
+                <select id="kind-select" aria-describedby="insert-hint"></select>
                 <button id="insert-button" type="button" class="button">Insert</button>
                 <button id="remove-button" type="button" class="button button-quiet">
                   Remove selected
@@ -151,6 +151,10 @@
                 </button>
               </div>
             </div>
+            <p class="hint" id="insert-hint">
+              Press <kbd>Shift</kbd>+<kbd>I</kbd> to search parts by name, such as
+              fraction, root or exponent, from anywhere in the equation.
+            </p>
             <p class="hint" id="history-hint">No edits to undo yet.</p>
 
             <p id="key-legend" class="key-legend">
@@ -585,7 +589,7 @@
         the matches, and Escape closes this list and puts focus back where it was.
       </p>
       <div class="help-filter">
-        <label for="symbol-input">Symbol name or glyph</label>
+        <label for="symbol-input" id="symbol-field-label">Symbol name or glyph</label>
         <input id="symbol-input" type="text" role="combobox" autocomplete="off"
                spellcheck="false" aria-autocomplete="list" aria-expanded="true"
                aria-controls="symbol-list" aria-describedby="symbol-hint symbol-status" />

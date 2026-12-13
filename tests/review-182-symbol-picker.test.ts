@@ -155,7 +155,9 @@ describe("review-182: X routes to the picker without stealing typed letters", ()
 
   it("wires the dialog in main.ts: show, filter, insert, close, focus return", () => {
     expect(mainSource).toContain('el<HTMLInputElement>("symbol-input")');
-    expect(mainSource).toContain("renderSymbolOptions");
+    // Pass 185 renamed the internal helper to renderPickerOptions when the
+    // same combobox gained a part mode; the wiring assertion is unchanged.
+    expect(mainSource).toContain("renderPickerOptions");
     expect(mainSource).toContain("insertPaletteSymbol");
     expect(mainSource).toContain("createFocusReturn()");
     // Same reducer action as a palette click, so validation and the announce

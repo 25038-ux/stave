@@ -76,10 +76,17 @@ import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase, vertexCueLine } from "./ui/landmark";
 import { paletteShortcut, symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import {
+  SYMBOL_RESULT_LIMIT,
   searchSymbols,
   symbolSearchSummary,
   visibleSymbols,
 } from "./ui/symbol-search";
+import {
+  INSERT_PARTS,
+  partSearchSummary,
+  searchParts,
+  type InsertPart,
+} from "./ui/insert-search";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { markSelection, renderMath, syncActiveDescendant } from "./ui/math";
 import { Presenter } from "./ui/present";
@@ -2076,7 +2083,11 @@ function bootStudentWindow(): void {
    * action as a palette click, and Escape closes and restores focus. Focus
    * stays in the field, so there is no Tab trap and no second focus model.
    */
+  type PickerMode = "symbol" | "part";
   const symbolDialog = el<HTMLDialogElement>("symbol-dialog");
+  const symbolHeading = el<HTMLElement>("symbol-heading");
+  const symbolHint = el<HTMLElement>("symbol-hint");
+  const symbolFieldLabel = el<HTMLElement>("symbol-field-label");
   const symbolInput = el<HTMLInputElement>("symbol-input");
   const symbolStatus = el<HTMLElement>("symbol-status");
   const symbolList = el<HTMLElement>("symbol-list");
@@ -2084,33 +2095,90 @@ function bootStudentWindow(): void {
   // An insert is a completion, not a cancellation: the equation, not the X
   // button, is where the next keystroke should land.
   let symbolReturnFocus = true;
+  // Pass 185: the same combobox also lists structural parts. X opens it on the
+  // lexicon, Shift+I opens it on the Insert node kinds; the interaction, focus
+  // return and Enter path stay identical, so there is still one picker model.
+  let pickerMode: PickerMode = "symbol";
   let symbolMatches: PaletteSymbol[] = [];
+  let partMatches: InsertPart[] = [];
   let symbolActive = 0;
 
-  function renderSymbolOptions(query: string): void {
-    const all = searchSymbols(symbolsFor(state.pack), query);
-    symbolMatches = visibleSymbols(symbolsFor(state.pack), query);
+  // The dialog's static copy in index.html describes the symbol mode. Switching
+  // modes rewrites the heading, hint, field label and list name so a
+  // screen-reader user hears what the open list actually contains; the strings
+  // are literal so the default load is unchanged.
+  const PICKER_COPY: Record<PickerMode, { heading: string; hint: string; label: string; list: string }> = {
+    symbol: {
+      heading: "Insert a symbol",
+      hint:
+        "Type part of a symbol's name or its glyph, such as sod, hyd or arrow. Every word must match and capitalisation is ignored. Enter inserts the highlighted symbol into the selected part's level, the up and down arrows move through the matches, and Escape closes this list and puts focus back where it was.",
+      label: "Symbol name or glyph",
+      list: "Matching symbols",
+    },
+    part: {
+      heading: "Insert a part",
+      hint:
+        "Type part of a part name, such as fraction, root or exponent. Every word must match and capitalisation is ignored. Enter inserts the highlighted part into the equation, the up and down arrows move through the matches, and Escape closes this list and puts focus back where it was.",
+      label: "Part name",
+      list: "Matching parts",
+    },
+  };
+
+  function applyPickerCopy(): void {
+    const copy = PICKER_COPY[pickerMode];
+    symbolHeading.textContent = copy.heading;
+    symbolHint.textContent = copy.hint;
+    symbolFieldLabel.textContent = copy.label;
+    symbolList.setAttribute("aria-label", copy.list);
+  }
+
+  function renderPickerOptions(query: string): void {
+    const rows: { label: string; detail: string; pick: () => void }[] = [];
+    let summary: string;
+    if (pickerMode === "part") {
+      const all = searchParts(query);
+      partMatches = all.slice(0, SYMBOL_RESULT_LIMIT);
+      for (const part of partMatches) {
+        rows.push({
+          label: part.label,
+          detail: "structural part",
+          pick: () => insertPart(part),
+        });
+      }
+      summary = partSearchSummary(query, all.length, INSERT_PARTS.length);
+    } else {
+      const all = searchSymbols(symbolsFor(state.pack), query);
+      symbolMatches = visibleSymbols(symbolsFor(state.pack), query);
+      for (const symbol of symbolMatches) {
+        rows.push({
+          label: symbol.token,
+          detail: `${symbol.speech}, ${symbol.kind}`,
+          pick: () => insertPaletteSymbol(symbol),
+        });
+      }
+      summary = symbolSearchSummary(query, all.length, symbolsFor(state.pack).length);
+    }
     symbolActive = 0;
     symbolList.replaceChildren(
-      ...symbolMatches.map((symbol, index) => {
+      ...rows.map((row, index) => {
         const item = document.createElement("button");
         item.type = "button";
         item.className = "button jump-item symbol-item";
         item.id = `symbol-option-${index}`;
-        // The row is an option in the listbox the field controls; the glyph is
-        // part of the visible label and of the name, so what is read matches
-        // what is shown (WCAG 2.5.3).
+        // The row is an option in the listbox the field controls; the glyph or
+        // part name is part of the visible label and of the name, so what is
+        // read matches what is shown (WCAG 2.5.3).
         item.setAttribute("role", "option");
         item.setAttribute("aria-selected", index === 0 ? "true" : "false");
         item.setAttribute("tabindex", "-1");
         const token = document.createElement("span");
         token.className = "symbol-token";
-        token.textContent = symbol.token;
+        token.textContent = row.label;
         const speech = document.createElement("span");
         speech.className = "find-path";
-        speech.textContent = ` ${symbol.speech}, ${symbol.kind}`;
+        speech.textContent = ` ${row.detail}`;
         item.append(token, speech);
-        item.addEventListener("click", () => insertPaletteSymbol(symbol));
+        item.addEventListener("click", row.pick);
         // The container is a <ul>: only <li> may sit directly inside it.
         const li = document.createElement("li");
         li.setAttribute("role", "none");
@@ -2120,10 +2188,10 @@ function bootStudentWindow(): void {
     );
     symbolInput.setAttribute(
       "aria-activedescendant",
-      symbolMatches.length > 0 ? "symbol-option-0" : "",
+      rows.length > 0 ? "symbol-option-0" : "",
     );
-    symbolInput.setAttribute("aria-expanded", symbolMatches.length > 0 ? "true" : "false");
-    symbolStatus.textContent = symbolSearchSummary(query, all.length, symbolsFor(state.pack).length);
+    symbolInput.setAttribute("aria-expanded", rows.length > 0 ? "true" : "false");
+    symbolStatus.textContent = summary;
   }
 
   /** Moves the highlight without moving focus out of the query field. */
@@ -2140,6 +2208,11 @@ function bootStudentWindow(): void {
     active.scrollIntoView({ block: "nearest" });
   }
 
+  /** The highlighted option, or null when the query matched nothing. */
+  function activePart(): InsertPart | null {
+    return partMatches[symbolActive] ?? null;
+  }
+
   /** The highlighted symbol, or null when the query matched nothing. */
   function activeSymbol(): PaletteSymbol | null {
     return symbolMatches[symbolActive] ?? null;
@@ -2154,31 +2227,51 @@ function bootStudentWindow(): void {
     expression.scrollIntoView({ block: "nearest" });
   }
 
-  function showSymbolPicker(): void {
+  /**
+   * Pass 185: same completion path as a symbol insert, through the same reducer
+   * action as the Insert button, so validation, history and the announcement
+   * are the ones the author already knows.
+   */
+  function insertPart(part: InsertPart): void {
+    symbolReturnFocus = false;
+    closeSymbolPicker();
+    expression.focus({ preventScroll: true });
+    apply({ type: "insert", kind: part.kind });
+    expression.scrollIntoView({ block: "nearest" });
+  }
+
+  function showSymbolPicker(mode: PickerMode): void {
+    const switched = mode !== pickerMode;
+    pickerMode = mode;
+    applyPickerCopy();
     if (!symbolDialog.open) {
       symbolFocus.remember(focusOrigin());
       symbolReturnFocus = true;
       symbolInput.value = "";
-      renderSymbolOptions("");
+      renderPickerOptions("");
       if (typeof symbolDialog.showModal === "function") symbolDialog.showModal();
       else symbolDialog.setAttribute("open", "");
     } else {
-      renderSymbolOptions(symbolInput.value);
+      // A mode switch starts a fresh query: the old one searched a different
+      // vocabulary and would look like a false empty result.
+      if (switched) symbolInput.value = "";
+      renderPickerOptions(symbolInput.value);
     }
     symbolInput.focus({ preventScroll: true });
     symbolInput.select();
   }
 
-  /** Hands focus back to where X was pressed; the equation is the fallback. */
+  /** Hands focus back to where the picker was pressed; the equation is the fallback. */
   function returnSymbolFocus(): void {
     const target = symbolFocus.restore(expression);
     if (!target) return;
+    const name = pickerMode === "part" ? "Part list" : "Symbol list";
     if (target === expression) {
       const node = findNode(state.tree, state.cursor.nodeId);
       const label = node ? nodeLabel(node) : "the equation";
-      status.textContent = `Symbol list closed. Back at ${label}, depth ${state.cursor.depth}.`;
+      status.textContent = `${name} closed. Back at ${label}, depth ${state.cursor.depth}.`;
     } else {
-      status.textContent = "Symbol list closed. Focus returned to the previous control.";
+      status.textContent = `${name} closed. Focus returned to the previous control.`;
     }
     announce(status.textContent);
   }
@@ -2513,7 +2606,10 @@ function bootStudentWindow(): void {
         showOutline();
         return;
       case "insert-symbol":
-        showSymbolPicker();
+        showSymbolPicker("symbol");
+        return;
+      case "insert-part":
+        showSymbolPicker("part");
         return;
       default:
         return;
@@ -2559,7 +2655,11 @@ function bootStudentWindow(): void {
     // The symbol picker owns its letters: they are the query, so no shortcut
     // may fire while it is open. Escape closes it and puts focus back.
     if (symbolDialog.open) {
-      if (shortcut === "escape" || shortcut === "insert-symbol") {
+      if (
+        shortcut === "escape" ||
+        shortcut === "insert-symbol" ||
+        shortcut === "insert-part"
+      ) {
         event.preventDefault();
         closeSymbolPicker();
       }
@@ -2766,7 +2866,7 @@ function bootStudentWindow(): void {
     if (next >= 0 && next < items.length) items[next].focus();
     else el<HTMLElement>("outline-close").focus();
   });
-  el("symbol-open").addEventListener("click", showSymbolPicker);
+  el("symbol-open").addEventListener("click", () => showSymbolPicker("symbol"));
   el("symbol-close").addEventListener("click", closeSymbolPicker);
   symbolDialog.addEventListener("click", (event) => {
     if (event.target === symbolDialog) closeSymbolPicker();
@@ -2774,13 +2874,19 @@ function bootStudentWindow(): void {
   symbolDialog.addEventListener("close", () => {
     if (symbolReturnFocus) returnSymbolFocus();
   });
-  symbolInput.addEventListener("input", () => renderSymbolOptions(symbolInput.value));
+  symbolInput.addEventListener("input", () => renderPickerOptions(symbolInput.value));
   symbolInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      const symbol = activeSymbol();
-      if (symbol) insertPaletteSymbol(symbol);
-      else announce(symbolStatus.textContent ?? "No symbol matches. Nothing was inserted.");
+      if (pickerMode === "part") {
+        const part = activePart();
+        if (part) insertPart(part);
+        else announce(symbolStatus.textContent ?? "No part matches. Nothing was inserted.");
+      } else {
+        const symbol = activeSymbol();
+        if (symbol) insertPaletteSymbol(symbol);
+        else announce(symbolStatus.textContent ?? "No symbol matches. Nothing was inserted.");
+      }
       return;
     }
     if (event.key === "ArrowDown") {
