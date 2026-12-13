@@ -10,6 +10,7 @@ import {
   severityCounts,
   validationState,
   validationSummary,
+  valueEditorPrompt,
 } from "./ui/describe";
 import {
   INSERTABLE_KINDS,
@@ -1641,6 +1642,24 @@ function bootStudentWindow(): void {
       case "next-issue":
         goToNextIssue();
         return;
+      case "edit-value": {
+        // F: the value field is the only place a value can change, and it sits
+        // after the whole expression in the tab order, so reaching it from a
+        // nested part meant Tab-walking to the last node and off the end
+        // (measured: 6 presses from the demo numerator, 13 from the root).
+        // This moves focus to the field for the selected part instead and
+        // preselects what it holds, so typing replaces the old value. The
+        // status line and the speech line carry the same sentence: which part,
+        // which value, and the two keys that leave the field.
+        const selected = findNode(state.tree, state.cursor.nodeId);
+        valueInput.value = selected?.value ?? "";
+        valueInput.focus({ preventScroll: true });
+        valueInput.select();
+        const prompt = valueEditorPrompt(state.tree, state.cursor);
+        status.textContent = prompt;
+        announce(prompt);
+        return;
+      }
       case "undo":
         apply({ type: "undo" });
         return;

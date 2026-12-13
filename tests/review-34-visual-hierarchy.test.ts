@@ -69,6 +69,9 @@ describe("visible keyboard affordance beside the hero", () => {
       // in the help table. Shift+N is the same key reversed, so the chip is
       // checked against the real uppercase binding.
       N: "previous-operand",
+      // Pass 113: F jumps into the value editor for the selected part; the
+      // chip is allowed because the router really returns "edit-value".
+      F: "edit-value",
       U: "undo",
       W: "read-equation",
       // Pass 50: L reads only the selected subtree; the legend chip is allowed
@@ -100,7 +103,8 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    expect(keys.length).toBe(13);
+    // 14 chips since Pass 113 added F (edit value), each mapped above.
+    expect(keys.length).toBe(14);
     expect(legend).not.toMatch(/aria-live/);
   });
 });

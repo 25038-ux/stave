@@ -208,6 +208,23 @@ export function validationSummary(report: ValidationReport): string {
 export type HelpRow = { keys: string; action: string };
 
 /** Kept beside the key handler so help cannot drift from the real shortcuts. */
+/**
+ * The line spoken when F moves focus into the value editor.
+ *
+ * The editor is the only surface that can change a value, and it sits after the
+ * whole expression in the tab order, so a listener who arrives there by walking
+ * off the end of the document has no confirmation of which part is about to be
+ * edited or what the box already holds. This sentence supplies both facts and
+ * the two keys that leave the field, so the move is self-explaining.
+ */
+export function valueEditorPrompt(tree: StaveTree, cursor: CursorState): string {
+  const node = findNode(tree, cursor.nodeId);
+  if (!node) return "Value editor. No part is selected.";
+  const current = node.value?.trim();
+  const held = current ? `Current value ${current}.` : "This part has no value yet.";
+  return `${nodeLabelInPlace(tree, node)}. ${held} Type a value and press Enter to commit, or Escape to return to the equation.`;
+}
+
 export function helpRows(): HelpRow[] {
   return [
     { keys: "Left / Right", action: "Previous or next sibling" },
@@ -231,6 +248,7 @@ export function helpRows(): HelpRow[] {
     { keys: "L", action: "Read just the selected part once, as the alt-text export words that subtree, with explicit boundaries (for example fraction numerator ... over denominator ... end fraction), then name its depth and, for a fraction operand, whether it is the numerator or denominator: one key isolates a nested denominator without replaying the whole document" },
     { keys: "I", action: "Say where the selected node sits: its child number and how many siblings share that parent, repeated at every level up to the root, so two same-kind operands (for example two terms) can be told apart without walking the tree" },
     { keys: "E", action: "Go to the next validation issue: move the cursor to that node and hear the problem and its path; after the last one it wraps to the first" },
+    { keys: "F", action: "Move focus into the Selected node value field for the part under the cursor, with whatever it holds preselected, and hear which part and which value you are about to edit. One press from any depth: the field sits after the whole expression, so walking there itself cost 6 presses from the demo numerator and 13 from the root; Enter commits, Escape returns to the equation" },
     { keys: "U", action: "Undo the last edit that changed the document (remove, insert, value, reset) and return the cursor to where it was; says so plainly when no earlier edit is left. Y redoes the edit U just took back" },
     { keys: "Y", action: "Redo the edit U just undid, restoring the document, cursor position and its exact exports; a new edit clears what is left to redo, and inserting, removing or changing a value with nothing undone is harmless" },
     { keys: "C", action: "Clear the document to one empty row in the current lexicon, ready for a new equation (the button says New empty equation); U undoes it" },

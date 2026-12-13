@@ -32,6 +32,7 @@ export type Shortcut =
   | "read-part"
   | "position"
   | "next-issue"
+  | "edit-value"
   | "undo"
   | "redo"
   | "new-document"
@@ -271,6 +272,13 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "e":
     case "E":
       return "next-issue";
+    // F moves focus into the value editor for the part under the cursor. The
+    // editor sits after the whole expression in the tab order, so the only
+    // earlier keyboard route was Tab-walking to the last node and off the end
+    // (measured: 6 presses from the demo numerator, 13 from the root).
+    case "f":
+    case "F":
+      return "edit-value";
     // U reverses the last destructive edit (remove, insert, value, reset).
     case "u":
     case "U":
