@@ -4,6 +4,7 @@ import type { AppAction, AppState } from "./ui/app";
 import {
   describeCursor,
   helpRows,
+  registerCycleAnnouncement,
   nodeLabel,
   positionChain,
   severityCounts,
@@ -68,7 +69,7 @@ import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { markSelection, renderMath, syncActiveDescendant } from "./ui/math";
 import { Presenter } from "./ui/present";
-import { SPEECH_SPEED } from "./core/speech";
+import { SPEECH_SPEED, nextRegister } from "./core/speech";
 import {
   expressionExit,
   isFormControlTarget,
@@ -425,6 +426,17 @@ function bootStudentWindow(): void {
     el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
     el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
     packSelect.value = state.pack;
+  }
+
+  /**
+   * The radio group is built once at boot, so a shortcut that changes the
+   * register has to move the checked dot itself; otherwise the visible control
+   * would disagree with the stored setting the speech engine uses.
+   */
+  function syncRegisterRadios(register: string): void {
+    for (const input of el("registers").querySelectorAll<HTMLInputElement>("input[type=radio]")) {
+      input.checked = input.value === register;
+    }
   }
 
   function speechFor(value: string): string {
@@ -1662,6 +1674,19 @@ function bootStudentWindow(): void {
           return;
         }
         apply({ type: "insert", kind: symbol.kind, value: symbol.token, pack: state.pack });
+        return;
+      }
+      // Pass 110: V cycles the speech register from the equation surface. The
+      // register already existed in settings and in the speech engine, but a
+      // keyboard user inside the equation had no way to compare the three
+      // wordings on one node without tabbing out to the radio group and losing
+      // the cursor. The announcement names the new register and re-reads the
+      // node in it, so the change is audible rather than a silent stored flag.
+      case "cycle-register": {
+        const register = nextRegister(state.settings.register);
+        apply({ type: "settings", patch: { register } });
+        syncRegisterRadios(register);
+        announce(registerCycleAnnouncement(state.tree, state.cursor, register));
         return;
       }
       case "repeat-announcement":

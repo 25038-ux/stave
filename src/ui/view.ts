@@ -40,9 +40,9 @@ export const PACK_OPTIONS: Option<PackId>[] = [
 ];
 
 export const REGISTER_OPTIONS: Option<Register>[] = [
-  { value: "terse", label: "Terse", hint: "Short structural words at the fastest rate." },
-  { value: "standard", label: "Standard", hint: "ClearSpeak-derived default register." },
-  { value: "verbose", label: "Verbose", hint: "Full structural phrases for learning the tree." },
+  { value: "terse", label: "Terse", hint: "Short structural words at the fastest rate (V cycles registers)." },
+  { value: "standard", label: "Standard", hint: "ClearSpeak-derived default register (V cycles registers)." },
+  { value: "verbose", label: "Verbose", hint: "Full structural phrases for learning the tree (V cycles registers)." },
 ];
 
 export const SPEECH_MODE_OPTIONS: Option<AnnouncementMode>[] = [

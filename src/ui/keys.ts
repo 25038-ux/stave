@@ -27,6 +27,7 @@ export type Shortcut =
   | "stop-audio"
   | "toggle-graph-audio"
   | "repeat-announcement"
+  | "cycle-register"
   | "read-equation"
   | "read-part"
   | "position"
@@ -244,6 +245,15 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "r":
     case "R":
       return "repeat-announcement";
+    // V cycles the speech register (terse, standard, verbose) and re-reads the
+    // current node in the new wording, so the three vocabularies can be compared
+    // on the same node without leaving the equation. On the settings radio group
+    // an arrow key already moves between registers; V is the shortcut from the
+    // equation surface, where the radios are not reachable without leaving the
+    // cursor.
+    case "v":
+    case "V":
+      return "cycle-register";
     // Reads the whole document once, in reading order, then says where the cursor is.
     case "w":
     case "W":

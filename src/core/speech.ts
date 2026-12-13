@@ -44,6 +44,29 @@ export function clampSpeechSpeed(value: number | null | undefined): number {
   return Math.round(bounded * 10) / 10;
 }
 
+/**
+ * Register order used by the V shortcut and the settings radio group: the same
+ * three names, from fewest words to most. Declared here next to `Register` so a
+ * key that cycles registers and the on-screen control cannot drift apart.
+ */
+export const REGISTER_ORDER: readonly Register[] = ["terse", "standard", "verbose"];
+
+/** Display and spoken name for a register. */
+export const REGISTER_LABEL: Record<Register, string> = {
+  terse: "Terse",
+  standard: "Standard",
+  verbose: "Verbose",
+};
+
+/**
+ * Next register in `REGISTER_ORDER`, wrapping verbose back to terse. An unknown
+ * value (corrupt storage) resolves to the first register instead of throwing.
+ */
+export function nextRegister(register: Register): Register {
+  const index = REGISTER_ORDER.indexOf(register);
+  return REGISTER_ORDER[(index + 1) % REGISTER_ORDER.length];
+}
+
 /** The `rate` sent to the voice: register default times the author's speed. */
 export function scaledRate(register: Register, speed?: number | null): number {
   return Math.round(REGISTER_RATE[register] * clampSpeechSpeed(speed) * 100) / 100;

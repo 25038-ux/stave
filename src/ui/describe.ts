@@ -1,7 +1,7 @@
 import type { Node, StaveTree } from "../core/types";
 import type { CursorState } from "../core/types";
 import type { Register } from "../core/speech";
-import { compileNode } from "../core/speech";
+import { REGISTER_LABEL, compileNode } from "../core/speech";
 import type { ValidationReport } from "../core/validate";
 import { findNode } from "../core/tree";
 
@@ -91,6 +91,20 @@ export function describeCursor(tree: StaveTree, cursor: CursorState, register: R
           slot ? `, as the ${slot.slot}` : ""
         }`;
   return `${speech}. ${position}. Path: ${pathLabel(tree, cursor)}.`;
+}
+
+/**
+ * One line for the V key: which register is now active, then the current node
+ * re-read in it. Cycling registers is only useful if the listener hears the new
+ * vocabulary on the same node, so the name and the sample travel together; the
+ * mirrors and the visible status line get the same sentence.
+ */
+export function registerCycleAnnouncement(
+  tree: StaveTree,
+  cursor: CursorState,
+  register: Register,
+): string {
+  return `${REGISTER_LABEL[register]} register. ${describeCursor(tree, cursor, register)}`;
 }
 
 /**
@@ -212,6 +226,7 @@ export function helpRows(): HelpRow[] {
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
     { keys: "Z", action: "Play the zero-line sweep: a reference tone at y = 0, then one tone per sample; lower pitches are below the x-axis and higher pitches are above it" },
     { keys: "R", action: "Repeat the current node announcement" },
+    { keys: "V", action: "Cycle the speech register: terse, standard, verbose, then terse again. Each press names the active register and re-reads the current node in it, so the three wordings can be compared on the same node without leaving the equation; the Register radio group in settings shows the same value" },
     { keys: "W", action: "Read the whole equation once in reading order, exactly as the alt-text export reads it, then say which node has focus and its depth" },
     { keys: "L", action: "Read just the selected part once, as the alt-text export words that subtree, with explicit boundaries (for example fraction numerator ... over denominator ... end fraction), then name its depth and, for a fraction operand, whether it is the numerator or denominator: one key isolates a nested denominator without replaying the whole document" },
     { keys: "I", action: "Say where the selected node sits: its child number and how many siblings share that parent, repeated at every level up to the root, so two same-kind operands (for example two terms) can be told apart without walking the tree" },

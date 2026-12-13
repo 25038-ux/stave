@@ -77,6 +77,9 @@ describe("visible keyboard affordance beside the hero", () => {
       // Pass 47 added the "what changed" reading; the chip stays only because
       // D really performs it (verified by the loop below).
       D: "graph-change",
+      // Pass 110: V cycles the speech register; the chip is here because the
+      // handler really performs "cycle-register" (checked in the loop below).
+      V: "cycle-register",
       "?": "help",
     };
     expect(keys).toEqual(Object.keys(expected));
@@ -97,7 +100,7 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    expect(keys.length).toBe(12);
+    expect(keys.length).toBe(13);
     expect(legend).not.toMatch(/aria-live/);
   });
 });
