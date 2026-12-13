@@ -1682,7 +1682,12 @@ function bootStudentWindow(): void {
         path.textContent = findResultPath(state.tree, node);
         item.append(number, path);
         item.addEventListener("click", () => jumpToFoundPart(node.id));
-        return item;
+        // The container is an <ol>: only <li> may sit directly inside it, so a
+        // bare button here makes the list structure invalid for assistive
+        // technology. The static jump list already wraps its rows the same way.
+        const row = document.createElement("li");
+        row.append(item);
+        return row;
       }),
     );
     findStatus.textContent = findSummary(query, matches.length, shown.length);
