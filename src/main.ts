@@ -1050,6 +1050,12 @@ function bootStudentWindow(): void {
       // instead of leaving the previous cue sticky.
       lastHaptic = result.announcement.hapticClass ?? "";
       announce(result.announcement.text, result.announcement.hapticClass ?? "");
+      // The visible status line describes the command that just ran. Tree
+      // transitions only spoke, so the sighted status kept the previous
+      // command's sentence: after C the fresh document said "Empty equation
+      // ready" through five successful inserts, contradicting the equation on
+      // screen. Mirror the announcement so the line stays true.
+      status.textContent = result.announcement.text;
     }
     render();
   }
