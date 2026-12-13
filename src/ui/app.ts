@@ -9,6 +9,8 @@ import {
   findNode,
   insertChild,
   makeNodeId,
+  moveSibling,
+  siblingGroups,
   removeNode,
   validateTreeInvariants,
   wrapChild,
@@ -20,7 +22,7 @@ import type { AnnouncementMode, Register } from "../core/speech";
 import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
-import { describeCursor, kindLabel, nodeLabel, operandSlot } from "./describe";
+import { describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
 import { containerExitCue } from "../core/boundary";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
@@ -63,6 +65,12 @@ export type AppAction =
   | { type: "select"; nodeId: string }
   | { type: "insert"; kind: NodeKind; value?: string; pack?: PackId }
   | { type: "remove" }
+  /**
+   * Pass 122: swap the selected part with its previous or next sibling. Same
+   * parent, same child count, same ids, so the edit cannot create a structural
+   * error; it only changes reading order. Undoable like insert and remove.
+   */
+  | { type: "reorder"; direction: "earlier" | "later" }
   | { type: "set-value"; value: string; nodeId?: string }
   | { type: "set-pack"; pack: PackId }
   | {
@@ -636,6 +644,96 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         `Removed ${label}${detail}. Press U to undo. ${describeCursor(tree, cursor, state.settings.register)}`,
         node.id,
         null,
+      );
+    }
+    case "reorder": {
+      // Pass 122: change the order of two existing parts without removing and
+      // retyping either of them. The move exchanges whole groups inside one
+      // parent (an operator travels with the term that follows it), so the
+      // child count, every parent link and every id survive untouched: it can
+      // never turn a valid document into an invalid one, it only changes what
+      // is read first.
+      const node = findNode(state.tree, state.cursor.nodeId);
+      if (!node) {
+        return transition(state, "Nothing is selected to move.", state.cursor.nodeId, "error");
+      }
+      const label = nodeLabel(node);
+      if (node.parent === null) {
+        return transition(
+          state,
+          `The ${label} is the whole document, so it has nothing to move past. Select a part inside it and try again.`,
+          node.id,
+          "error",
+        );
+      }
+      if (node.kind === "Op") {
+        // An operator is not a group of its own: it travels with the part that
+        // follows it. Moving it alone would leave the row with a dangling
+        // symbol, so name the part to select instead.
+        const parentId = node.parent;
+        const siblings = parentId ? findNode(state.tree, parentId)?.children ?? [] : [];
+        const after = siblings[siblings.indexOf(node.id) + 1];
+        const afterNode = after ? findNode(state.tree, after) : undefined;
+        return transition(
+          state,
+          afterNode
+            ? `An operator travels with the part after it, so it cannot move alone. Select ${nodeLabelInPlace(
+                state.tree,
+                afterNode,
+              )} and press , or . to move the two together. Nothing moved.`
+            : "This operator has no part after it to travel with. Nothing moved.",
+          node.id,
+          "error",
+        );
+      }
+      const parent = findNode(state.tree, node.parent);
+      const groups = parent ? siblingGroups(state.tree, parent.id) : [];
+      const from = groups.findIndex((group) => group.includes(node.id));
+      const to = from + (action.direction === "earlier" ? -1 : 1);
+      const neighbourGroup = to >= 0 && to < groups.length ? groups[to] : null;
+      // A script is bound to its base by kind, not by position. Swapping it
+      // beside the base it belongs to would leave the same structure but an
+      // order no exporter or author expects ("exponent 2 before term x"), so
+      // the move is refused in words that name the value field instead.
+      const neighbour = neighbourGroup ? findNode(state.tree, neighbourGroup[neighbourGroup.length - 1]) : undefined;
+      const scriptNode =
+        scriptKindOf(node.kind) || (neighbour && scriptKindOf(neighbour.kind))
+          ? scriptKindOf(node.kind)
+            ? node
+            : neighbour
+          : null;
+      if (scriptNode) {
+        const words = SCRIPT_WORDS[scriptNode.kind as ScriptKind];
+        return transition(
+          state,
+          `A ${words.name} stays attached to its base; it cannot be reordered. Select the ${words.name} and press F to change its value, or remove it. Nothing moved.`,
+          node.id,
+          "error",
+        );
+      }
+      if (!neighbour) {
+        const edge = action.direction === "earlier" ? "first" : "last";
+        const where = parent ? nodeLabel(parent) : "row";
+        return transition(
+          state,
+          `${capitalised(label)} is already the ${edge} part of the ${where}. Nothing moved.`,
+          node.id,
+          hapticClassFor(state.tree, node.id),
+        );
+      }
+      const before = nodeLabelInPlace(state.tree, node);
+      const other = nodeLabelInPlace(state.tree, neighbour);
+      const tree = moveSibling(state.tree, node.id, action.direction);
+      if (tree === state.tree) {
+        return transition(state, "Nothing moved.", node.id, hapticClassFor(state.tree, node.id));
+      }
+      const cursor = focusNode(tree, node.id);
+      const place = action.direction === "earlier" ? "before" : "after";
+      return transition(
+        { ...state, tree, cursor, ...remember(state, `moved ${label} ${action.direction}`) },
+        `Moved ${before} ${place} ${other}. Press U to undo. ${describeCursor(tree, cursor, state.settings.register)}`,
+        node.id,
+        hapticClassFor(tree, node.id),
       );
     }
     case "set-value": {

@@ -182,6 +182,75 @@ export function reparentNode(tree: StaveTree, id: string, newParentId: string): 
 }
 
 /**
+ * Move a part one place earlier ("earlier") or later ("later") among its
+ * siblings.
+ *
+ * Feature discovery, Pass 122. Authoring could insert, remove and change a
+ * value, but it could not change the *order* of two existing parts: to turn
+ * `x squared minus 5x plus 6` into `x squared plus 6 minus 5x` the author had to
+ * remove a term and retype it, losing any nested nodes and the undo trail's
+ * meaning. Reordering inside one parent keeps the child count and every parent
+ * link exactly as they were, so it cannot introduce a structural error the
+ * document did not already have; it only changes reading order.
+ *
+ * An infix operator is not a part on its own. `x^2 - 5x + 6` is three groups
+ * (`x^2`, `- 5x`, `+ 6`), and moving the `6` before `5x` has to carry its `+`
+ * with it, otherwise the row would read `x^2 - 5x 6 +` with a dangling
+ * operator. So an operator travels with the child that follows it and the
+ * groups are exchanged as units. Rows without operators (the two slots of a
+ * fraction, the components of a vector) are therefore plain swaps. Selecting a
+ * bare operator is refused by the caller, because it has no group of its own.
+ *
+ * Returns the same tree object for an unknown id, a parentless (root) node, an
+ * operator and an edge, so callers can detect "nothing moved" by identity.
+ * Scripts are moved by the caller's policy, not here: keep this primitive
+ * mechanical.
+ */
+export function siblingGroups(tree: StaveTree, parentId: string): string[][] {
+  const parent = tree.nodes[parentId];
+  if (!parent) return [];
+  const groups: string[][] = [];
+  let index = 0;
+  while (index < parent.children.length) {
+    const id = parent.children[index];
+    const child = tree.nodes[id];
+    if (child?.kind === "Op" && index + 1 < parent.children.length) {
+      groups.push([id, parent.children[index + 1]]);
+      index += 2;
+    } else {
+      groups.push([id]);
+      index += 1;
+    }
+  }
+  return groups;
+}
+
+export function moveSibling(
+  tree: StaveTree,
+  id: string,
+  direction: "earlier" | "later",
+): StaveTree {
+  const node = findNode(tree, id);
+  if (!node || node.parent === null) return tree;
+  if (node.kind === "Op") return tree;
+  const parent = tree.nodes[node.parent];
+  if (!parent) return tree;
+  const groups = siblingGroups(tree, parent.id);
+  const from = groups.findIndex((group) => group.includes(id));
+  if (from < 0) return tree;
+  const to = from + (direction === "earlier" ? -1 : 1);
+  if (to < 0 || to >= groups.length) return tree;
+  const reordered = [...groups];
+  reordered[from] = groups[to];
+  reordered[to] = groups[from];
+  const children = reordered.flat();
+  return {
+    root: tree.root,
+    nodes: { ...tree.nodes, [parent.id]: { ...parent, children } },
+  };
+}
+
+/**
  * Insert `init` in `childId`'s slot and adopt `childId` as its first child.
  *
  * Pass 86: a fraction owns exactly two operand slots. Inserting a structural

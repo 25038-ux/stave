@@ -34,6 +34,8 @@ export type Shortcut =
   | "next-issue"
   | "edit-value"
   | "remove-part"
+  | "move-earlier"
+  | "move-later"
   | "undo"
   | "redo"
   | "new-document"
@@ -322,6 +324,16 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "Delete":
     case "Backspace":
       return "remove-part";
+    // Pass 122: comma and period move the selected part one place earlier or
+    // later among its siblings, the way "<" and ">" read. Insert and remove
+    // existed, but order could only change by removing a part and retyping it,
+    // which also threw away whatever was nested inside it. Both keys are plain
+    // punctuation, so no browser or OS chord is taken over, and a text field
+    // keeps its own comma and period (the router refuses structural keys there).
+    case ",":
+      return "move-earlier";
+    case ".":
+      return "move-later";
     default:
       return null;
   }

@@ -1748,6 +1748,12 @@ function bootStudentWindow(): void {
         // undo entry are identical. The guard above keeps focus in the editor.
         apply({ type: "remove" });
         return;
+      case "move-earlier":
+      case "move-later":
+        // Pass 122: same reducer path as every other edit, so the sibling swap
+        // is undoable, spoken with both part names and announced in the mirror.
+        apply({ type: "reorder", direction: shortcut === "move-earlier" ? "earlier" : "later" });
+        return;
       case "undo":
         apply({ type: "undo" });
         return;
@@ -1917,6 +1923,10 @@ function bootStudentWindow(): void {
     // equation, Delete and Backspace keep whatever the focused control or the
     // browser does with them.
     if (shortcut === "remove-part" && !inExpression) return;
+    // The reorder keys edit the document as well, so they act on the same
+    // surface-only promise as Delete: a comma typed at a graph control or a
+    // settings field can never reshuffle the equation behind the author.
+    if ((shortcut === "move-earlier" || shortcut === "move-later") && !inExpression) return;
     // Buttons, links and fields keep their native Enter/Shift+Enter/Tab, so the
     // structural drill never steals activation from a focused control.
     if (

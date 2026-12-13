@@ -78,6 +78,9 @@ describe("visible keyboard affordance beside the hero", () => {
       // on it inside #expression, which is what makes the destructive key safe
       // to advertise beside the cursor.
       Del: "remove-part",
+      // Pass 122: reorder the selected part among its siblings.
+      ",": "move-earlier",
+      ".": "move-later",
       W: "read-equation",
       // Pass 50: L reads only the selected subtree; the legend chip is allowed
       // because the handler really performs "read-part" (checked in the loop).
@@ -110,8 +113,9 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    // 15 chips since Pass 116 added Del (remove part), each mapped above.
-    expect(keys.length).toBe(15);
+    // 17 chips since Pass 122 added , and . (move part earlier/later), each
+    // mapped above.
+    expect(keys.length).toBe(17);
     expect(legend).not.toMatch(/aria-live/);
   });
 });
