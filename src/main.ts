@@ -1610,7 +1610,7 @@ function bootStudentWindow(): void {
       keys.textContent = "No match";
       const action = document.createElement("td");
       action.textContent =
-        "No shortcut's keys or action contain this text. Change the filter to see the list again.";
+        "No shortcut's keys or action contains this text, and it is not one of the ordinary words the filter knows (sound, mouse, chart, save). Change the filter to see the list again.";
       tr.append(keys, action);
       body.replaceChildren(tr);
     } else {

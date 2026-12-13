@@ -347,20 +347,56 @@ export function helpRows(): HelpRow[] {
 }
 
 /**
+ * Pass 167: the filter from pass 140 matched the table's own wording only, so
+ * the words a reader actually types for a task missed. Measured on the shipped
+ * 38 rows, these intent words returned zero shortcuts while the action existed:
+ * sound, listen, audio, mouse, pointer, chart, plot, save, copy, download. The
+ * rows say "sonification", "click", "graph", "export". `HELP_SYNONYMS` bridges
+ * that gap: it only lists paraphrases of words the rows already use, so the
+ * table never promises a capability it does not have (zoom still matches
+ * nothing, because there is no zoom). A term matches when the row contains it
+ * or any of its listed paraphrases; several terms still must all match.
+ */
+const HELP_SYNONYMS: Record<string, readonly string[]> = {
+  sound: ["sonification", "tone", "pitch", "earcon"],
+  audio: ["sonification", "tone", "pitch", "earcon"],
+  listen: ["sonification", "speak", "tone"],
+  mouse: ["click", "pointer", "tap"],
+  pointer: ["click", "mouse", "tap"],
+  chart: ["graph", "curve"],
+  plot: ["graph", "curve"],
+  save: ["export", "alt-text"],
+  download: ["export"],
+  copy: ["export"],
+};
+
+/** The terms one query word stands for: itself plus any listed paraphrase. */
+function helpSearchTerms(term: string): string[] {
+  const extra = HELP_SYNONYMS[term];
+  return extra ? [term, ...extra] : [term];
+}
+
+/**
  * Pass 140: the help table holds 34 rows and measured 2710 px tall inside a
  * 788 px dialog at 1280x820, so finding the key for one action meant reading
  * or scrolling the whole list. `filterHelpRows` narrows it in place: every
  * whitespace-separated term must appear somewhere in the row's keys or action,
- * case-insensitively, in any order. A query of only spaces is no query at all,
- * so the full list comes back instead of an empty panel.
+ * case-insensitively, in any order, or match one of that term's paraphrases
+ * from `HELP_SYNONYMS`. A query of only spaces is no query at all, so the full
+ * list comes back instead of an empty panel.
  */
 export function filterHelpRows(rows: HelpRow[], query: string): HelpRow[] {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return rows;
   return rows.filter((row) => {
     const haystack = `${row.keys} ${row.action}`.toLowerCase();
-    return terms.every((term) => haystack.includes(term));
+    return terms.every((term) => helpSearchTerms(term).some((candidate) => haystack.includes(candidate)));
   });
+}
+
+/** The paraphrases the filter understands, for tests and the empty-result hint. */
+export function helpSynonyms(): Readonly<Record<string, readonly string[]>> {
+  return HELP_SYNONYMS;
 }
 
 /**
