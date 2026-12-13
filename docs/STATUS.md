@@ -103,3 +103,39 @@ logic is unit-tested.
 - NOTRUN: no real screen reader; the rejection is silent to the user (the demo
   simply appears). Whether an author should be told "your saved document could
   not be loaded" is an open product question, not claimed as done.
+
+## review-45 — control state cues are visible, not just announced
+
+- Evidence (before, measured in built `dist/` at 1280 and 320): a disabled
+  Undo/Redo computed to *exactly* the same colour (`.72` alpha ink), same
+  hairline (`.12`) and `cursor: pointer` as an enabled quiet button, so the
+  control read as live until you pressed it and nothing happened; and
+  `.button[aria-pressed="true"]` (Piecewise) / `.button[aria-expanded="true"]`
+  (mirror preview) were pixel-identical to their idle state — audible to a
+  screen reader, invisible to a sighted keyboard user. Separately, hint text ran
+  to 83ch and footer prose to 88ch at 1280, past the 45–75ch comfort range.
+  Contrast was audited at the same time and needed no change: every text run is
+  ≥ 4.6:1 at both widths, 0 WCAG AA failures, no horizontal scroll at 320
+  (`scrollWidth` 320), focus ring uniform `solid 2px rgb(198,242,78)`.
+- Change (`src/style.css` only): `.button:disabled` (plus a `:disabled:hover`
+  override so the idle raise-on-hover hairline is not restored by source order)
+  drops the border to 8%, uses `--ink-faint` and `cursor: not-allowed`; the two
+  attribute states get the structure tint `rgba(34,224,200,0.12)` with border
+  `.55`, on both the solid and quiet variants. `.hint` is capped at `70ch` and
+  `.site-footer p` at `min(46rem, 70ch)`. Colour never carries the state alone:
+  the accessible name still flips ("Back to quadratic graph", "Hide preview")
+  and disabled controls stay out of the tab order.
+- Tests: `tests/review-45-state-cues.test.ts` (9 cases) parses the stylesheet
+  (comments stripped first) and pins the disabled dim + cursor, the hover
+  suppression, that the rule targets exactly the two controls the app disables,
+  both attribute states, the source-order win over hover, quiet-variant
+  legibility, the non-colour label cue, and both measure caps (70ch inside
+  45–75ch, footer cap that leaves the 320 layout alone). `npm test` → 68 files /
+  631 tests; `npm run build` OK (14.01 kB CSS / 3.57 kB gzip, 99.96 kB JS /
+  32.44 kB gzip); gate → `coldMs 59`, `desktop 0`, `narrow 0`,
+  `visibleEditing 0`, `nav true`, `errors []`, `external []`, `axe []`.
+- NOTRUN: no real screen reader; no screenshot-diff baseline, so the coverage is
+  CSS-source-level (a renamed `.hint` would fail the test rather than silently
+  drop the cap). Skipped as off-brief for a visual critique: spatial-audio depth
+  cues, and the keystroke-heatmap idea, which is student-writing telemetry and
+  is rejected on privacy/offline grounds.

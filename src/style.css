@@ -227,7 +227,10 @@ button {
 
 .site-footer p {
   flex: 1 1 22rem;
-  max-width: 46rem;
+  /* 46rem measured 88 characters at the default body size; 70ch is the cap
+     that keeps the footer prose on a readable measure without wrapping it into
+     a narrow ribbon on small screens. */
+  max-width: min(46rem, 70ch);
 }
 
 /* Layout: two columns on wide screens, one column at 400% zoom. */
@@ -285,6 +288,10 @@ button {
 }
 
 .hint {
+  /* Measured at 1280px: these lines ran 83 characters wide inside the main
+     column, past the 75-character comfort limit, so the longest hints get a
+     measure cap. Narrow widths are already under it, so nothing changes there. */
+  max-width: 70ch;
   color: var(--ink-faint);
   font-size: var(--text-base);
 }
@@ -517,6 +524,41 @@ select:focus {
 .button-quiet {
   background: transparent;
   color: var(--ink-dim);
+}
+
+/*
+ * Control state cues (pass 45). Measured before this block: a disabled Undo or
+ * Redo computed to exactly the same colour, border and `cursor: pointer` as an
+ * enabled quiet button, and an `aria-pressed="true"` Piecewise button was
+ * pixel-identical to its idle state. Screen-reader users heard the state; sighted
+ * keyboard users had to guess. Colour reinforces the state here and never
+ * carries it alone: the label still changes ("Back to quadratic graph", "Hide
+ * preview"), and disabled buttons stay out of the tab order.
+ */
+.button:disabled {
+  /* --ink-faint keeps the label legible (about 6:1 on the panel), while the
+     hairline drops to 8% so the control reads as inert rather than raised. */
+  background: transparent;
+  border-color: rgba(242, 244, 248, 0.08);
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+.button:disabled:hover {
+  border-color: rgba(242, 244, 248, 0.08);
+}
+
+.button[aria-pressed="true"],
+.button[aria-expanded="true"] {
+  background: rgba(34, 224, 200, 0.12);
+  border-color: rgba(34, 224, 200, 0.55);
+  color: var(--ink);
+}
+
+.button-quiet[aria-pressed="true"],
+.button-quiet[aria-expanded="true"] {
+  background: rgba(34, 224, 200, 0.12);
+  color: var(--ink);
 }
 
 .button-row {
