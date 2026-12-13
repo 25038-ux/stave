@@ -38,6 +38,53 @@ function rootsOf(coeffs: QuadraticCoefficients): number[] {
   return [Math.min(left, right), Math.max(left, right)];
 }
 
+/**
+ * Pass 164 (feature discovery, reviewed F092-1): the direction of the curve on
+ * each side of its turning point.
+ *
+ * Measured before this change: the whole-shape summary named the vertex and
+ * the sign of y ("negative between the roots"), and the exact table gave every
+ * named point, but no sentence anywhere in `src/` said "increasing" or
+ * "decreasing". A student asked for the interval on which the function
+ * decreases had to derive it from two other facts, and a low-vision reader had
+ * only the drawn line. F092-1 proposed hatching the regions; that is extra
+ * decoration over a picture the app already draws, while the missing fact is
+ * verbal. This pure helper states the two monotonic intervals at the exact
+ * vertex x that `vertexOf` already returns, and returns null for a straight
+ * line so no claim is invented when a equals 0.
+ *
+ * The interval is open at the vertex on purpose: at the turning point the curve
+ * is neither increasing nor decreasing, so "left of" and "right of" are the
+ * honest words. Rounded vertex values use the same `speakValue`/`showValue`
+ * wording as the turning point, including the "about"/"≈" flag.
+ */
+export type MonotonicShape = {
+  /** Spoken sentence fragment. */
+  speech: string;
+  /** Compact visible fragment, in the style of the summary read-out. */
+  readout: string;
+};
+
+export function monotonicShape(coeffs: QuadraticCoefficients): MonotonicShape | null {
+  // A straight line has no turning point, and a non-finite coefficient is not a
+  // model of any curve: `a = Infinity, b = 0` still yields a finite vertex x of
+  // -0, so checking only the vertex would state a direction for nonsense.
+  if (!Number.isFinite(coeffs.a) || !Number.isFinite(coeffs.b) || !Number.isFinite(coeffs.c)) {
+    return null;
+  }
+  if (coeffs.a === 0) return null;
+  const vertex = vertexOf(coeffs);
+  if (!Number.isFinite(vertex.x)) return null;
+  const left = coeffs.a > 0 ? "decreases" : "increases";
+  const right = coeffs.a > 0 ? "increases" : "decreases";
+  return {
+    speech: `The curve ${left} to the left of x equals ${speakValue(
+      vertex.x,
+    )} and ${right} to the right.`,
+    readout: `${left} left of ${showValue(vertex.x)}, ${right} right`,
+  };
+}
+
 /** Builds the spoken and visible summary for a quadratic. Pure. */
 export function summarizeQuadratic(coeffs: QuadraticCoefficients): GraphSummary {
   const expression = formatQuadratic(coeffs);
@@ -86,10 +133,15 @@ export function summarizeQuadratic(coeffs: QuadraticCoefficients): GraphSummary 
       : roots.length === 1
         ? `double root ${showValue(roots[0])}`
         : `roots ${showValue(roots[0])}, ${showValue(roots[1])}`;
+  const monotonic = monotonicShape(coeffs);
 
   return {
-    speech: `${expression} opens ${opensUp ? "upward" : "downward"}, with a ${turning}. ${rootsSpeech} ${signSpeech}`,
-    readout: `${opensUp ? "opens up" : "opens down"} · ${vertexName} (${showValue(vertex.x)}, ${showValue(vertex.y)}) · ${rootReadout} · ${signReadout}`,
+    speech: `${expression} opens ${opensUp ? "upward" : "downward"}, with a ${turning}. ${rootsSpeech} ${signSpeech}${
+      monotonic ? ` ${monotonic.speech}` : ""
+    }`,
+    readout: `${opensUp ? "opens up" : "opens down"} · ${vertexName} (${showValue(vertex.x)}, ${showValue(vertex.y)}) · ${rootReadout} · ${signReadout}${
+      monotonic ? ` · ${monotonic.readout}` : ""
+    }`,
     opens: opensUp ? "up" : "down",
     roots,
     vertex,

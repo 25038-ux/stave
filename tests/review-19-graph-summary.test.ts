@@ -29,7 +29,8 @@ describe("review-19: quadratic shape summary is exact and complete", () => {
     expect(summary.speech).toBe(
       "y = x² - 5x + 6 opens upward, with a minimum at x equals 2.5, y equals -0.25. " +
         "Two real roots, at x equals 2 and x equals 3. " +
-        "The curve is negative between the roots and positive outside them.",
+        "The curve is negative between the roots and positive outside them. " +
+        "The curve decreases to the left of x equals 2.5 and increases to the right.",
     );
     expect(summary.readout).toContain("opens up");
     expect(summary.readout).toContain("minimum (2.5, -0.25)");
