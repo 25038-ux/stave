@@ -33,8 +33,10 @@ import type {
   Viewport,
 } from "./ui/view";
 import type { QuadraticCoefficients } from "./ui/graph";
+import type { PiecewiseBreakpoint } from "./ui/piecewise";
 import {
   PIECEWISE_DEMO,
+  openEndNote,
   piecewiseFallback,
   piecewiseGraphModel,
   PIECEWISE_VERTEX_REFUSAL,
@@ -232,6 +234,8 @@ type DrawableModel = {
   segments?: GraphPoint[][];
   description?: string;
   coefficients?: QuadraticCoefficients;
+  /** Piecewise seams; present only while the piecewise example is on screen. */
+  breakpoints?: PiecewiseBreakpoint[];
   /** Set by buildGraphModel: whether the curve is the document's or the demo. */
   source?: "document" | "demo";
 };
@@ -969,6 +973,10 @@ function bootStudentWindow(): void {
     if (!point) return;
     const notice = graphFallbackNotice();
     const lead = notice ? `${notice} ` : "";
+    // The piecewise sample grid ends each branch at its window edge, so one
+    // sample per jump sits on an open end and holds a limit, not a value.
+    const openEnd = graphModel.breakpoints ? openEndNote(graphModel.breakpoints, point) : "";
+    const tail = openEnd ? ` ${openEnd}` : "";
     const named = currentNamedPoint();
     if (named) {
       const index = graphModel.coordinateRows.indexOf(named);
@@ -978,7 +986,7 @@ function bootStudentWindow(): void {
       return;
     }
     announce(
-      `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.`,
+      `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.${tail}`,
     );
   }
 

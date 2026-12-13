@@ -8,6 +8,7 @@ import html from "../index.html?raw";
 import main from "../src/main.ts?raw";
 import {
   PIECEWISE_DEMO,
+  openEndNote,
   piecewiseFallback,
   piecewiseGraphModel,
   piecewiseTableRows,
@@ -180,5 +181,47 @@ describe("A7 piecewise: shipped surface wiring", () => {
       expect(source).not.toMatch(/\bfetch\s*\(/);
       expect(source).not.toMatch(/XMLHttpRequest|WebSocket|EventSource|sendBeacon/);
     }
+  });
+});
+
+describe("A7 piecewise: an open branch end is a limit, never a value", () => {
+  const model = piecewiseGraphModel(PIECEWISE_DEMO);
+  const at = (x: number, y: number) => model.points.find((p) => p.x === x && p.y === y);
+
+  it("flags the excluded end of the middle branch", () => {
+    const sample = at(2, 4);
+    expect(sample).toBeDefined();
+    const note = openEndNote(model.breakpoints, sample!);
+    expect(note).toContain("open end");
+    expect(note).toContain("approaches 4 without reaching it");
+    expect(note).toContain("x equals 2 is 6");
+    // The sample must never be restated as the function's value.
+    expect(note).not.toMatch(/y equals 4\./);
+  });
+
+  it("stays silent for interior samples and for the value the function takes", () => {
+    for (const sample of [at(1, 1), at(2, 6), at(-1, 1), at(0, 0)]) {
+      expect(sample).toBeDefined();
+      expect(openEndNote(model.breakpoints, sample!)).toBe("");
+    }
+  });
+
+  it("keeps the continuous meeting at 0 unqualified", () => {
+    const meeting = model.breakpoints.find((entry) => entry.x === 0);
+    expect(meeting?.continuous).toBe(true);
+    expect(meeting?.open).toBe(true);
+    expect(openEndNote(model.breakpoints, { x: 0, y: 0 })).toBe("");
+  });
+
+  it("only fires on flags the sampler actually set", () => {
+    expect(model.breakpoints.find((entry) => entry.x === 2)?.open).toBe(true);
+    expect(openEndNote([{ x: 2, left: 4, right: 6, continuous: false, open: false }], { x: 2, y: 4 })).toBe("");
+  });
+
+  it("speaks the note from the coordinate key instead of dropping it", () => {
+    const speak = mainText.slice(mainText.indexOf("function speakCurrentPoint"));
+    const body = speak.slice(0, speak.indexOf("function togglePiecewise"));
+    expect(body).toMatch(/openEndNote\(/);
+    expect(body).toMatch(/\$\{graphPointSpeech\(point\)\}\.\$\{tail\}/);
   });
 });

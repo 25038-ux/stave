@@ -40,6 +40,8 @@ export type PiecewiseBreakpoint = {
   /** Value taken from the branch on the right. */
   right: number;
   continuous: boolean;
+  /** True when the left branch excludes this x, so `left` is a limit, not a value. */
+  open: boolean;
 };
 
 export type PiecewiseSamples = {
@@ -63,6 +65,8 @@ export type PiecewiseGraphModel = {
   points: GraphPoint[];
   segments: GraphPoint[][];
   coordinateRows: CoordinateRow[];
+  /** One entry per interior branch seam, with the one-sided values. */
+  breakpoints: PiecewiseBreakpoint[];
   viewport: Viewport;
   size: Size;
   description: string;
@@ -136,7 +140,15 @@ export function samplePiecewise(
     if (x !== rightBranch.xMin) continue;
     const left = cleanZero(leftBranch.evaluate(x));
     const right = cleanZero(rightBranch.evaluate(x));
-    breakpoints.push({ x: cleanZero(x), left, right, continuous: left === right });
+    breakpoints.push({
+      x: cleanZero(x),
+      left,
+      right,
+      continuous: left === right,
+      // The sample grid ends each branch at its window end, so a branch that
+      // excludes that end contributes a limit sample, not a value sample.
+      open: leftBranch.includesMax === false,
+    });
   }
 
   const xs = spec.branches.flatMap((branch) => [branch.xMin, branch.xMax]);
@@ -210,6 +222,32 @@ function breakpointSentence(entry: PiecewiseBreakpoint): string {
 }
 
 /**
+ * Qualifies a scrubbed sample that landed on an open branch end.
+ *
+ * The sample grid runs each branch to its window end, so the last sample of a
+ * branch that excludes that end is the one-sided *limit*. Left unqualified the
+ * marker reports "x equals 2, y equals 4" for a function whose value at 2 is 6,
+ * which is the one thing the fallback must never do: state a false exact value.
+ * Interior samples and closed ends stay silent.
+ */
+export function openEndNote(
+  breakpoints: PiecewiseBreakpoint[],
+  point: GraphPoint,
+): string {
+  const x = cleanZero(point.x);
+  const y = cleanZero(point.y);
+  const entry = breakpoints.find(
+    (candidate) => candidate.open && !candidate.continuous && candidate.x === x && candidate.left === y,
+  );
+  if (!entry) return "";
+  return `That sample is the open end of the branch on the left: it approaches ${formatExact(
+    entry.left,
+  )} without reaching it, and the function's value at x equals ${formatExact(
+    entry.x,
+  )} is ${formatExact(entry.right)}.`;
+}
+
+/**
  * Spoken refusal for the Vertex cue button while the piecewise example is on
  * screen. The cue is a rising "minimum" earcon compiled from quadratic
  * coefficients, so in piecewise mode it would name a vertex the drawing does
@@ -264,6 +302,7 @@ export function piecewiseGraphModel(
     points: sampled.points,
     segments: sampled.segments,
     coordinateRows: rows,
+    breakpoints: sampled.breakpoints,
     viewport,
     size,
     description,
