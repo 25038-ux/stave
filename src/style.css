@@ -952,6 +952,13 @@ legend {
   font-size: var(--text-base);
 }
 
+.switch-row input[type="radio"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.2rem;
+  accent-color: var(--accent);
+}
+
 .switch-row input[type="checkbox"] {
   width: 1.15rem;
   height: 1.15rem;

@@ -891,3 +891,29 @@ export function exportTree(tree: StaveTree, options: ExportOptions = {}): Export
     altText: toAltText(tree, options),
   };
 }
+
+/**
+ * Export one subtree as a standalone bundle: the same serialisers, pack options
+ * and display setting as `exportTree`, rooted at `nodeId` instead of `tree.root`.
+ *
+ * A part export is the natural handoff for a single edited fraction: the
+ * document keeps its own full export, and the receiving document gets exactly
+ * the selected maths with a well-formed single `<math>` root. The alt text is
+ * the shared fragment from `toSubtreeAltText` (no added capital or full stop),
+ * so a part reading cannot drift from the document reading that contains it.
+ * A missing id returns `null` rather than an empty or invented export.
+ */
+export function exportSubtree(
+  tree: StaveTree,
+  nodeId: string,
+  options: ExportOptions = {},
+): ExportBundle | null {
+  const node = nodeOf(tree, nodeId);
+  if (!node) return null;
+  const r = resolve(options);
+  return {
+    mathml: `<math xmlns="${MATHML_NS}" display="${r.display}">${mathmlFor(tree, node)}</math>`,
+    latex: latexFor(tree, node),
+    altText: altFor(tree, node, r).replace(/\s+/g, " ").trim(),
+  };
+}

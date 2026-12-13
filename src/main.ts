@@ -98,8 +98,11 @@ import {
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
 import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech } from "./core/sonify";
+
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
+import { exportForScope, scopePrefix } from "./ui/export-scope";
+import type { ExportScope } from "./ui/export-scope";
 import { readWholeEquation } from "./ui/read-all";
 import { readFocusedPart } from "./ui/read-part";
 import { detectHapticSupport } from "./core/haptic";
@@ -833,6 +836,7 @@ function bootStudentWindow(): void {
     altText: "Alt text",
   };
   let exportKind: ExportKind = "altText";
+  let exportScope: ExportScope = "document";
 
   /**
    * Same tree, same pack: exports never fork the document. `W` reuses this
@@ -852,24 +856,45 @@ function bootStudentWindow(): void {
     };
   }
 
+  /**
+   * A part export roots the same serialisers at the cursor; see
+   * `exportForScope`, which also owns the stale-cursor fallback.
+   * The default document scope goes straight to the pure exporter.
+   */
   function exportBundle() {
-    return exportTree(state.tree, exportOptions());
+    const options = exportOptions();
+    if (exportScope === "document") {
+      return { bundle: exportTree(state.tree, options), usedScope: exportScope };
+    }
+    return exportForScope(state.tree, exportScope, state.cursor.nodeId, options);
+  }
+
+  function scopeLabel(): string {
+    return exportScope === "part" ? "Focused part" : "Whole document";
   }
 
   function refreshExport(): void {
-    const bundle = exportBundle();
+    const { bundle, usedScope } = exportBundle();
     exportOutput.value = bundle[exportKind];
-    exportStatus.textContent = `${EXPORT_LABEL[exportKind]} export, ${bundle[exportKind].length} characters. Read-only.`;
+    exportStatus.textContent = `${scopePrefix(usedScope)}${EXPORT_LABEL[exportKind]} export, ${bundle[exportKind].length} characters. Read-only.`;
   }
 
   function showExport(kind: ExportKind): void {
     exportKind = kind;
-    const bundle = exportBundle();
+    const { bundle, usedScope } = exportBundle();
     exportOutput.value = bundle[kind];
     exportOutput.focus();
     exportOutput.select();
-    exportStatus.textContent = `${EXPORT_LABEL[kind]} export ready: ${bundle[kind].length} characters, read-only. Copy it into the receiving document.`;
-    announce(`${EXPORT_LABEL[kind]} export ready. ${bundle[kind].length} characters. Read-only.`);
+    const scope =
+      usedScope === "part" ? `Focused part ${EXPORT_LABEL[kind]}` : `${EXPORT_LABEL[kind]} export`;
+    exportStatus.textContent = `${scope} ready: ${bundle[kind].length} characters, read-only. Copy it into the receiving document.`;
+    announce(`${scope} ready. ${bundle[kind].length} characters. Read-only.`);
+  }
+
+  function setExportScope(next: ExportScope): void {
+    exportScope = next;
+    refreshExport();
+    announce(`${scopeLabel()} selected for export. ${EXPORT_LABEL[exportKind]}, ${exportOutput.value.length} characters.`);
   }
 
   async function copyExport(): Promise<void> {
@@ -880,8 +905,8 @@ function bootStudentWindow(): void {
         throw new Error("clipboard unavailable");
       }
       await clipboard.writeText(text);
-      exportStatus.textContent = `${EXPORT_LABEL[exportKind]} copied to the clipboard.`;
-      announce(`${EXPORT_LABEL[exportKind]} copied to the clipboard.`);
+      exportStatus.textContent = `${scopePrefix(exportScope)}${EXPORT_LABEL[exportKind]} copied to the clipboard.`;
+      announce(`${scopePrefix(exportScope)}${EXPORT_LABEL[exportKind]} copied to the clipboard.`);
     } catch {
       exportOutput.focus();
       exportOutput.select();
@@ -1735,6 +1760,12 @@ function bootStudentWindow(): void {
     status.textContent = "Storage cleared and the quadratic demo restored. Press U to undo.";
   });
 
+  el<HTMLInputElement>("export-scope-document").addEventListener("change", () => {
+    if (el<HTMLInputElement>("export-scope-document").checked) setExportScope("document");
+  });
+  el<HTMLInputElement>("export-scope-part").addEventListener("change", () => {
+    if (el<HTMLInputElement>("export-scope-part").checked) setExportScope("part");
+  });
   el("export-mathml-button").addEventListener("click", () => showExport("mathml"));
   el("export-latex-button").addEventListener("click", () => showExport("latex"));
   el("export-alt-button").addEventListener("click", () => showExport("altText"));
