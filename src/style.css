@@ -1673,6 +1673,19 @@ html:not([data-mirror="1"]) .math-surface .m-node[data-selected="true"] {
   box-shadow: inset 0 0 0 2px #718524;
 }
 
+/* Pass 180: the cursor ring is a focus cue, so it only paints while the
+   editable surface holds focus. Measured in Chromium on the previous build: with
+   the help dialog open (or after a background click) the ring still drew at
+   3.37:1 around the selected node while `#expression` no longer matched
+   `:focus-visible`, i.e. it advertised a focus the surface did not have and
+   competed with the real 2px offset focus ring. The tint alone marks the cursor
+   when focus is elsewhere. Read-only mirrors are exempt: they follow the cursor
+   and are never focusable. */
+#expression:not(:focus-within) .math-surface:not(.math-readonly) .m-node[data-selected="true"],
+html:not([data-mirror="1"]) #expression:not(:focus-within) .math-surface .m-node[data-selected="true"] {
+  box-shadow: none;
+}
+
 .expression-caption {
   margin-top: 0.75rem;
   gap: 0.55rem;
