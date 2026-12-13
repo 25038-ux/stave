@@ -10,6 +10,7 @@ export type Shortcut =
   | "up"
   | "down"
   | "enter"
+  | "deepest"
   | "escape"
   | "tab"
   | "shiftTab"
@@ -174,8 +175,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
       return "up";
     case "ArrowDown":
       return "down";
+    // Shift+Enter jumps to the innermost point of the current part: the deepest
+    // descendant, first in reading order on a tie. Structural counterpart of the
+    // N operand scan, so the numerator nested in term x is one press from the
+    // root instead of six. Plain Enter still descends one level or commits.
     case "Enter":
-      return "enter";
+      return event.shiftKey === true ? "deepest" : "enter";
     case "Tab":
       return event.shiftKey === true ? "shiftTab" : "tab";
     case "Escape":

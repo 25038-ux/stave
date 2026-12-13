@@ -216,6 +216,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Left / Right", action: "Previous or next sibling" },
     { keys: "Up / Down", action: "Parent or first child" },
     { keys: "Enter", action: "Descend into the first child; commit a value edit" },
+    { keys: "Shift+Enter", action: "Jump to the innermost point of this part: the deepest operand, first in reading order when two are tied, announced with its full path; the fraction numerator inside term x is one press from the root instead of six arrow presses, and on a leaf it says already at the innermost point" },
     { keys: "Escape", action: "Level up; stop sonification; in the value field it returns to the equation and discards text you typed but did not commit" },
     { keys: "Home", action: "Jump to the whole equation from any depth; announces the root and leaves focus on the equation surface" },
     { keys: "Tab / Shift+Tab (equation surface)", action: "Next or previous node in document order; at the last or first node it leaves the editor for the next or previous control, so the editor is never a keyboard trap; elsewhere Tab moves focus normally" },

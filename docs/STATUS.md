@@ -446,3 +446,42 @@ refused until their exporters read script children.
   student heartbeats every 800 ms; if a session grows past the 13-node demo,
   measure whether delta publication is needed before adding more per-keystroke
   work. Re-run the mirror probe after any new top-level control is added.
+
+## Pass 97 — A2: the structural route to the deepest operand is one key (Shift+Enter)
+
+- Measured before any edit, on the fixed quadratic fixture: the arrows-only
+  cost to the numerator was 6 (`Down, Down, Right, Right, Down, Down`), the
+  worst of all 13 nodes. The `N`/`Shift+N` operand scan already reached it in
+  3, so the gap was structural only: no single key moved toward the deepest
+  nesting without walking every level.
+- Change (additive, no retuning): `Shift+Enter` = "jump to the innermost point
+  of this part" — the deepest descendant, first in reading order on a tie.
+  New action `{ type: "deepest" }` in `src/ui/app.ts`, routed in
+  `src/ui/keys.ts` and `src/main.ts` (guarded like every other command: text
+  fields and modified chords keep the key), announced with the full path via
+  the existing `describeCursor` speech, and published in the help table
+  (`src/ui/describe.ts`) with the measured before/after cost in its text. On a
+  leaf it says "Already at the innermost point of this part." and does not move.
+- Fixture untouched: `buildQuadratic()` still has the same 13 node ids; the
+  arrows-only cost map is unchanged and re-pinned (`num` still 6, `den` 5,
+  `frac` 5) so the fixed fixture was not weakened to buy the pass.
+- Exhaustive reachability through the real key map (`shortcutForEvent` +
+  `reduce`, BFS over Arrow keys, Enter, Shift+Enter, Escape, Tab, Shift+Tab,
+  `n`, `N`): all 13 nodes reached, no traps, cursor depth always equals
+  `getDepth`, worst case 4 keys, numerator 1. New file
+  `tests/review-97-shift-enter-deepest.test.ts` (8 tests).
+- Tests: `npm test` → 104 files / 877 tests pass; `tsc --noEmit` clean;
+  `npm run build` OK. Gate: `coldMs 62`, `desktop 0`, `narrow 0`,
+  `visibleEditing 0`, `nav true`, `errors []`, `external []`, `axe []`.
+- Browser spot-check (headless Chromium on `dist/`): from the root `Shift+Enter`
+  focuses the numerator (`aria-current` = `5`), a second press does not move,
+  `Home` returns to the expression, and `Shift+Enter` from the left-hand row
+  also lands on the numerator.
+- Limits: headless only — "announced" means the status node is exposed and
+  populated, not that a screen reader spoke it. The tie-break rule (first in
+  reading order) is documented in the help text but is unobservable on this
+  fixture, where the two depth-4 nodes differ in content.
+- Next priority: measure Shift+Enter on a tree deeper than 4 levels (e.g. a
+  nested fraction pack) to confirm the jump stays useful when "deepest" is not
+  the node the reader wanted; if it misfires, consider announcing the other
+  tied candidate.

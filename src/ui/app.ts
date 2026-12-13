@@ -54,6 +54,7 @@ export type AppState = {
 
 export type AppAction =
   | { type: "move"; command: CursorCommand }
+  | { type: "deepest" }
   | { type: "scan-operand"; direction: OperandDirection }
   | { type: "go-to-issue"; direction: OperandDirection }
   | { type: "select"; nodeId: string }
@@ -349,6 +350,32 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const moved = cursor.nodeId !== state.cursor.nodeId;
       const base = describeCursor(state.tree, cursor, state.settings.register);
       const edge = moved ? "" : " Already at the edge of this level.";
+      return transition(
+        { ...state, cursor },
+        `${base}${edge}`,
+        cursor.nodeId,
+        node ? hapticClassFor(state.tree, node.id) : null,
+      );
+    }
+    case "deepest": {
+      // One press to the innermost point of the current part: the deepest
+      // descendant, with ties going to the first in reading order. Descending
+      // through moveCursor kept the per-level cost at six, so this jumps; the
+      // announcement still reads the whole path, so orientation is not lost.
+      const best = { id: state.cursor.nodeId, depth: state.cursor.depth };
+      const visit = (nodeId: string, depth: number): void => {
+        if (depth > best.depth) {
+          best.id = nodeId;
+          best.depth = depth;
+        }
+        for (const child of findNode(state.tree, nodeId)?.children ?? []) visit(child, depth + 1);
+      };
+      visit(state.cursor.nodeId, state.cursor.depth);
+      const cursor = best.depth > state.cursor.depth ? focusNode(state.tree, best.id) : state.cursor;
+      const node = findNode(state.tree, cursor.nodeId);
+      const moved = cursor.nodeId !== state.cursor.nodeId;
+      const base = describeCursor(state.tree, cursor, state.settings.register);
+      const edge = moved ? "" : " Already at the innermost point of this part.";
       return transition(
         { ...state, cursor },
         `${base}${edge}`,

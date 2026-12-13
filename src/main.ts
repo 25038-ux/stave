@@ -1481,6 +1481,10 @@ function bootStudentWindow(): void {
       case "enter":
         apply({ type: "move", command: "enter" });
         return;
+      case "deepest":
+        // Shift+Enter: the structural counterpart of the N operand scan.
+        apply({ type: "deepest" });
+        return;
       case "go-to-root":
         // One key back to the top from any depth: the documented recovery for a
         // reader who has lost the nesting while walking a long formula.
@@ -1668,7 +1672,16 @@ function bootStudentWindow(): void {
     const inExpression = Boolean(target?.closest("#expression"));
     const control = target?.closest("button, a[href], select, input, textarea, summary");
     if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;
-    if (control && (shortcut === "enter" || shortcut === "tab" || shortcut === "shiftTab")) return;
+    // Buttons, links and fields keep their native Enter/Shift+Enter/Tab, so the
+    // structural drill never steals activation from a focused control.
+    if (
+      control &&
+      (shortcut === "enter" ||
+        shortcut === "deepest" ||
+        shortcut === "tab" ||
+        shortcut === "shiftTab")
+    )
+      return;
 
     if (shortcut === "tab" || shortcut === "shiftTab") {
       // Tab walks nodes inside the surface, so the traversal edges must hand the
