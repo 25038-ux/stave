@@ -244,13 +244,15 @@
             document or only the part under the cursor. The text is read-only; copy it into your
             professor's document. Nothing leaves this device.
           </p>
-          <div class="switch-row" role="radiogroup" aria-label="Export scope">
-            <input id="export-scope-document" type="radio" name="export-scope" value="document" checked />
-            <label for="export-scope-document">Whole document</label>
-          </div>
-          <div class="switch-row" role="radiogroup" aria-label="Export scope">
-            <input id="export-scope-part" type="radio" name="export-scope" value="part" />
-            <label for="export-scope-part">Focused part only</label>
+          <div role="radiogroup" aria-label="Export scope">
+            <div class="switch-row">
+              <input id="export-scope-document" type="radio" name="export-scope" value="document" checked />
+              <label for="export-scope-document">Whole document</label>
+            </div>
+            <div class="switch-row">
+              <input id="export-scope-part" type="radio" name="export-scope" value="part" />
+              <label for="export-scope-part">Focused part only</label>
+            </div>
           </div>
           <div class="button-row" role="group" aria-label="Export formats">
             <button id="export-mathml-button" type="button" class="button">MathML</button>

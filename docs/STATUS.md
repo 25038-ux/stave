@@ -534,3 +534,31 @@ starting at y≈1055, below a 900 px fold, so a demo audience cannot see the
 equation and the curve together without scrolling: try a desktop-only
 hero|graph two-up (keeping DOM order so the 320 px column and Tab order do not
 change) and measure the fold again.
+
+## review-105 — accessibility audit: the export scope was two one-option groups
+
+- Evidence (headless Chromium 1259 against built `dist/`, before the change):
+  the accessibility tree exposed **two** groups both named "Export scope"
+  (`index.html` put `role="radiogroup"` on each `.switch-row`), so assistive
+  tech reported two one-option groups instead of "1 of 2 / 2 of 2". With focus
+  on `#export-scope-document`, ArrowDown left the selection alone
+  (`document: true, part: false`, focus unmoved) while the structural cursor
+  moved: `#cursor-line` went from "Depth 0. row. at the root. Path: row." to
+  "Depth 1. row. depth 1, inside row." The router released arrows only to range
+  sliders, so the key that should pick "Focused part only" made an invisible
+  structural edit.
+- Change (`index.html`, `src/ui/keys.ts`): one `role="radiogroup"
+  aria-label="Export scope"` wrapper now holds both `.switch-row` rows; the
+  radios keep their ids, shared `name`, labels and default. New
+  `isRadioTarget()` plus a four-arrow release in `shortcutForEvent()` gives a
+  focused radio its native arrow keys (letters, `?` and Escape still route to
+  the shared commands, as before).
+- After: tree shows `radiogroup "Export scope"` with both radios; ArrowDown
+  selects "Focused part only" and moves focus, ArrowUp returns, `#cursor-line`
+  stays at "Depth 0 …"; axe `[]`; 926 tests / 111 files; gate `coldMs 63`,
+  `narrow 0`, no page errors.
+- NOTRUN: no screen reader was run, so "reported as 1 of 2" is inferred from the
+  Chromium tree, not heard. axe's `color-contrast` **incomplete** on
+  `.brand-mark` (aria-hidden glyph) and the `kbd` arrow glyphs was reviewed and
+  left alone: axe says "element content contains only non-text characters", so
+  the text rule does not apply.

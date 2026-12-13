@@ -121,10 +121,29 @@ export function isTextEntryTarget(target: EventTarget | null | undefined): boole
   return false;
 }
 
+/**
+ * Arrow keys a native radio button already owns inside its group. Pass 105:
+ * pressing ArrowDown on a focused export-scope radio used to move the equation
+ * cursor (row -> nested row) while the radio set stayed unchanged, so the key
+ * that should choose "Focused part only" performed an invisible structural move.
+ */
+const RADIO_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
 /** True for a range slider, which keeps its own arrow and page stepping. */
 export function isSliderTarget(target: EventTarget | null | undefined): boolean {
   const element = elementOf(target);
   return tagOf(element) === "INPUT" && inputTypeOf(element) === "range";
+}
+
+/**
+ * True for a radio button. Inside its group a radio owns the four arrow keys
+ * natively (they move the selection and drag focus with it), so the structural
+ * cursor must not steal them. Letters still route to the shared commands: a
+ * radio has no type-ahead, and the export choice is not a text field.
+ */
+export function isRadioTarget(target: EventTarget | null | undefined): boolean {
+  const element = elementOf(target);
+  return tagOf(element) === "INPUT" && inputTypeOf(element) === "radio";
 }
 
 /**
@@ -164,6 +183,7 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     if (SLIDER_KEYS.has(event.key)) return null;
     if (event.key === " ") return "toggle-graph-audio";
   }
+  if (isRadioTarget(event.target) && RADIO_KEYS.has(event.key)) return null;
 
   if (quickSymbolSlot(event.key) !== null) return "quick-symbol";
 
