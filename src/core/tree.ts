@@ -383,6 +383,39 @@ export function buildChemistryExample(): StaveTree {
 }
 
 /**
+ * Fixture: a mechanics mass declaration, "m = 2 kg", written with the
+ * editor's own vocabulary (a Term for the symbol, the pack's equals operator,
+ * a Term for the number and the pack's kg Unit beside it).
+ *
+ * Pass 107 feature discovery: unlike chemistry, mechanics never got an
+ * on-ramp. The `mech` pack, its palette and the mass guard
+ * (`mech-mass-nonpositive`, A15) all shipped, but the only way to reach them
+ * was to choose the pack, press C for an empty row and author four nodes; the
+ * guard could only be demonstrated by typing "0 kg" into the algebra demo's
+ * palette-built tree. This document loads the smallest honest mechanics
+ * statement whose number the author can edit: changing 2 to 0 or a negative
+ * number must trip the existing warning without blocking the edit.
+ *
+ * The Term deliberately carries no `meta.quantity`: a Unit's value is not a
+ * number, so declaring the unit as the quantity would warn on a correct
+ * document. The authored "number then kg Unit" pair is the path
+ * validateMechanics() already recognises (pass 82). Loading is undoable.
+ */
+export function buildMechanicsExample(): StaveTree {
+  let tree = createTree({
+    id: "mech",
+    kind: "Row",
+    pack: "mech",
+    meta: { label: "mechanics-example" },
+  });
+  tree = insertChild(tree, "mech", { id: "mech-mass", kind: "Term", pack: "mech", value: "m" });
+  tree = insertChild(tree, "mech", { id: "mech-eq", kind: "Op", pack: "mech", value: "=" });
+  tree = insertChild(tree, "mech", { id: "mech-value", kind: "Term", pack: "mech", value: "2" });
+  tree = insertChild(tree, "mech", { id: "mech-unit", kind: "Unit", pack: "mech", value: "kg" });
+  return tree;
+}
+
+/**
  * Empty authoring start: one root Row and nothing else, in the chosen lexicon.
  * "Reset" restores the quadratic demo, which is useful for a talk but useless
  * for authoring a chemistry or mechanics document: before this, a student had

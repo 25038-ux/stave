@@ -1526,6 +1526,25 @@ function bootStudentWindow(): void {
     apply({ type: "load-example", example: "chemistry" });
   }
 
+  /**
+   * Pass 107 feature discovery: mechanics was the only lexicon with no
+   * document of its own, so the pack's mass guard (A15) could not be
+   * demonstrated without authoring "0 kg" by hand in the algebra demo. Same
+   * reset path as the chemistry example because the graph is about to describe
+   * a different document; the reducer owns the tree and the announcement.
+   */
+  function loadMechanicsExample(): void {
+    cancelSweep();
+    piecewiseMode = false;
+    scrubIndex = 0;
+    namedPointLabel = null;
+    const piecewiseButton = el<HTMLButtonElement>("piecewise-button");
+    piecewiseButton.textContent = "Piecewise example";
+    piecewiseButton.setAttribute("aria-pressed", "false");
+    expression.focus({ preventScroll: true });
+    apply({ type: "load-example", example: "mechanics" });
+  }
+
   // Digit shortcuts carry the palette position the key addressed; every other
   // command ignores it, so the handler keeps its single-argument call shape.
   let digitSlot: number | null = null;
@@ -1830,6 +1849,7 @@ function bootStudentWindow(): void {
   helpDialog.addEventListener("close", returnHelpFocus);
   el("new-button").addEventListener("click", startNewDocument);
   el("chemistry-example-button").addEventListener("click", loadChemistryExample);
+  el("mechanics-example-button").addEventListener("click", loadMechanicsExample);
   el("balance-cue-button").addEventListener("click", speakBalanceCue);
   el("reset-button").addEventListener("click", () => {
     cancelSweep();

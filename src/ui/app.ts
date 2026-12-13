@@ -4,6 +4,7 @@ import type { CursorCommand, OperandDirection } from "../core/cursor";
 import {
   buildBlank,
   buildChemistryExample,
+  buildMechanicsExample,
   buildQuadratic,
   findNode,
   insertChild,
@@ -66,7 +67,7 @@ export type AppAction =
   | { type: "settings"; patch: Partial<Settings> }
   | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
   | { type: "new-document"; pack?: PackId }
-  | { type: "load-example"; example: "chemistry" }
+  | { type: "load-example"; example: "chemistry" | "mechanics" }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
@@ -796,6 +797,31 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // before charge or atom-balance feedback could say anything. This loads
       // 2H2 + O2 -> 2H2O from the fixture in core/tree.ts: same node kinds,
       // same validation, undoable like every other whole-document change.
+      // Pass 107: the same on-ramp for mechanics. The `mech` pack, its palette
+      // and the mass guard all shipped, but no document in that vocabulary
+      // existed, so A15 could only be reached by typing "0 kg" into the algebra
+      // demo. Loading is undoable and announced like the chemistry example.
+      if (action.example === "mechanics") {
+        const tree = buildMechanicsExample();
+        const cursor = createCursor(tree);
+        const text =
+          "Mechanics example loaded: m equals 2 kilograms. Edit the 2 to 0 or a negative number to hear the simulation guard; it warns without blocking the edit. Press W to read the equation or U to undo.";
+        return transition(
+          {
+            ...state,
+            tree,
+            cursor,
+            pack: "mech",
+            ...remember(state, "loaded the mechanics example", {
+              pack: state.pack,
+              settings: state.settings,
+            }),
+          },
+          text,
+          cursor.nodeId,
+          null,
+        );
+      }
       const tree = buildChemistryExample();
       const cursor = createCursor(tree);
       const text =
