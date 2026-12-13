@@ -80,10 +80,10 @@ describe("pass 44 F020-1: value at a typed x", () => {
 
   it("names an axis or the origin instead of inventing a quadrant", () => {
     expect(probeQuadratic(demo, 3).speech).toBe(
-      "y = x² - 5x + 6. At x equals 3, y equals 0; the point is on the x-axis, right of the origin.",
+      "y = x² - 5x + 6. At x equals 3, y equals 0; the point is on the x-axis, right of the origin. This is the right root.",
     );
     expect(probeQuadratic(demo, 0).speech).toBe(
-      "y = x² - 5x + 6. At x equals 0, y equals 6; the point is on the y-axis, above the origin.",
+      "y = x² - 5x + 6. At x equals 0, y equals 6; the point is on the y-axis, above the origin. This is the y intercept.",
     );
     expect(probeQuadratic({ a: -1, b: 0, c: 0 }, -3).speech).toBe(
       "y = -x². At x equals -3, y equals -9; the point is quadrant III.",

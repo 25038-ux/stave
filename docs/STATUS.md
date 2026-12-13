@@ -247,3 +247,16 @@ logic is unit-tested.
 - Next priority: apply the same quantity reading to the algebra-side coefficient
   and fraction readers in `src/ui/graph.ts`, which still call `Number()` on node
   values and so treat `3 kg`/`½` the same way this pass fixed for mass.
+
+## Pass 59 — probe: a typed x that lands on a listed landmark is named
+- Edge: the exact table lists Vertex (2.5, -0.25) for the demo, but the "Value at x"
+  probe answered only "quadrant IV" at x = 2.5. Same curve, two views, no shared name.
+- Change: `landmarksAt(coeffs, x)` in `src/ui/evaluate.ts` reuses `coordinateRows`
+  with a relative 1e-9 tolerance; `ProbeResult.landmarks` is spoken ("This is the
+  vertex.") and shown in the readout ("· vertex"). Double roots collapse to "vertex";
+  near misses such as 2.5001 stay unnamed.
+- Tests: `tests/review-59-probe-landmark.test.ts` (6 cases) plus two intentional
+  speech expectations updated in `tests/D-probe.test.ts` for x = 3 and x = 0.
+  `npm test` → 79 files / 710 tests; `npm run build` OK (108.36 kB JS / 34.96 kB gzip).
+- NOTRUN: browser gate (no Chromium in this sandbox); no DOM or layout change.
+- Next priority: show the probed x as a marker on the plotted graph.

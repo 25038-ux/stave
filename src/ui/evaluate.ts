@@ -1,4 +1,4 @@
-import { evaluateQuadratic, graphRegion } from "./graph";
+import { coordinateRows, evaluateQuadratic, graphRegion } from "./graph";
 import type { GraphRegion, QuadraticCoefficients } from "./graph";
 import { formatExact, formatQuadratic } from "./view";
 import type { Viewport } from "./view";
@@ -26,6 +26,9 @@ import { showValue, speakValue } from "./summary";
 
 /** A deliberately blunt bound: beyond this the answer is noise, not a curve reading. */
 export const PROBE_LIMIT = 1_000_000;
+
+/** Relative tolerance for "this is a landmark the exact table already lists". */
+const LANDMARK_EPSILON = 1e-9;
 
 /** Plain decimal only. Exponents, fractions and words are rejected by name. */
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
@@ -83,6 +86,8 @@ export type ProbeResult = {
   /** The curve that was actually evaluated, e.g. "y = x² - 5x + 6". */
   expression: string;
   region: GraphRegion;
+  /** Table labels this x lands on exactly, e.g. ["Vertex"]. */
+  landmarks: string[];
   /** True when the point falls outside the drawn window and so was not plotted. */
   outsideWindow: boolean;
   /** Full sentence for the live region, mirror and speech channel. */
@@ -92,6 +97,39 @@ export type ProbeResult = {
 };
 
 /** Value of the plotted quadratic at `x`, spoken and written. */
+function closeEnough(a: number, b: number): boolean {
+  return Math.abs(a - b) <= LANDMARK_EPSILON * Math.max(1, Math.abs(a), Math.abs(b));
+}
+
+/**
+ * Pass 59: the exact coordinate table and the typed-x probe are two views of one
+ * curve. Typing x = 2.5 on the demo used to answer only "quadrant IV", although
+ * the table already lists (2.5, -0.25) as the vertex. This names the listed
+ * landmark the typed point actually reaches. The comparison is relative: a
+ * vertex such as 1/6 can only be typed as a rounded decimal, while a near miss
+ * (2.5001) must not be claimed as exact.
+ */
+export function landmarksAt(coeffs: QuadraticCoefficients, x: number): string[] {
+  const y = cleanFloat(evaluateQuadratic(coeffs, x));
+  const labels = coordinateRows(coeffs)
+    .filter((row) => closeEnough(row.x, x) && closeEnough(row.y, y))
+    .map((row) => row.label.toLowerCase());
+  // A double root makes the table's "left root" and "right root" the same
+  // point as the vertex. That is one landmark, not three: say "vertex".
+  if (labels.includes("left root") && labels.includes("right root")) {
+    return labels.filter((label) => label !== "left root" && label !== "right root");
+  }
+  return labels;
+}
+
+/** One short spoken sentence, or nothing when x is not a listed point. */
+function landmarkNote(labels: string[]): string {
+  if (labels.length === 0) return "";
+  if (labels.length === 1) return ` This is the ${labels[0]}.`;
+  if (labels.length === 2) return ` This is both the ${labels[0]} and the ${labels[1]}.`;
+  return ` This is the ${labels.slice(0, -1).join(", ")} and the ${labels[labels.length - 1]}.`;
+}
+
 export function probeQuadratic(
   coeffs: QuadraticCoefficients,
   x: number,
@@ -100,6 +138,8 @@ export function probeQuadratic(
   const y = cleanFloat(evaluateQuadratic(coeffs, x));
   const expression = formatQuadratic(coeffs);
   const region = graphRegion({ x, y });
+  const landmarks = landmarksAt(coeffs, x);
+  const landmark = landmarks.length ? ` · ${landmarks.join(", ")}` : "";
   const outsideWindow = viewport
     ? x < viewport.xMin || x > viewport.xMax || y < viewport.yMin || y > viewport.yMax
     : false;
@@ -113,11 +153,11 @@ export function probeQuadratic(
   // document it cannot read, and the author must hear which function answered.
   const speech = `${expression}. At x equals ${speakValue(x)}, y equals ${speakValue(
     y,
-  )}; the point is ${region.label}.${windowNote}`;
+  )}; the point is ${region.label}.${landmarkNote(landmarks)}${windowNote}`;
   const readout = `${expression} at x = ${showValue(x)}: y = ${showValue(y)} · ${
     region.label
-  }${outsideWindow ? " · outside the drawn window" : ""}`;
-  return { x, y, expression, region, outsideWindow, speech, readout };
+  }${landmark}${outsideWindow ? " · outside the drawn window" : ""}`;
+  return { x, y, expression, region, landmarks, outsideWindow, speech, readout };
 }
 
 /** Said instead of a number when the document has nothing to evaluate. */
