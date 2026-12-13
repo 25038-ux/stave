@@ -38,20 +38,66 @@ function axisCrossing(phrase: string): LandmarkCue {
  * (an unexpected label from a future coordinate table). Nothing is inferred
  * from samples: the row is already an exact value from the coordinate table.
  */
+/**
+ * Turning direction for the vertex, read from the coefficients rather than the
+ * row. Pass 137: the Vertex cue button used to hard-code the rising "minimum"
+ * earcon, so a downward parabola — whose vertex is a maximum — was cued with
+ * the opposite shape. Named-point stepping already came through here; the
+ * button now shares the same answer.
+ */
+export function turningPointCue(
+  coefficients: QuadraticCoefficients = QUADRATIC_DEMO.coefficients,
+): LandmarkCue {
+  if (coefficients.a > 0) {
+    return { kind: "turning-point", haptic: null, earcon: "minimum", phrase: "a minimum" };
+  }
+  if (coefficients.a < 0) {
+    return { kind: "turning-point", haptic: null, earcon: "maximum", phrase: "a maximum" };
+  }
+  // Degenerate input: coordinateRows() falls back before this point, so this
+  // reports the position honestly instead of inventing a turning direction.
+  return { kind: "turning-point", haptic: null, earcon: null, phrase: "not a turning point" };
+}
+
+export type VertexCueLine = {
+  /** Earcon the audio channel plays, or null when this curve has no turning point. */
+  earcon: EarconKind | null;
+  /** Visible status line. */
+  status: string;
+  /** Spoken line, also mirrored to the instructor window. */
+  speech: string;
+};
+
+/**
+ * Pass 137: one source of truth for the Vertex cue button's earcon and words.
+ * A downward parabola is a falling maximum, not a rising minimum, and the
+ * status, speech and earcon must not disagree about which one it is.
+ */
+export function vertexCueLine(
+  coefficients: QuadraticCoefficients = QUADRATIC_DEMO.coefficients,
+): VertexCueLine {
+  const cue = turningPointCue(coefficients);
+  if (!cue.earcon) {
+    return {
+      earcon: null,
+      status: "Vertex cue: this equation has no turning point.",
+      speech: "Vertex cue. This equation has no turning point to sound.",
+    };
+  }
+  const direction = cue.earcon === "maximum" ? "falling maximum" : "rising minimum";
+  return {
+    earcon: cue.earcon,
+    status: `Vertex cue: ${direction} earcon.`,
+    speech: `Vertex cue. ${direction[0].toUpperCase()}${direction.slice(1)} earcon.`,
+  };
+}
+
 export function landmarkCue(
   row: CoordinateRow,
   coefficients: QuadraticCoefficients = QUADRATIC_DEMO.coefficients,
 ): LandmarkCue | null {
   if (row.label === "Vertex") {
-    if (coefficients.a > 0) {
-      return { kind: "turning-point", haptic: null, earcon: "minimum", phrase: "a minimum" };
-    }
-    if (coefficients.a < 0) {
-      return { kind: "turning-point", haptic: null, earcon: "maximum", phrase: "a maximum" };
-    }
-    // Degenerate input: coordinateRows() falls back before this point, so this
-    // reports the position honestly instead of inventing a turning direction.
-    return { kind: "turning-point", haptic: null, earcon: null, phrase: "not a turning point" };
+    return turningPointCue(coefficients);
   }
   if (row.y === 0) {
     return axisCrossing(row.x === 0 ? "at the origin" : "on the x-axis");

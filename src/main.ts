@@ -67,7 +67,7 @@ import {
 } from "./ui/evaluate";
 import type { ProbeResult } from "./ui/evaluate";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
-import { landmarkCue, landmarkPhrase } from "./ui/landmark";
+import { landmarkCue, landmarkPhrase, vertexCueLine } from "./ui/landmark";
 import { paletteShortcut, symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { markSelection, renderMath, syncActiveDescendant } from "./ui/math";
@@ -1396,9 +1396,13 @@ function bootStudentWindow(): void {
       announce(`${GRAPH_FALLBACK_NOTICE} The vertex cue is withheld because the curve is not yours.`);
       return;
     }
-    void presenter.play(compileEarcon("minimum"));
-    status.textContent = "Vertex cue: rising minimum earcon.";
-    announce("Vertex cue. Rising minimum earcon.");
+    // Pass 137: derive the turning direction from the authored coefficients.
+    // The old literal sounded a rising minimum for a downward parabola, whose
+    // vertex is a maximum, contradicting the coordinate table and [/] stepping.
+    const line = vertexCueLine(graphModel.coefficients);
+    if (line.earcon) void presenter.play(compileEarcon(line.earcon));
+    status.textContent = line.status;
+    announce(line.speech);
   }
 
   function focusTable(): void {
