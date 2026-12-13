@@ -18,6 +18,8 @@ import { helpRows } from "../src/ui/describe";
 import {
   OUTLINE_LIMIT,
   outlineRowName,
+  outlineRowIndent,
+  outlineRowText,
   outlineRows,
   outlineSummary,
   outlineTotal,
@@ -95,13 +97,70 @@ describe("review-158: the outline is bounded and says so", () => {
 });
 
 describe("review-158: row names are punctuated for a screen reader", () => {
-  it("separates number, depth, name and the current marker", () => {
+  it("starts with the words the row shows, then states depth and the current marker", () => {
     const rows = outlineRows(tree, focusNode(tree, traversalOrder(tree)[1]));
     const current = rows.find((row) => row.current)!;
     const name = outlineRowName(current);
-    expect(name.startsWith(`${current.position}. depth ${current.depth} — `)).toBe(true);
-    expect(name.endsWith("— current part")).toBe(true);
+    // Pass 201: the visible run comes first so the printed words are sayable.
+    const words = outlineRowText({ ...current, current: false });
+    expect(name.startsWith(`${current.position} ${words}`)).toBe(true);
+    expect(name).toContain("current part");
+    expect(name.endsWith(`— depth ${current.depth}`)).toBe(true);
     expect(outlineRowName({ ...current, current: false })).not.toContain("current part");
+  });
+});
+
+describe("review-201: every outline row passes WCAG 2.2 SC 2.5.3 (Label in Name)", () => {
+  // Mirrors the axe-core check: lowercase, drop parentheticals, split on
+  // everything that is not a letter or number, then require the visible run to
+  // appear as a contiguous slice of the accessible name. Speech-input users can
+  // only say what they see, so a name that reorders or hides those words fails.
+  const tokens = (text: string): string[] =>
+    text
+      .toLowerCase()
+      .replace(/\([^()]*\)/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  // True when every visible word appears in the name as one unbroken run.
+  const containsRun = (name: string[], visible: string[]): boolean => {
+    if (visible.length === 0 || visible.length > name.length) return false;
+    return name.some(
+      (_, start) =>
+        name.slice(start, start + visible.length).join(" ") === visible.join(" "),
+    );
+  };
+
+  it("keeps the visible number and row text contiguous inside the name", () => {
+    const rows = outlineRows(tree, focusNode(tree, traversalOrder(tree)[1]));
+    expect(rows.length).toBeGreaterThan(3);
+    for (const row of rows) {
+      // The DOM text stream of a row button is the number, then the span, with
+      // no separator inserted by the renderer beyond what the span begins with.
+      const visible = tokens(`${row.position}${outlineRowIndent(row.depth)}${outlineRowText(row)}`);
+      const name = tokens(outlineRowName(row));
+      expect(visible.length).toBeGreaterThan(0);
+      expect(name.length).toBeGreaterThanOrEqual(visible.length);
+      expect({ row: row.position, ok: containsRun(name, visible) }).toEqual({
+        row: row.position,
+        ok: true,
+      });
+    }
+  });
+
+  it("survives the 40-character echo bound on a long part value", () => {
+    const long = {
+      nodeId: "long",
+      position: 3,
+      depth: 2,
+      label: `number ${"1234567890".repeat(6)}`,
+      current: false,
+    };
+    const visible = tokens(`3${outlineRowIndent(long.depth)}${outlineRowText(long)}`);
+    const name = tokens(outlineRowName(long));
+    expect(visible.length).toBeGreaterThan(4);
+    expect(containsRun(name, visible)).toBe(true);
   });
 });
 

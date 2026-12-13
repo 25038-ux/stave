@@ -107,7 +107,9 @@ import {
 import { FIND_RESULT_LIMIT, findParts, findResultPath, findSummary } from "./ui/find";
 import {
   OUTLINE_LIMIT,
+  outlineRowIndent,
   outlineRowName,
+  outlineRowText,
   outlineRows,
   outlineSummary,
   outlineTotal,
@@ -2136,9 +2138,7 @@ function bootStudentWindow(): void {
         number.textContent = String(row.position);
         const name = document.createElement("span");
         name.className = "find-path";
-        name.textContent = `${"\u00a0\u00a0".repeat(row.depth)}${row.label}${
-          row.current ? " ← current" : ""
-        }`;
+        name.textContent = `${outlineRowIndent(row.depth)}${outlineRowText(row)}`;
         item.append(number, name);
         item.addEventListener("click", () => jumpToOutlinePart(row.nodeId));
         // The container is an <ol>: only <li> may sit directly inside it.

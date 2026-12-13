@@ -87,12 +87,45 @@ export function outlineSummary(total: number, shown: number, current: OutlineRow
 }
 
 /**
- * Accessible name for one row: number, depth as a word, the part itself, and
- * an explicit marker on the cursor's part so the list position is never the
- * only cue. Em dash separators keep a screen reader from running the fields
- * into one word.
+ * Visible text of one row, apart from the printed number, which is rendered
+ * separately as a <kbd>. Both this string and the accessible name come from
+ * here so the two can never drift.
+ */
+/**
+ * Leading space plus two non-breaking spaces per level of depth.
+ *
+ * Pass 201. The number lives in its own <kbd> and the words live in the span
+ * this indents, and adjacent text nodes concatenate with no separator, so a
+ * depth-0 row's text stream read "1row". axe cannot split that into two words,
+ * so SC 2.5.3 (Label in Name) failed on the row the cursor was on while deeper
+ * rows passed — their indent happened to separate the two. The ordinary space
+ * collapses at the start of the flex item and costs no pixels; the non-breaking
+ * pairs are the indent that the eye reads.
+ */
+export function outlineRowIndent(depth: number): string {
+  return ` ${"\u00a0\u00a0".repeat(depth)}`;
+}
+
+export function outlineRowText(row: OutlineRow): string {
+  const label = echoValue(row.label);
+  return row.current ? `${label} ← current` : label;
+}
+
+/**
+ * Accessible name for one row: the words the row shows, then depth as a word.
+ *
+ * Pass 201. The name used to read "2. depth 1 — term x", which put the depth
+ * between the printed number and the part name. WCAG 2.2 SC 2.5.3 (Label in
+ * Name) asks the accessible name to contain the visible label as a contiguous
+ * run, and it did not, so axe measured label-content-name-mismatch (serious) on
+ * every row of the open outline — invisible to an idle-state scan because the
+ * dialog starts closed. A speech-input user saying "2 term x" now matches.
+ * Depth still trails the label so nesting is spoken rather than implied by the
+ * indent, and the cursor's part is still marked in words.
  */
 export function outlineRowName(row: OutlineRow): string {
-  const own = `${row.position}. depth ${row.depth} — ${echoValue(row.label)}`;
-  return row.current ? `${own} — current part` : own;
+  const own = `${row.position} ${echoValue(row.label)}${
+    row.current ? " — current part" : ""
+  }`;
+  return `${own} — depth ${row.depth}`;
 }
