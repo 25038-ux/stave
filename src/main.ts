@@ -138,10 +138,12 @@ import {
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
 import {
+  NO_DELTA_GAIN,
   compileEarcon,
   compileSeries,
   compileSignAwareSeries,
   coordinateSpeech,
+  pitchOfPoint,
   pitchScaleFor,
 } from "./core/sonify";
 import {
@@ -1408,6 +1410,57 @@ function bootStudentWindow(): void {
    * values, and then stops. It is a separate cue on purpose: it does not change
    * the sweep, the sample count or the sample order.
    */
+  /**
+   * Pass 197: Shift+S reads the pitch map backwards. The scale names the tones
+   * the sweep runs between; this names the tone of the sample the student is
+   * standing on, using the same map and therefore the same frequency the sweep
+   * would use, then sounds it once so the number can be checked by ear rather
+   * than believed.
+   */
+  function speakPointPitch(): void {
+    if (piecewiseMode) {
+      const plan = piecewiseFallback(PIECEWISE_DEMO);
+      status.textContent = plan.reason;
+      announce(plan.speech);
+      return;
+    }
+    if (equationIsEmpty()) {
+      announceVisible("The equation is empty, so there is no graph point to pitch yet. Insert a term to begin.");
+      return;
+    }
+    if (graphFallbackNotice()) {
+      announce(`${GRAPH_FALLBACK_NOTICE} A pitch would belong to the demo curve, not to your document.`);
+      status.textContent = "No point pitch: the graph is the demo, not this document.";
+      return;
+    }
+    const point = currentPoint();
+    if (!point) {
+      announceVisible("No graph point to pitch yet.");
+      return;
+    }
+    const pitch = pitchOfPoint(point, { viewport: graphModel.viewport });
+    if (!pitch) {
+      announceVisible("No pitch for this sample: its y value is unreadable.");
+      return;
+    }
+    announceVisible(pitch.speech);
+    const generation = (sweepGeneration += 1);
+    void presenter
+      .play([
+        {
+          index: 0,
+          startMs: 0,
+          frequencyHz: pitch.frequencyHz,
+          pan: 0,
+          gain: NO_DELTA_GAIN,
+        },
+      ])
+      .catch(() => {
+        if (generation !== sweepGeneration) return;
+        status.textContent = "Sonification is unavailable in this browser.";
+      });
+  }
+
   function playPitchScale(): void {
     if (piecewiseMode) {
       const plan = piecewiseFallback(PIECEWISE_DEMO);
@@ -2501,6 +2554,9 @@ function bootStudentWindow(): void {
         return;
       case "pitch-scale":
         playPitchScale();
+        return;
+      case "point-pitch":
+        speakPointPitch();
         return;
       case "zero-line-sweep":
         playZeroLineSweep();

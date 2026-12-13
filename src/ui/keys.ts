@@ -29,6 +29,7 @@ export type Shortcut =
   | "balance-cue"
   | "play-graph"
   | "pitch-scale"
+  | "point-pitch"
   | "zero-line-sweep"
   | "stop-audio"
   | "toggle-graph-audio"
@@ -228,8 +229,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "[":
       return "previous-named-point";
     case "s":
-    case "S":
       return "speak-coordinates";
+    // Shift+S is the same pair as Shift+P: plain S reads the value, Shift+S
+    // reads the pitch that value is played at. Caps Lock still reaches the
+    // coordinates, because the unshifted "S" case keeps its old meaning.
+    case "S":
+      return event.shiftKey === true ? "point-pitch" : "speak-coordinates";
     case "g":
     case "G":
       return "graph-summary";

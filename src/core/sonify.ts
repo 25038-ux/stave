@@ -350,6 +350,52 @@ export function pitchScaleFor(
   return { anchors, tones, speech };
 }
 
+export type PointPitch = {
+  y: number;
+  frequencyHz: number;
+  /** 0 at the bottom of the pitch map, 1 at the top. */
+  mapPosition: number;
+  speech: string;
+};
+
+/**
+ * The question in the other direction from pitchScaleFor: not "which pitches
+ * does the sweep run between" but "the sample I am on - what pitch is that?".
+ * It reads the same linear map as pointToTone, so the frequency it speaks is
+ * the one the Play sweep really uses for that sample; it adds no second scale.
+ * Returns null when the sample carries no readable y.
+ */
+export function pitchOfPoint(
+  point: GraphPoint,
+  options: { viewport?: Viewport } = {},
+): PointPitch | null {
+  if (!Number.isFinite(point.y)) return null;
+  const viewport =
+    options.viewport ?? { xMin: point.x, xMax: point.x, yMin: point.y, yMax: point.y };
+  const frequencyHz = pointToTone({ x: point.x, y: point.y }, viewport).frequencyHz;
+  const mapPosition = normalizeTo(point.y, viewport.yMin, viewport.yMax);
+  const hertz = Math.round(frequencyHz);
+  let speech: string;
+  if (viewport.yMax === viewport.yMin) {
+    speech =
+      `Point pitch: every sample is y equals ${formatCoordinate(viewport.yMin)}, ` +
+      `so the sweep holds one pitch, ${hertz} hertz.`;
+  } else {
+    const percent = Math.round(mapPosition * 100);
+    const place =
+      percent === 0
+        ? "at the bottom of the pitch map"
+        : percent === 100
+          ? "at the top of the pitch map"
+          : `${percent} percent of the way from the bottom of the map to the top`;
+    speech =
+      `Point pitch: y equals ${formatCoordinate(point.y)} sounds at ${hertz} hertz on the Play sweep's pitch map, ` +
+      `${place}. The map runs from y equals ${formatCoordinate(viewport.yMin)} at ${SONIFY_LIMITS.minHz} hertz ` +
+      `to y equals ${formatCoordinate(viewport.yMax)} at ${SONIFY_LIMITS.maxHz} hertz.`;
+  }
+  return { y: point.y, frequencyHz, mapPosition, speech };
+}
+
 /**
  * Compiles the spec's three earcons: rising for a minimum, falling for a
  * maximum, and a single pop for an intersection. Frequencies and pan are
