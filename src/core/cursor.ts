@@ -51,15 +51,22 @@ export function isCursorConsistent(tree: StaveTree, cursor: CursorState): boolea
 export function traversalOrder(tree: StaveTree): string[] {
   const order: string[] = [];
   const seen = new Set<string>();
-  const visit = (id: string): void => {
-    if (seen.has(id)) return;
+  // Explicit stack instead of recursion: a restored document may nest far
+  // deeper than the call stack allows (localStorage accepts any depth), and
+  // walking it must not throw. Children are pushed in reverse so they pop in
+  // reading order, keeping the sequence identical to a recursive pre-order.
+  const stack: string[] = [tree.root];
+  while (stack.length > 0) {
+    const id = stack.pop() as string;
+    if (seen.has(id)) continue;
     const node = findNode(tree, id);
-    if (!node) return;
+    if (!node) continue;
     seen.add(id);
     order.push(id);
-    for (const childId of node.children) visit(childId);
-  };
-  visit(tree.root);
+    for (let index = node.children.length - 1; index >= 0; index -= 1) {
+      stack.push(node.children[index]);
+    }
+  }
   return order;
 }
 
