@@ -1,4 +1,5 @@
 import type { NodeKind } from "./types";
+import { echoValue } from "./labels";
 
 /** ClearSpeak-derived registers. Wording is a design default, not a validated optimum. */
 export type Register = "terse" | "standard" | "verbose";
@@ -113,7 +114,9 @@ export function compileUtterance(
   options: { event?: SpeechEvent; value?: string; pitchRatio?: number } = {},
 ): Utterance {
   const template = SPEECH_TEMPLATES[kind][register];
-  const value = options.value?.trim();
+  // A pasted value can be thousands of characters; speech echoes a bounded
+  // head plus the true length instead of queuing minutes of digits (Pass 138).
+  const value = echoValue(options.value);
   let text = template;
   if (value) text = text.includes("{value}") ? text.replaceAll("{value}", value) : `${text} ${value}`;
   else text = text.replace(/\s*\{value\}/g, "").replace(/\s+/g, " ").trim();

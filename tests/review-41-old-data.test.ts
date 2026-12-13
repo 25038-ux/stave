@@ -135,7 +135,12 @@ describe("review-41 old local data: a stored document is shape-checked", () => {
     });
     const loaded = loadRaw(raw);
     expect(loaded?.tree.nodes.lhsTerm.value).toHaveLength(10_000);
-    expect(nodeLabel(loaded!.tree.nodes.lhsTerm)).toBe(`term ${long}`);
-    expect(compileNode(loaded!.tree.nodes.lhsTerm, "standard").text).toBe(`term ${long}`);
+    // Pass 138: the stored value is still complete, but the spoken echo is
+    // bounded (`echoValue`) so a pasted document cannot flood a live region.
+    expect(loaded!.tree.nodes.lhsTerm.value).toBe(long);
+    const label = nodeLabel(loaded!.tree.nodes.lhsTerm);
+    expect(label).toContain("10000 characters");
+    expect(label.length).toBeLessThan(100);
+    expect(compileNode(loaded!.tree.nodes.lhsTerm, "standard").text).toBe(label);
   });
 });

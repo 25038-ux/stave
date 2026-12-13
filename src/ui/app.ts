@@ -23,6 +23,7 @@ import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
 import { describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
+import { echoValue } from "../core/labels";
 import { containerExitCue } from "../core/boundary";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
@@ -752,7 +753,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // changed term 6 to 6" with an identical tree, and any redo was gone.
       if (trimmed === previous) {
         const unchanged = trimmed
-          ? `${nodeLabel(node)}. Value is already ${trimmed}.`
+          ? `${nodeLabel(node)}. Value is already ${echoValue(trimmed)}.`
           : `${nodeLabel(node)} has no value to clear.`;
         return transition(
           { ...state, cursor: focusNode(state.tree, targetId) },
@@ -782,7 +783,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // Pass 22: a value commit is undoable, but the old line said nothing about
       // it, so the most common edit was the only destructive one with no way out.
       const text = trimmed
-        ? `${nodeLabel(updated)}. Value set to ${trimmed}. ${undoGuidance()}`
+        ? `${nodeLabel(updated)}. Value set to ${echoValue(trimmed)}. ${undoGuidance()}`
         : `${nodeLabel(updated)}. Value cleared. ${undoGuidance()}`;
       return transition(
         {
@@ -795,7 +796,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
             // old label read "changed term 7 to 7" after six -> seven, so undo
             // and redo reported an edit that never happened (Pass 55).
             trimmed
-              ? `changed ${nodeLabel(node)} to ${trimmed}`
+              ? `changed ${nodeLabel(node)} to ${echoValue(trimmed)}`
               : `cleared the value of ${nodeLabel(node)}`,
           ),
         },

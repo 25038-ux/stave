@@ -1,4 +1,5 @@
 import { KIND_WORDS, findNode, getPath, siblingsOf } from "./tree";
+import { echoValue } from "./labels";
 import type { CursorState, NodeKind, PackId, StaveTree } from "./types";
 
 /**
@@ -145,7 +146,8 @@ export function announceCursor(tree: StaveTree, cursor: CursorState): CursorAnno
   const node = findNode(tree, cursor.nodeId);
   if (!node) throw new Error(`unknown node: ${cursor.nodeId}`);
   const words = KIND_WORDS[node.kind];
-  const value = node.value ? ` ${node.value}` : "";
+  const echoed = echoValue(node.value);
+  const value = echoed ? ` ${echoed}` : "";
   const path = [...cursor.path];
   const text = `${words}${value}, depth ${cursor.depth}, path ${path.join(" > ")}`;
   return {
