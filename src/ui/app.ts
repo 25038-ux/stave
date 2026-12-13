@@ -793,12 +793,23 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // value committed here is drawn in place of that glyph and is exported
       // nowhere, so it is refused before anything is stored. Clearing is still
       // allowed, so a tree that arrived with such a value can be repaired.
+      // Pass 175: the fraction joined the table. Its value was not drawn even in
+      // the wrong place -- renderer, MathML, LaTeX, alt text and graph all read
+      // the children -- yet the commit announced "Value set to 9" and spent an
+      // undo step, so the one edit the author could not see was also the one
+      // edit undo had to take back.
       const containerGlyph = GLYPH_CONTAINERS[node.kind];
       if (trimmed && containerGlyph) {
         const label = kindLabel(node.kind);
+        // Pass 175: a fraction drops the value outright instead of drawing it,
+        // so the table carries the consequence sentence per kind; the default
+        // below is the pass-156 wording for a glyph the value would replace.
+        const consequence =
+          containerGlyph.fate ??
+          `so a value here would replace ${containerGlyph.replaces} and be exported nowhere`;
         return transition(
           state,
-          `The ${label} draws its own ${containerGlyph.glyph} and takes its ${containerGlyph.content} from the parts inside it, so a value here would replace ${containerGlyph.replaces} and be exported nowhere. ${
+          `The ${label} draws its own ${containerGlyph.glyph} and takes its ${containerGlyph.content} from the parts inside it, ${consequence}. ${
             previous ? `It is still ${echoValue(previous)}. ` : ""
           }Set the value on a part inside the ${label} instead.`,
           targetId,

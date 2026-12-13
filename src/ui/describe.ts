@@ -67,12 +67,28 @@ export function operandSlot(tree: StaveTree, nodeId: string): OperandSlot | null
  * commits a value -- the value field, the `=` / `-` steppers and anything
  * added later -- refuses in the same words instead of writing a decoration the
  * exporters cannot see.
+ *
+ * Pass 175 added the fraction, which is the worst case of the three. Measured
+ * on the shipped quadratic: `F` on the fraction, commit `9`, and the status
+ * line said "fraction 9. Value set to 9. 1 edit to undo. U takes back: changed
+ * fraction to 9" -- while the rendered expression, `\frac{5}{1}`, the alt text
+ * ("fraction numerator 5 over denominator 1") and the graph were unchanged.
+ * A root's stray value is at least drawn; a fraction's is not drawn anywhere,
+ * so the edit was invisible and still cost an undo step. The `fate` sentence
+ * says which of the two happened, because "would replace the bar" would be a
+ * false description of a value that is dropped outright.
  */
 export const GLYPH_CONTAINERS: Partial<
-  Record<Node["kind"], { glyph: string; content: string; replaces: string }>
+  Record<Node["kind"], { glyph: string; content: string; replaces: string; fate?: string }>
 > = {
   Group: { glyph: "brackets", content: "contents", replaces: "the opening bracket" },
   Root: { glyph: "radical sign", content: "radicand", replaces: "the sign itself" },
+  Frac: {
+    glyph: "fraction bar",
+    content: "numerator and denominator",
+    replaces: "the bar",
+    fate: "so a value here would be stored but never drawn, spoken or exported, because only the parts inside the fraction are read",
+  },
 };
 
 /**
