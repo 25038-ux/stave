@@ -122,7 +122,9 @@ describe("type scale keeps small text on one rhythm", () => {
     );
     expect(declarations.length).toBeGreaterThan(0);
     for (const value of declarations) {
-      expect(value, value).toMatch(/^var\(--text-|^clamp\(|em$/);
+      // A clamp may be wrapped in calc() to carry the equation-size multiplier
+      // (review 203), but a raw px or one-off rem still fails here.
+      expect(value, value).toMatch(/^var\(--text-|^(calc\()?clamp\(|em$/);
     }
   });
 });

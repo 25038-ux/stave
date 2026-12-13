@@ -29,6 +29,28 @@ export type StorageLike = {
   removeItem(key: string): void;
 };
 
+/**
+ * Equation size (pass 203, F104-2). How large the paper equation sheet draws
+ * relative to the studio's designed size: 1 is the designed layout, 2 doubles
+ * the equation only. A low-vision author can enlarge the expression they are
+ * editing without browser-zooming the controls, graph and mirror out of the
+ * committed layout. Presentation only: it never changes the tree, speech or
+ * any export.
+ */
+export const EQUATION_SCALE = { min: 1, max: 2, step: 0.1, default: 1 } as const;
+
+/** Bounded to the range the control offers, to one decimal, never NaN. */
+export function clampEquationScale(value: unknown): number {
+  const scale = typeof value === "number" && Number.isFinite(value) ? value : EQUATION_SCALE.default;
+  const bounded = Math.min(EQUATION_SCALE.max, Math.max(EQUATION_SCALE.min, scale));
+  return Math.round(bounded * 10) / 10;
+}
+
+/** The visible and spoken label for one equation size. */
+export function equationScaleLabel(scale: number): string {
+  return scale <= EQUATION_SCALE.default ? "normal" : `${scale.toFixed(1)} times`;
+}
+
 export type Settings = {
   announcementMode: AnnouncementMode;
   /** Kept for backwards compatibility with the persisted shape. */
@@ -40,6 +62,12 @@ export type Settings = {
    * neither an experienced nor a first-time listener.
    */
   speechSpeed: number;
+  /**
+   * Multiplier on the equation sheet's drawn size (EQUATION_SCALE). Kept in the
+   * same persisted settings object as the other reading preferences, so a
+   * low-vision author gets their size back on the next visit.
+   */
+  equationScale: number;
   haptics: boolean;
   reducedMotion: boolean;
 };
@@ -49,6 +77,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   speechMode: "instrument",
   register: "standard",
   speechSpeed: SPEECH_SPEED.default,
+  equationScale: EQUATION_SCALE.default,
   haptics: true,
   reducedMotion: false,
 });
@@ -86,6 +115,7 @@ export function validateSettings(raw: unknown): Settings {
       typeof raw.speechSpeed === "number" && Number.isFinite(raw.speechSpeed)
         ? clampSpeechSpeed(raw.speechSpeed)
         : DEFAULT_SETTINGS.speechSpeed,
+    equationScale: clampEquationScale(raw.equationScale),
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : DEFAULT_SETTINGS.haptics,
     reducedMotion:
       typeof raw.reducedMotion === "boolean" ? raw.reducedMotion : DEFAULT_SETTINGS.reducedMotion,

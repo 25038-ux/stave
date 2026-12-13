@@ -21,7 +21,7 @@ import { hapticForNode } from "../core/haptic";
 import type { AnnouncementMode, Register } from "../core/speech";
 import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
-import { DEFAULT_SETTINGS, validateSettings } from "./state";
+import { DEFAULT_SETTINGS, equationScaleLabel, validateSettings } from "./state";
 import { withArticle } from "../core/labels";
 import { GLYPH_CONTAINERS, describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
 import { echoValue } from "../core/labels";
@@ -326,6 +326,11 @@ function patchSettings(current: Settings, patch: Partial<Settings>): Settings {
     // The clamp lives in one place (core/speech), so a persisted or patched
     // speed can never leave the range the control offers.
     next.speechSpeed = validateSettings({ speechSpeed: patch.speechSpeed }).speechSpeed;
+  }
+  if (patch.equationScale !== undefined) {
+    // Same rule for the equation size: the control, the reducer and the stored
+    // value share one clamp (ui/state), so a hand-sent 7 cannot outgrow it.
+    next.equationScale = validateSettings({ equationScale: patch.equationScale }).equationScale;
   }
   if (patch.haptics !== undefined) {
     next.haptics = validateSettings({ haptics: patch.haptics }).haptics;
@@ -878,6 +883,9 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // A speed tweak speaks only the new speed, so the author hears the rate
       // change immediately instead of a six-fact readout on every arrow step.
       const onlySpeed = Object.keys(action.patch).every((key) => key === "speechSpeed");
+      // Equation size is the other control the author steps through; it speaks
+      // its own value so dragging the slider does not read out every setting.
+      const onlyScale = Object.keys(action.patch).every((key) => key === "equationScale");
       // A caller sentence wins when it carries words; blank or non-string
       // notices are ignored rather than silencing the status line.
       const notice =
@@ -886,7 +894,9 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         notice ??
         (onlySpeed
           ? `Speech speed ${speed}.`
-          : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
+          : onlyScale
+            ? `Equation size ${equationScaleLabel(settings.equationScale)}.`
+            : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
               settings.haptics ? "on" : "off"
             }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`);
       return transition({ ...state, settings }, text, state.cursor.nodeId, null);

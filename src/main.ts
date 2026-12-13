@@ -131,7 +131,9 @@ import {
 } from "./ui/mirror";
 import {
   MIRROR_CHANNEL,
+  clampEquationScale,
   createMirrorMessage,
+  equationScaleLabel,
   loadState,
   parkUnreadableDocument,
   resetState,
@@ -1015,6 +1017,16 @@ function bootStudentWindow(): void {
     if (cue?.earcon) void presenter.play(compileEarcon(cue.earcon));
   }
 
+  /**
+   * Publish the equation multiplier as the `--equation-scale` custom property on
+   * <html>. Written as a style attribute rather than `style.setProperty` because
+   * the DOM-free boot harnesses model attributes but not CSSStyleDeclaration,
+   * and <html> carries no other inline style of ours to overwrite.
+   */
+  function publishEquationScale(value: number): void {
+    document.documentElement.setAttribute("style", `--equation-scale: ${value}`);
+  }
+
   function syncSettingInputs(): void {
     for (const input of document.querySelectorAll<HTMLInputElement>('input[name="speech-mode"]')) {
       input.checked = input.value === state.settings.announcementMode;
@@ -1028,6 +1040,16 @@ function bootStudentWindow(): void {
     el<HTMLOutputElement>("speech-speed-value").textContent = speedLabel(
       state.settings.speechSpeed,
     );
+    const scale = el<HTMLInputElement>("equation-scale");
+    scale.value = String(state.settings.equationScale);
+    scale.setAttribute("aria-valuetext", equationScaleLabel(state.settings.equationScale));
+    el<HTMLOutputElement>("equation-scale-value").textContent = equationScaleLabel(
+      state.settings.equationScale,
+    );
+    // The single source of the drawn size: every math surface multiplies its
+    // designed font-size by this value (style.css), so the sheet, the cursor
+    // box and the fraction bars grow together.
+    publishEquationScale(state.settings.equationScale);
     el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
     el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
     // Pass 147: the key legend carries the active register beside the V chip,
@@ -2954,6 +2976,23 @@ function bootStudentWindow(): void {
   });
   speedInput.addEventListener("change", () => {
     apply({ type: "settings", patch: { speechSpeed: Number(speedInput.value) } });
+  });
+  const scaleInput = el<HTMLInputElement>("equation-scale");
+  // `input` resizes the sheet immediately while dragging or arrow-stepping, so
+  // the author sees the effect before committing; `change` stores and speaks it
+  // once, rather than announcing every step of a drag.
+  scaleInput.addEventListener("input", () => {
+    const value = clampEquationScale(Number(scaleInput.value));
+    const label = equationScaleLabel(value);
+    publishEquationScale(value);
+    scaleInput.setAttribute("aria-valuetext", label);
+    el<HTMLOutputElement>("equation-scale-value").textContent = label;
+  });
+  scaleInput.addEventListener("change", () => {
+    apply({
+      type: "settings",
+      patch: { equationScale: clampEquationScale(Number(scaleInput.value)) },
+    });
   });
   el<HTMLInputElement>("haptics-toggle").addEventListener("change", (event) => {
     apply({ type: "settings", patch: { haptics: (event.target as HTMLInputElement).checked } });

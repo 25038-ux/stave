@@ -454,6 +454,26 @@
                 speed; change the multiplier to read faster or slower.
               </p>
             </fieldset>
+            <fieldset>
+              <legend>Equation size</legend>
+              <label class="visually-hidden" for="equation-scale">Equation size</label>
+              <div class="speed-row">
+                <input
+                  id="equation-scale"
+                  type="range"
+                  min="1"
+                  max="2"
+                  step="0.1"
+                  value="1"
+                  aria-describedby="equation-scale-hint"
+                />
+                <output id="equation-scale-value" for="equation-scale">normal</output>
+              </div>
+              <p class="hint" id="equation-scale-hint">
+                Enlarges the equation sheet only; controls, readouts and the graph keep
+                their size. A reading preference, not a value in the document.
+              </p>
+            </fieldset>
 
             <fieldset>
               <legend>Lexicon pack</legend>
