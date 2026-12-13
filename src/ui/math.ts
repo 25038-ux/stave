@@ -41,6 +41,17 @@ function element(tag: string, className: string, id: string): HTMLElement {
 function renderNode(tree: StaveTree, node: Node, options: MathRenderOptions): HTMLElement {
   const label = nodeLabelInPlace(tree, node);
   const el = element("span", "m-node", node.id);
+  // Review 84: `role="math"` is what makes the aria-label legible. ARIA 1.2
+  // marks the `generic` role of a bare span as "Name From: prohibited", so 13
+  // labelled nodes came back from axe as `aria-prohibited-attr` (incomplete),
+  // i.e. a name authored in a place the specification forbids; Chromium still
+  // computed it today, but an engine that follows the rule would drop the name
+  // and leave the whole structural cursor silent. `math` is the semantically
+  // correct host for a sub-expression and it permits an author name without
+  // making the node interactive, so the single-tab-stop contract is unchanged.
+  // Measured: nodes still resolve to {role:"math", name:"term x"} and keep
+  // their children instead of collapsing to a presentational leaf.
+  el.setAttribute("role", "math");
   el.setAttribute("aria-label", label);
   if (node.id === options.selectedId) {
     el.dataset.selected = "true";

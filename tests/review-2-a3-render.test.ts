@@ -213,10 +213,13 @@ describe("review-2 A3: rendering surface contract", () => {
     expect(host.getAttribute("aria-label")).toBe("Structure editor");
     expect(host.className).toBe("math-surface");
     const node = elementsByNodeId(host).get("lhsTerm")!;
-    // review-11: nodes are descriptive, not widgets. A role or tabindex on a
-    // nested node created nested interactive controls for assistive
-    // technology, so the surface owns the only keyboard stop.
-    expect(node.getAttribute("role")).toBeNull();
+    // review-11: nodes are descriptive, not widgets. A widget role or a
+    // tabindex on a nested node created nested interactive controls for
+    // assistive technology, so the surface owns the only keyboard stop.
+    // review-84: nodes now carry the non-interactive `math` role so their
+    // aria-label is permitted by ARIA; that is not a widget role.
+    expect(node.getAttribute("role")).toBe("math");
+    expect(WIDGET_ROLES.has(node.getAttribute("role") ?? "")).toBe(false);
     expect(node.getAttribute("tabindex")).toBeNull();
     const tree = buildQuadratic();
     expect(node.getAttribute("aria-label")).toBe(nodeLabelInPlace(tree, tree.nodes.lhsTerm));
@@ -228,7 +231,7 @@ describe("review-2 A3: rendering surface contract", () => {
     expect(host.getAttribute("aria-label")).toBe("Read-only structure mirror");
     for (const element of host.descendants()) {
       if (element.dataset.nodeId) {
-        expect(element.getAttribute("role")).toBeNull();
+        expect(element.getAttribute("role")).toBe("math");
         expect(element.getAttribute("tabindex")).toBeNull();
       }
     }
@@ -271,7 +274,7 @@ describe("review-11 a11y: one keyboard stop, descriptive nodes", () => {
     const nodes = [...elementsByNodeId(host).values()];
     expect(nodes.length).toBeGreaterThan(10);
     for (const node of nodes) {
-      expect(node.getAttribute("role")).toBeNull();
+      expect(node.getAttribute("role")).toBe("math");
       expect(node.getAttribute("tabindex")).toBeNull();
       expect(WIDGET_ROLES.has(node.getAttribute("role") ?? "")).toBe(false);
     }
@@ -281,8 +284,13 @@ describe("review-11 a11y: one keyboard stop, descriptive nodes", () => {
     const host = render(buildKindShowcase(), { selectedId: "frac" });
     expect(host.getAttribute("role")).toBe("group");
     expect(host.getAttribute("aria-label")).toBe("Structure editor");
-    const groups = host.descendants().filter((element) => element.getAttribute("role") !== null);
-    expect(groups).toEqual([]);
+    const landmarks = host
+      .descendants()
+      .filter((element) => {
+        const role = element.getAttribute("role");
+        return role !== null && role !== "math";
+      });
+    expect(landmarks).toEqual([]);
   });
 
   it("keeps individual structural names and marks exactly one selection", () => {
