@@ -1,7 +1,7 @@
 import { coordinateRows, evaluateQuadratic, graphRegion } from "./graph";
 import type { GraphRegion, QuadraticCoefficients } from "./graph";
-import { formatExact, formatQuadratic } from "./view";
-import type { Viewport } from "./view";
+import { formatExact, formatQuadratic, projectPoint } from "./view";
+import type { Size, Viewport } from "./view";
 import { showValue, speakValue } from "./summary";
 
 /**
@@ -158,6 +158,34 @@ export function probeQuadratic(
     region.label
   }${landmark}${outsideWindow ? " · outside the drawn window" : ""}`;
   return { x, y, expression, region, landmarks, outsideWindow, speech, readout };
+}
+
+/**
+ * Pass 62: the typed-x answer was text only. The graph drew the sweep marker
+ * but nothing where the author actually asked, so the sighted half of the pair
+ * could not see the point the blind author was talking about. This projects the
+ * answered point into the same viewport the curve uses, or returns null when
+ * the answer is outside the drawn window and was deliberately not plotted.
+ */
+export type ProbeMarker = { x: number; y: number; label: string };
+
+export function probeMarker(
+  result: Pick<ProbeResult, "x" | "y" | "outsideWindow">,
+  viewport: Viewport,
+  size: Size,
+): ProbeMarker | null {
+  if (result.outsideWindow) return null;
+  if (
+    ![result.x, result.y, viewport.xMin, viewport.xMax, viewport.yMin, viewport.yMax].every(
+      Number.isFinite,
+    )
+  ) {
+    return null;
+  }
+  const point = projectPoint({ x: result.x, y: result.y }, viewport, size);
+  // Same vocabulary as the readout: an exact integer stays "4", a repeating
+  // value is the short approximate form instead of 17 decimal digits.
+  return { ...point, label: `x = ${showValue(result.x)}` };
 }
 
 /** Said instead of a number when the document has nothing to evaluate. */

@@ -52,7 +52,13 @@ import {
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
 import { GraphChangeWatch } from "./ui/graph-change";
-import { PROBE_EMPTY, PROBE_PIECEWISE, parseProbeX, probeQuadratic } from "./ui/evaluate";
+import {
+  PROBE_EMPTY,
+  PROBE_PIECEWISE,
+  parseProbeX,
+  probeMarker,
+  probeQuadratic,
+} from "./ui/evaluate";
 import type { ProbeResult } from "./ui/evaluate";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase } from "./ui/landmark";
@@ -703,6 +709,40 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Pass 62: show the answered x on the plotted graph. The probe answer was
+   * text only, so a sighted colleague could not see the point the author was
+   * describing. The dot is decorative (the group is aria-hidden); the spoken
+   * answer stays the probe readout, so nothing is announced twice.
+   */
+  function updateProbeMarker(): void {
+    const layer = el("graph-probe");
+    layer.replaceChildren();
+    if (!lastProbe) return;
+    const marker = probeMarker(lastProbe, graphModel.viewport, graphModel.size);
+    if (!marker) return;
+    const circle = svgNode("circle");
+    circle.setAttribute("class", "probe-point");
+    circle.setAttribute("cx", String(marker.x));
+    circle.setAttribute("cy", String(marker.y));
+    circle.setAttribute("r", "5");
+    layer.append(circle);
+    const halo = svgNode("circle");
+    halo.setAttribute("class", "probe-halo");
+    halo.setAttribute("cx", String(marker.x));
+    halo.setAttribute("cy", String(marker.y));
+    halo.setAttribute("r", "10");
+    layer.append(halo);
+    const label = svgNode("text");
+    label.setAttribute("class", "probe-label");
+    label.setAttribute("x", String(marker.x));
+    // Above the dot normally; below it when the answer sits near the top edge,
+    // so the label cannot be clipped out of the drawing area.
+    label.setAttribute("y", String(marker.y > 24 ? marker.y - 14 : marker.y + 18));
+    label.textContent = marker.label;
+    layer.append(label);
+  }
+
+  /**
    * F900-1: step through the exact named points. The slider only moves to the
    * nearest sample for visual continuity; speech and the readout stay exact.
    * At the first/last point the step is a no-op that says so, never a wrap.
@@ -904,7 +944,11 @@ function bootStudentWindow(): void {
       });
     }
     syncSettingInputs();
+    // Order matters: refreshProbeReadout() drops a stale answer when the
+    // document stops being a quadratic, so the dot is drawn afterwards and can
+    // never outlive the text it belongs to.
     refreshProbeReadout();
+    updateProbeMarker();
 
     document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);
     const support = detectHapticSupport(
@@ -1692,6 +1736,7 @@ function bootStudentWindow(): void {
     if (sweepPlaying) cancelSweep();
     const refuse = (message: string): void => {
       lastProbe = null;
+      updateProbeMarker();
       probeInput.removeAttribute("aria-invalid");
       probeOutput.textContent = message;
       announce(message);
@@ -1708,6 +1753,7 @@ function bootStudentWindow(): void {
     if (!parsed.ok) {
       // No live region gathers focus, so the refusal is spoken and marked.
       lastProbe = null;
+      updateProbeMarker();
       probeInput.setAttribute("aria-invalid", "true");
       probeOutput.textContent = parsed.message;
       announce(parsed.message);
@@ -1718,6 +1764,8 @@ function bootStudentWindow(): void {
     lastProbe = result;
     const notice = graphFallbackNotice();
     probeOutput.textContent = notice ? `${notice} ${result.readout}` : result.readout;
+    // The dot answers the same question as the text, so it appears with it.
+    updateProbeMarker();
     announce(notice ? `${notice} ${result.speech}` : result.speech);
   });
 

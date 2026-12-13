@@ -661,6 +661,33 @@ select:focus {
   fill: var(--structure);
 }
 
+/*
+ * Pass 62: the dot for the x the author probed. It is deliberately a different
+ * shape vocabulary from the scrub marker (open ring, --accent) and the named
+ * points (solid --structure) a filled center with a soft halo reads as
+ * "the answer to my question" without implying the curve value changed.
+ */
+#graph .probe-halo {
+  fill: var(--accent);
+  opacity: 0.18;
+}
+
+#graph .probe-point {
+  fill: var(--accent);
+  stroke: var(--canvas);
+  stroke-width: 1.5;
+}
+
+#graph .probe-label {
+  fill: var(--ink);
+  font-size: var(--text-xs);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--canvas);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
 #graph-caption {
   margin-top: 0.5rem;
 }
