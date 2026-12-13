@@ -21,6 +21,7 @@ export type Shortcut =
   | "speak-coordinates"
   | "graph-summary"
   | "graph-change"
+  | "balance-cue"
   | "play-graph"
   | "zero-line-sweep"
   | "stop-audio"
@@ -207,6 +208,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "d":
     case "D":
       return "graph-change";
+    // B hears a chemistry reaction's atom counts as pulses: one per atom on
+    // each side of the arrow. A plain letter, like every other command here,
+    // so no browser or operating-system chord is taken over.
+    case "b":
+    case "B":
+      return "balance-cue";
     case "p":
     case "P":
       return "play-graph";

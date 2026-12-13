@@ -224,6 +224,7 @@ export function helpRows(): HelpRow[] {
     { keys: "[ / ]", action: "Previous or next exact named point on the graph: roots, vertex, y intercept. Speaks the exact x and y without rounding, then names the landmark: on the x-axis or y-axis with the intersection tick, or a minimum or maximum with the rising or falling earcon" },
     { keys: "S", action: "Speak the exact coordinates of the selected graph point" },
     { keys: "G", action: "Describe the whole graph shape: opens up or down, turning point, roots, and where the curve is positive or negative" },
+    { keys: "B", action: "Hear a reaction's atom counts: for each element, one low pulse per reactant atom then one high pulse per product atom, closed by a high note when the counts match or two low notes when they differ; the exact left and right numbers are also spoken and shown. Only a one-arrow reaction can be read; other documents refuse and say why" },
     { keys: "D", action: "Describe what changed: compares the graph with the curve you last heard about and names the points that moved, appeared or are gone (for example both roots disappearing); the first press after a fresh, empty or piecewise graph explains it and starts watching from the current curve" },
     { keys: "P", action: "Play the graph shape as a serial sonification sweep" },
     { keys: "Z", action: "Play the zero-line sweep: a reference tone at y = 0, then one tone per sample; lower pitches are below the x-axis and higher pitches are above it" },

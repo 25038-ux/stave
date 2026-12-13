@@ -98,6 +98,7 @@ import {
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
 import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech } from "./core/sonify";
+import { BALANCE_CUE, BALANCE_CUE_REFUSAL, balanceCueFor } from "./core/balance-cue";
 
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
@@ -1271,6 +1272,39 @@ function bootStudentWindow(): void {
    * author watches the picture move; this is the equivalent for an author who
    * cannot, without replaying the whole shape summary.
    */
+  /**
+   * Pass 101 (F053-1 minimal): hear a reaction's atom counts as pulses.
+   *
+   * Before this, a balanced reaction was only silent: validation speaks when
+   * atoms differ and says nothing when they agree, so "no warning" was the
+   * whole evidence of balance and each element's two counts had to be read
+   * off the tree. B plays one low pulse per reactant atom and one high pulse
+   * per product atom for every element, then a high note for balanced or two
+   * low notes for not balanced, and speaks the exact numbers so the rhythm is
+   * never the only source of a value. Documents that are not a one-arrow
+   * reaction refuse with the same rule validation uses.
+   */
+  function speakBalanceCue(): void {
+    const cue = balanceCueFor(state.tree);
+    if (!cue) {
+      el("balance-readout").textContent = "no atom counts · not a one-arrow reaction";
+      status.textContent = "No atom counts: not a one-arrow reaction.";
+      announce(BALANCE_CUE_REFUSAL);
+      return;
+    }
+    el("balance-readout").textContent = cue.readout;
+    cancelSweep();
+    if (cue.rhythmPlayed) {
+      void presenter.play(cue.tones);
+      status.textContent = `Atom-count cue: ${cue.balanced ? "balanced" : "not balanced"}, ${
+        cue.elements.length
+      } element${cue.elements.length === 1 ? "" : "s"} as pulses; low is left, high is right.`;
+    } else {
+      status.textContent = `Atom counts spoken; the pulse rhythm is skipped because a count is above ${BALANCE_CUE.maxPulses}.`;
+    }
+    announce(cue.speech);
+  }
+
   function speakGraphChange(): void {
     if (piecewiseMode) {
       status.textContent = "No quadratic landmarks: piecewise example.";
@@ -1563,6 +1597,9 @@ function bootStudentWindow(): void {
       case "graph-change":
         speakGraphChange();
         return;
+      case "balance-cue":
+        speakBalanceCue();
+        return;
       case "play-graph":
         playSweep();
         return;
@@ -1793,6 +1830,7 @@ function bootStudentWindow(): void {
   helpDialog.addEventListener("close", returnHelpFocus);
   el("new-button").addEventListener("click", startNewDocument);
   el("chemistry-example-button").addEventListener("click", loadChemistryExample);
+  el("balance-cue-button").addEventListener("click", speakBalanceCue);
   el("reset-button").addEventListener("click", () => {
     cancelSweep();
     const fresh = resetState(store);
