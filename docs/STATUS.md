@@ -139,3 +139,36 @@ logic is unit-tested.
   drop the cap). Skipped as off-brief for a visual critique: spatial-audio depth
   cues, and the keystroke-heatmap idea, which is student-writing telemetry and
   is rejected on privacy/offline grounds.
+
+## review-55 — an unchanged value commit is not an edit, and undo names the old value
+
+- Reproduced (reducer probe, then headless Chromium against `dist/`): select
+  `term 6`, set the value to `7`, and the undo label read **"changed term 7 to
+  7"** — built from `nodeLabel` of the *updated* node, so undo/redo announced an
+  edit that never happened. Separately, a commit that changed nothing (Enter in
+  the value field, or `" 6 "` over an existing 6) was pushed on the undo stack
+  and cleared the redo stack: U then said "Undone: changed term 6 to 6" over an
+  identical tree, and the branch the author had just stepped back from was lost.
+- Change (`src/ui/app.ts`, `set-value` only): the label now uses the pre-edit
+  node (`changed term 6 to 7`, `cleared the value of term 6`); when the trimmed
+  value equals the value already stored, the reducer returns the same document
+  and the same history/future, and announces `term 6. Value is already 6.
+  Nothing was changed.` (or `… has no value to clear.`) with no undo guidance.
+- Tests: `tests/review-55-authoring.test.ts` (6 cases) drives one complete edit
+  of the demo quadratic through the reducer: label and speech of undo/redo, a
+  cleared value restored by undo, the no-op commit leaving the tree identity,
+  history and redo intact, the no-op clear message, byte-identical MathML/LaTeX/
+  alt-text across edit → undo → redo, and the structural mistake path (numerator
+  removal refused with its recovery cue and no history entry; Escape to the
+  fraction, remove it, undo restores the four-node subtree and the exact
+  exports). `npm test` → 75 files / 684 tests; `npm run build` OK (106.22 kB JS /
+  34.31 kB gzip, 14.13 kB CSS / 3.61 kB gzip); gate → `coldMs 61`, `desktop 0`,
+  `narrow 0`, `visibleEditing 0`, `nav true`, `errors []`, `external []`, `axe []`.
+- Browser check (headless Chromium, `http://127.0.0.1` against `dist/`, mirror
+  speech line read after each step): no-op commit spoke "Value is already 6.
+  Nothing was changed.", U then said "Nothing to undo"; six → 5, U spoke
+  "Undone: changed term 6 to 5" and the value field returned to `6`, Y restored
+  `5`; removing the numerator was refused with the Escape cue; removing the
+  fraction and pressing U restored it. No page errors. Not a screen-reader run.
+- NOTRUN: no NVDA/JAWS session; the mirror speech line is the DOM readout, not
+  proof of what speech synthesis produced.

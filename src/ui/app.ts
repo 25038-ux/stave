@@ -396,6 +396,23 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
       }
       const updated = { ...node };
       const trimmed = action.value.trim();
+      const previous = node.value?.trim() ?? "";
+      // Pass 55: a commit that changes nothing is not an edit. Recording it
+      // pushed a no-op undo step (U then appeared to do nothing) and cleared the
+      // redo branch the author had just stepped back from. Measured before the
+      // fix: select term 6, press Enter in the value field, then U -> "Undone:
+      // changed term 6 to 6" with an identical tree, and any redo was gone.
+      if (trimmed === previous) {
+        const unchanged = trimmed
+          ? `${nodeLabel(node)}. Value is already ${trimmed}.`
+          : `${nodeLabel(node)} has no value to clear.`;
+        return transition(
+          { ...state, cursor: focusNode(state.tree, targetId) },
+          `${unchanged} Nothing was changed.`,
+          targetId,
+          hapticClassFor(state.tree, targetId),
+        );
+      }
       if (trimmed) updated.value = trimmed;
       else delete updated.value;
       const tree = { ...state.tree, nodes: { ...state.tree.nodes, [targetId]: updated } };
@@ -412,9 +429,12 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
           cursor,
           ...remember(
             state,
+            // The label names the value the edit replaced, not the new one: the
+            // old label read "changed term 7 to 7" after six -> seven, so undo
+            // and redo reported an edit that never happened (Pass 55).
             trimmed
-              ? `changed ${nodeLabel(updated)} to ${trimmed}`
-              : `cleared the value of ${nodeLabel(updated)}`,
+              ? `changed ${nodeLabel(node)} to ${trimmed}`
+              : `cleared the value of ${nodeLabel(node)}`,
           ),
         },
         text,
