@@ -25,7 +25,7 @@ logic is unit-tested.
 | ID  | Verdict | Evidence |
 |-----|---------|----------|
 | A1  | PASS (unit) | Every structural move announces: `tests/C-app.test.ts` “announces every structural move and never leaves the tree”, `tests/A-cursor.test.ts` “announces node, depth and path as deterministic data”. Live screen-reader delivery not run. |
-| A2  | PARTIAL (measured) | Review-3 measured it exhaustively (`tests/review-3-a2-nav.test.ts`, BFS over the 8 structural commands, 4 fixtures): every node reachable, no trap, worst case in the demo fixture **6 keys** for exactly one node (`num`, the fraction numerator); 12 of 13 demo nodes ≤ 5. Review-10 adds an additive operand scan (`N` / `Shift+N`; `tests/review-10-a2-operand-scan.test.ts`) and reruns the exhaustive BFS over all 8 commands **plus** both scans on the same 4 fixtures: every node still reachable, no trap, and **all 13 demo nodes ≤ 5 keys** (worst case 4; `num` is 3). The arrows-only cost map is pinned in the test at 6 keys for `num`, so the fixed fixture and existing navigation were not retuned. What exists: O(1) `focusNode` direct access (`tests/A-cursor.test.ts` “supports bounded direct focus…”), DFS reachability of every fixture node (`tests/integration.test.ts` “reaches every demo node…”), and a published depth bound `DEMO_MAX_DEPTH = 4` announced when exceeded (`tests/A-validate.test.ts`). Keyboard-only/AT walkthrough remains MANUAL NOTRUN. Pass 121 re-measured the same BFS through `shortcutForEvent` + `reduce` on all four fixtures with the reduced key set (arrows, Enter, Shift+Enter, Escape, Tab/Shift+Tab, `n`, `N`, Home): every node reachable, no trap, depth always correct; on the quadratic `num` is **1** key and the worst node **3** (`tests/review-121-home-form-controls.test.ts`), so the six-key route is gone and the fixture is unchanged. The same pass released `Home` on form controls (radio, select, range, checkbox): it used to reset the cursor and pull focus to the equation while the control's value stayed put. |
+| A2  | PARTIAL (measured) | Review-3 measured it exhaustively (`tests/review-3-a2-nav.test.ts`, BFS over the 8 structural commands, 4 fixtures): every node reachable, no trap, worst case in the demo fixture **6 keys** for exactly one node (`num`, the fraction numerator); 12 of 13 demo nodes ≤ 5. Review-10 adds an additive operand scan (`N` / `Shift+N`; `tests/review-10-a2-operand-scan.test.ts`) and reruns the exhaustive BFS over all 8 commands **plus** both scans on the same 4 fixtures: every node still reachable, no trap, and **all 13 demo nodes ≤ 5 keys** (worst case 4; `num` is 3). The arrows-only cost map is pinned in the test at 6 keys for `num`, so the fixed fixture and existing navigation were not retuned. What exists: O(1) `focusNode` direct access (`tests/A-cursor.test.ts` “supports bounded direct focus…”), DFS reachability of every fixture node (`tests/integration.test.ts` “reaches every demo node…”), and a published depth bound `DEMO_MAX_DEPTH = 4` announced when exceeded (`tests/A-validate.test.ts`). Keyboard-only/AT walkthrough remains MANUAL NOTRUN. Pass 121 re-measured the same BFS through `shortcutForEvent` + `reduce` on all four fixtures with the reduced key set (arrows, Enter, Shift+Enter, Escape, Tab/Shift+Tab, `n`, `N`, Home): every node reachable, no trap, depth always correct; on the quadratic `num` is **1** key and the worst node **3** (`tests/review-121-home-form-controls.test.ts`), so the six-key route is gone and the fixture is unchanged. The same pass released `Home` on form controls (radio, select, range, checkbox): it used to reset the cursor and pull focus to the equation while the control's value stayed put. Pass 145 re-ran the same route in headless Chromium on the built document: from the root `Shift+Enter` lands on `num` (depth 4) in one press with focus still on `#expression`, and the fixture is untouched. Keyboard-only/AT walkthrough is still MANUAL NOTRUN. |
 | A3  | PASS (module) | All 16 `NODE_KINDS` render through the real renderer: `tests/review-2-a3-render.test.ts` (8 tests) asserts one element per node of the all-kinds fixture, the accessible label per kind, fraction numerator/bar/denominator order, nested children preserved, and the read-only mirror variant. All three speech registers cover all 16 kinds (`tests/B-speech.test.ts`). Real browser visual output is **NOTRUN** (no DOM/browser here; the test uses a minimal document stub). |
 | A4  | PASS (unit) | Prosody queue with 90 ms structural gaps: `tests/B-speech.test.ts` (queue FIFO, gap, coalescing, cancellation). Audible output not listened to. |
 | A5  | PASS | Inclusive 400–1400 Hz band: `tests/B-sonify.test.ts` “uses an inclusive 400-1400 Hz hard limit”; `tests/integration.test.ts` “keeps every sonification tone inside the 400-1400 Hz band”. |
@@ -35,7 +35,7 @@ logic is unit-tested.
 | A9  | NOTRUN | Requires NVDA + JAWS in Firefox reading exported MathML. The MathML serialiser is unit-tested (`tests/D-export.test.ts`, `tests/integration.test.ts`, `tests/review-40-export-fidelity.test.ts`), but screen-reader consumption was not verified. |
 | A10 | PASS (unit) | Alt text linearised from the tree: `tests/D-export.test.ts` alt-text tests; one-line output asserted in `tests/integration.test.ts`. “Grammatical” is not a machine-checked claim. |
 | A11 | PASS (unit) | Reduced motion changes no tree/cursor/announcement state: `tests/integration.test.ts` “changes no tree, cursor or structural announcement when motion is reduced”; CSS switch asserted in `tests/C-surface.test.ts`. |
-| A12 | NOTRUN | One-column layout at ≤30rem exists in `src/style.css`, but 400 % browser zoom with no horizontal scroll was not measured. |
+| A12 | PASS (browser, measured) | Measured in pass 145 in headless Chromium against the built document at a **320 × 256 CSS-px layout viewport** — a 1280 × 1024 window at 400 % zoom, the WCAG 1.4.10 reflow condition. In six states (idle, deep cursor, help dialog, value field, graph panel, jump menu) `document.scrollWidth === innerWidth === 320`, no element's box reached past the viewport, and no `overflow: hidden` element clipped content (the only `scrollWidth > clientWidth` hits were the 1 px visually-hidden spans). All 79 focusable controls were tabbed through at 320 × 256: none landed off-screen and none was covered by another element (WCAG 2.2 2.4.11). The help dialog scrolls internally (scrollHeight 7881 / client 222) with Close and the last of 34 rows reachable, and so does the jump menu (463 / 222). Only the label-wrapped radios measured under 24 px, and their labels are the target (`tests/review-128-target-size.test.ts`). `tests/review-145-reflow-400.test.ts` pins the invariants that make this true: no `width`/`min-width`/`flex-basis` above 320 px anywhere in the sheet, the three horizontal rows stack at the 30rem breakpoint, and the pass-123 value-field reset stays. NOT measured: real browser zoom in a non-headless browser, and any screen-reader behaviour. |
 | A13 | PARTIAL | Keyboard map is unit-tested (`tests/C-keys.test.ts`, 5 tests: shortcuts, Escape, chords, typing). A full authoring task driven keyboard-only in a browser was not run. |
 | A14 | PARTIAL | Mirror publishes on state change and heartbeat, read-only (`tests/integration.test.ts`, `tests/C-mirror.test.ts`). Speaks, haptic class AND the current speech line are asserted at module level: `tests/review-6-a14-mirror-haptic.test.ts` (sticky haptic class fixed), `tests/review-7-a14-mirror-speech.test.ts` (speech line now follows every spoken line). Pass 133 re-measured two real Chromium windows against the built `dist/` (independent browser contexts): 8-14 ms per structural key over 10 moves, 48 ms for a reset, 61-63 ms for a delayed join after 2 s idle, 114 ms when the mirror is opened before the student, and 0 field divergences (speech, cursor, issues, pack, register, node count, haptic, surface text, selected node) after 16 mixed actions and after 12 rapid presses. `tests/review-133-mirror-stale-rearm.test.ts` drives the booted mirror window to pin the status machine: live claim on first snapshot, stale sentence announced once per silence, re-armed after a reconnect, and no rewrite of the polite speech line on repeated identical heartbeats (mutation-checked: removing the re-arm fails 2 of its 4 tests). Screen-reader delivery of the mirror is still NOTRUN; the earlier review-21 same-process figures (14-20 ms join, 7-9 ms per key) are superseded by the above. |
 | A15 | PASS | `mech` rejects mass ≤ 0 accessibly without blocking authoring: `tests/D-chem-mech.test.ts` (“warns accessibly and disables simulation for mass <= 0”, “does not block authoring…”), warning surfaced through the shared summary in `tests/integration.test.ts`. |
@@ -612,3 +612,42 @@ Verified: `tests/review-142-approx-roots.test.ts` (4 tests); npm test 136 files 
 1100 tests; build 144.39 kB JS; browser check of the live table in both the demo
 and the x² − 7x + 7 state; gate 1100 passed, coldMs 62, no console errors, no axe
 findings.
+
+## Pass 145 — A12: 400 % zoom reflow measured, and the stylesheet invariants pinned
+
+A2 was the pass priority; it was already fixed by pass 121, so it was re-verified
+in a real browser rather than rebuilt. From the root, `Shift+Enter` on the
+quadratic fixture lands on `num` (depth 4) in one press, focus stays on
+`#expression`, and no fixture or shortcut changed.
+
+The useful gap was A12, which still read NOTRUN. Measured in headless Chromium
+against the built document at a 320 x 256 CSS-px layout viewport (1280 x 1024 at
+400 %, the WCAG 1.4.10 condition):
+
+- six states -- idle, deep cursor, help dialog, value field, graph panel, jump
+  menu: `document.scrollWidth === innerWidth === 320`, no element reached past
+  the viewport, no `overflow: hidden` element clipped content (the only
+  `scrollWidth > clientWidth` reports were the 1 px visually-hidden spans);
+- all 79 focusable controls tabbed at 320 x 256: none off-screen, none covered
+  by another element (WCAG 2.2 2.4.11 Focus Not Obscured) -- the sheet has no
+  sticky or fixed chrome except the dialogs themselves;
+- the help dialog scrolls internally (scrollHeight 7881 / client 222) and both
+  Close and the last of 34 rows stay reachable; the jump menu likewise
+  (463 / 222);
+- only the label-wrapped radios measure under 24 px, and their labels are the
+  real target (already covered by `tests/review-128-target-size.test.ts`).
+
+`tests/review-145-reflow-400.test.ts` (3 tests) pins what keeps that true: no
+`width` / `min-width` / `flex-basis` above 320 px anywhere in the sheet, the
+`field-row` / `playback` / `button-row` rows still stack at the 30rem
+breakpoint, and the pass-123 value-field reset (`flex: 0 0 auto`) survives.
+
+Verified: npm test 138 files / 1107 tests (3 of them new); build 144.40 kB JS /
+46.28 kB gzip, 17.00 kB CSS / 4.13 kB gzip; gate 1107 passed with coldMs 64,
+desktop 0, narrow 0, visibleEditing 0, nav true, no page errors and no axe
+findings. The gate needed `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` exported in
+this sandbox -- without it `/control/gate.mjs` cannot find a browser and the run
+dies at launch, which is an environment problem, not a product failure.
+
+Not measured: real browser zoom in a non-headless browser, and any screen-reader
+behaviour. Next priority: A20 (offline reload with the service worker) or A9.
