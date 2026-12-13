@@ -296,14 +296,40 @@ export const DEMO_MAX_DEPTH = 4;
 
 export function validateDepthBound(tree: StaveTree, maxDepth: number = DEMO_MAX_DEPTH): ValidationReport {
   const issues: ValidationIssue[] = [];
+  // Pass 186: the ancestor walk below ran once per node with a fresh cycle set,
+  // so cost grew with nodes x depth. A restored document is untrusted input -
+  // localStorage accepts any depth - and a measured 1200-level chain spent
+  // ~150 ms per keypress inside this loop alone (CDP profile of three
+  // ArrowLeft presses: 457 ms self time), which made the editor unusable.
+  // Distances are memoised instead, so a chain is walked once in total.
+  // A walk that stops because it re-entered a node on its own path is a cycle,
+  // not a root, so nothing on that path is memoised: cyclic documents keep
+  // reporting exactly the depths they reported before this change.
+  const depthOf = new Map<string, number>();
   for (const id of Object.keys(tree.nodes).sort()) {
-    let depth = 0;
-    let current: string | undefined = tree.nodes[id]?.parent ?? undefined;
     const seen = new Set<string>([id]);
+    const chain: string[] = [];
+    let depth = 0;
+    let resolved = false;
+    let current: string | undefined = tree.nodes[id]?.parent ?? undefined;
     while (current !== undefined && !seen.has(current)) {
+      const known = depthOf.get(current);
+      if (known !== undefined) {
+        depth += 1 + known;
+        resolved = true;
+        break;
+      }
       seen.add(current);
+      chain.push(current);
       depth += 1;
       current = tree.nodes[current]?.parent ?? undefined;
+    }
+    if (current === undefined) resolved = true;
+    if (resolved) {
+      depthOf.set(id, depth);
+      chain.forEach((ancestor, index) => {
+        depthOf.set(ancestor, depth - (index + 1));
+      });
     }
     if (depth > maxDepth) {
       issues.push({
