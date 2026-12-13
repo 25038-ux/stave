@@ -651,3 +651,41 @@ dies at launch, which is an environment problem, not a product failure.
 
 Not measured: real browser zoom in a non-headless browser, and any screen-reader
 behaviour. Next priority: A20 (offline reload with the service worker) or A9.
+
+## Pass 151 — redo returns the cursor to the edit it redoes
+
+Priority: authoring and learning — a complete edit of the quadratic, including
+undo/redo and structural mistakes.
+
+Reproduced defect (before the change, pure reducer on the shipped quadratic):
+edit the numerator 5 -> 7, move term 6 earlier, insert a `+` at the end of the
+left row, then U three times and Y three times. The redo announcements read
+`Redone: changed term 5 to 7. term 6. depth 2, inside row.` — the second undo
+had restored the *older* edit's pre-edit cursor, and the redo snapshot stored
+`state.cursor` at the moment U was pressed, so redo landed wherever the last
+undo left the author. After redoing the coefficient the next value commit
+(`F`, type, Enter) edited term 6 instead of the numerator: the quadratic lost a
+constant instead of gaining a coefficient, and the speech line named the wrong
+node.
+
+Change: `EditSnapshot` gains an optional `afterCursorId` (the cursor an edit
+leaves behind); every edit-producing action passes it, `undo` stores it as the
+redo target, and `redo` stores its own target for the following undo, so U/Y
+keep toggling one edit. Snapshots without the field (older, hand-built) still
+redo to the old cursor. Structural-mistake recovery is unchanged and now points
+at the node the cursor is actually on (E jumps to the restored operator).
+
+Verified: `tests/review-151-redo-cursor.test.ts` (5 tests) drives the complete
+session through `shortcutForEvent` + `reduce`, asserts each redo's cursor and
+sentence name the same node, that the next commit edits the redone coefficient,
+U/Y toggle on one node after navigating away, that legacy snapshots still redo,
+and that the redone dangling-operator warning keeps its recovery cue. Full run:
+141 files / 1128 tests passing; `npm run build` succeeds (148.02 kB JS /
+47.28 kB gzip, 17.20 kB CSS / 4.17 kB gzip); gate: coldMs 65, desktop 0,
+narrow 0, visibleEditing 0, nav true, no page errors, no external requests, no
+axe findings. Not measured: real screen-reader delivery of the redo sentence,
+and a keyboard-only authoring run in a non-headless browser (A13 stays PARTIAL).
+
+Next priority: A20 (offline reload with the service worker). Follow-up idea:
+the same `afterCursorId` now lets a future pass offer a "redo all" that walks
+the rest of the branch and reports the last node it rebuilt.

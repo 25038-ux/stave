@@ -357,12 +357,14 @@ function remember(
   state: AppState,
   label: string,
   context: Pick<EditSnapshot, "pack" | "settings"> = {},
+  afterCursorId: string = state.cursor.nodeId,
 ): Pick<AppState, "history" | "future"> {
   return {
     history: pushEdit(state.history, {
       tree: state.tree,
       cursorId: state.cursor.nodeId,
       label,
+      afterCursorId,
       ...context,
     }),
     // A new edit replaces the undone branch it was made on, exactly as in a
@@ -572,7 +574,12 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
             ...state,
             tree: wrapped,
             cursor,
-            ...remember(state, `wrapped ${nodeLabel(selected)} in ${inserted ? nodeLabel(inserted) : action.kind}`),
+            ...remember(
+              state,
+              `wrapped ${nodeLabel(selected)} in ${inserted ? nodeLabel(inserted) : action.kind}`,
+              {},
+              cursor.nodeId,
+            ),
           },
           text,
           wrapId,
@@ -605,7 +612,12 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           ...state,
           tree,
           cursor,
-          ...remember(state, `inserted ${inserted ? nodeLabel(inserted) : action.kind}`),
+          ...remember(
+            state,
+            `inserted ${inserted ? nodeLabel(inserted) : action.kind}`,
+            {},
+            cursor.nodeId,
+          ),
         },
         text,
         id,
@@ -641,7 +653,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const cursor = focusNode(tree, parentId);
       const detail = descendants > 0 ? ` and ${descendants} nested node${descendants === 1 ? "" : "s"}` : "";
       return transition(
-        { ...state, tree, cursor, ...remember(state, `removed ${label}`) },
+        { ...state, tree, cursor, ...remember(state, `removed ${label}`, {}, cursor.nodeId) },
         `Removed ${label}${detail}. Press U to undo. ${describeCursor(tree, cursor, state.settings.register)}`,
         node.id,
         null,
@@ -731,7 +743,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       const cursor = focusNode(tree, node.id);
       const place = action.direction === "earlier" ? "before" : "after";
       return transition(
-        { ...state, tree, cursor, ...remember(state, `moved ${label} ${action.direction}`) },
+        { ...state, tree, cursor, ...remember(state, `moved ${label} ${action.direction}`, {}, cursor.nodeId) },
         `Moved ${before} ${place} ${other}. Press U to undo. ${describeCursor(tree, cursor, state.settings.register)}`,
         node.id,
         hapticClassFor(tree, node.id),
@@ -798,6 +810,8 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
             trimmed
               ? `changed ${nodeLabel(node)} to ${echoValue(trimmed)}`
               : `cleared the value of ${nodeLabel(node)}`,
+            {},
+            cursor.nodeId,
           ),
         },
         text,
@@ -857,10 +871,12 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           pack: action.pack ?? state.pack,
           // Whole-document replacement (the Reset button) is the most
           // destructive action, so it is undoable like any other edit.
-          ...remember(state, "the document was replaced", {
-            pack: state.pack,
-            settings: state.settings,
-          }),
+          ...remember(
+            state,
+            "the document was replaced",
+            { pack: state.pack, settings: state.settings },
+            cursor.nodeId,
+          ),
         },
         `${notice}${describeCursor(action.tree, cursor, settings.register)} Press U to undo.`,
         cursor.nodeId,
@@ -894,8 +910,14 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // edit does not, so a pack switch between U and Y survives the redo.
       const future = pushEdit(state.future, {
         tree: state.tree,
-        cursorId: state.cursor.nodeId,
+        // Redo must land where the edit landed, not where this undo happened to
+        // leave the cursor: after two undos `state.cursor` is the pre-edit
+        // position of the *earlier* edit (Pass 151).
+        cursorId: entry.afterCursorId ?? state.cursor.nodeId,
         label: entry.label,
+        // The state Y replaces is the pre-edit one, so a following U returns
+        // the author to the place they undid from.
+        afterCursorId: state.cursor.nodeId,
         ...(entry.pack === undefined
           ? {}
           : { pack: state.pack, settings: state.settings }),
@@ -943,6 +965,8 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         tree: state.tree,
         cursorId: state.cursor.nodeId,
         label: entry.label,
+        // U after Y returns to the redo target, so U/Y keep toggling one edit.
+        afterCursorId: cursor.nodeId,
         ...(entry.pack === undefined
           ? {}
           : { pack: state.pack, settings: state.settings }),
@@ -976,10 +1000,12 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
             tree,
             cursor,
             pack: "mech",
-            ...remember(state, "loaded the mechanics example", {
-              pack: state.pack,
-              settings: state.settings,
-            }),
+            ...remember(
+              state,
+              "loaded the mechanics example",
+              { pack: state.pack, settings: state.settings },
+              cursor.nodeId,
+            ),
           },
           text,
           cursor.nodeId,
@@ -996,10 +1022,12 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           tree,
           cursor,
           pack: "chem",
-          ...remember(state, "loaded the chemistry example", {
-            pack: state.pack,
-            settings: state.settings,
-          }),
+          ...remember(
+            state,
+            "loaded the chemistry example",
+            { pack: state.pack, settings: state.settings },
+            cursor.nodeId,
+          ),
         },
         text,
         cursor.nodeId,
@@ -1022,10 +1050,12 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           tree,
           cursor,
           pack,
-          ...remember(state, "started a new equation", {
-            pack: state.pack,
-            settings: state.settings,
-          }),
+          ...remember(
+            state,
+            "started a new equation",
+            { pack: state.pack, settings: state.settings },
+            cursor.nodeId,
+          ),
         },
         text,
         cursor.nodeId,
@@ -1041,7 +1071,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         state.settings.register,
       )}`;
       return transition(
-        { ...state, tree, cursor, pack: "algebra", ...remember(state, "reset the document") },
+        { ...state, tree, cursor, pack: "algebra", ...remember(state, "reset the document", {}, cursor.nodeId) },
         text,
         cursor.nodeId,
         null,

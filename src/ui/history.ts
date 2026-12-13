@@ -22,6 +22,15 @@ export type EditSnapshot = {
   tree: StaveTree;
   /** Cursor position before the edit, so undo returns the author to their place. */
   cursorId: string;
+  /**
+   * Cursor position the edit left behind (Pass 151). Redo used to reuse the
+   * cursor that was current when U was pressed, which is only the post-edit
+   * cursor for a single undo: after two undos the second future entry carried
+   * the cursor restored by the first, so redoing "changed term 5 to 7" put the
+   * cursor on term 6 and the next value commit edited the wrong node. Optional
+   * because older/hand-built snapshots predate the field.
+   */
+  afterCursorId?: string;
   /** Past-tense, author-facing phrase, e.g. "removed term 5". */
   label: string;
   /**
