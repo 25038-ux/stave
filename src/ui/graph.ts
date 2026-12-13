@@ -40,8 +40,14 @@ export function coordinateRows(
   const discriminant = coeffs.b * coeffs.b - 4 * coeffs.a * coeffs.c;
   if (coeffs.a !== 0 && discriminant >= 0) {
     const root = Math.sqrt(discriminant);
-    const left = (-coeffs.b - root) / (2 * coeffs.a);
-    const right = (-coeffs.b + root) / (2 * coeffs.a);
+    const first = (-coeffs.b - root) / (2 * coeffs.a);
+    const second = (-coeffs.b + root) / (2 * coeffs.a);
+    // Dividing by 2a flips the order when a is negative, so sort on x before
+    // naming. Otherwise a downward parabola labels its larger root "Left root",
+    // and the exact table, the S readout and the named-point order all send a
+    // blind author to the wrong side of the vertex.
+    const left = Math.min(first, second);
+    const right = Math.max(first, second);
     // A root is on the x-axis by definition; do not let float noise in the
     // evaluated value (e.g. 1e-16) turn it into a quadrant point.
     rows.push(...labeled("Left root", left, 0));
