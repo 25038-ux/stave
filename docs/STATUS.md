@@ -405,3 +405,44 @@ refused until their exporters read script children.
 - `SUBMISSION.md` test count corrected to 852 tests / 101 files.
 - Limits: module + one-browser evidence only; A9/A12/A20 stay NOTRUN, A18 stays
   PARTIAL (no second window, screen reader or audio device was observed).
+
+## Pass 96 — instructor mirror verified in Chromium; control leak now guarded by invariant
+
+- Reproduced the reported state, not the old report: with `dist/` served on
+  127.0.0.1:4173 and Chromium at `?mirror=1`, the seven student fields
+  (`value-input`, `kind-select`, `scrub`, `export-output`, `pack-select`,
+  `haptics-toggle`, `reduced-motion-toggle`) are **not** visible. Enabled,
+  visible inputs/textareas/selects/contenteditable: **0**. All six
+  `STUDENT_ONLY_SELECTORS` containers report `hidden=true`, `inert=true`,
+  `aria-hidden="true"`, `display:none`, bounding area 0.
+- Kept working, measured in the same run: focus lands on `#mirror-window`
+  (`role="main"`, `tabindex="-1"`); `#mirror-wait` is `role="status"`, visible,
+  and starts with the waiting wording when the mirror opens before the student;
+  it flips to "Live. Receiving the student document…" when the student window
+  opens. Arrow-key moves in the student window reached the mirror cursor line
+  (`changed=true`). The rendered mirror surface has 0 controls, 0 tabindex
+  elements and 1 selection mark. Six Tab presses from the mirror window stayed
+  on `BODY`; none entered student chrome. axe on `?mirror=1`: `[]`. Page
+  errors: `[]`. Mirror reflow at 320 px: horizontal overflow 0.
+- Gap fixed: the old tests named the seven known fields and checked only that
+  they appear before `#mirror-window` in source. A new control added outside
+  `#app` (footer action, toast button) would leak into the mirror and pass.
+  `tests/review-96-mirror-control-coverage.test.ts` (6 tests) parses the
+  shipped `index.html`, asserts every focusable element is inside a guarded
+  container (inclusive of `.skip-link` itself), that `#mirror-window` holds no
+  control, stays exposed and focusable, and that the first-paint CSS
+  `display:none !important` selector set equals `STUDENT_ONLY_SELECTORS`
+  exactly in both directions.
+- Proof the guard is real: injecting `<button id="probe-leak">` between `#app`
+  and the footer failed the new test with `['button#probe-leak']`; the file was
+  restored (diff clean) before the final run.
+- Tests: `npm test` → 103 files / 869 tests pass. `npm run build` OK.
+  Gate (`PLAYWRIGHT_BROWSERS_PATH=/ms-playwright sh /control/gate.sh`) →
+  `coldMs 63`, `desktop 0`, `narrow 0`, `visibleEditing 0`, `nav true`,
+  `errors []`, `external []`, `axe []`.
+- Limits: headless Chromium only; no NVDA/JAWS session, so "announced" means
+  the status node is exposed and populated, not that a screen reader spoke it.
+- Next priority: the mirror republishes the full tree on every change and the
+  student heartbeats every 800 ms; if a session grows past the 13-node demo,
+  measure whether delta publication is needed before adding more per-keystroke
+  work. Re-run the mirror probe after any new top-level control is added.
