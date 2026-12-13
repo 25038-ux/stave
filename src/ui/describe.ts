@@ -7,29 +7,12 @@ import { findNode } from "../core/tree";
 
 /** Plain-language descriptions shared by the UI, the mirror and help text. */
 
-const LABEL_WORDS: Record<Node["kind"], string> = {
-  Row: "row",
-  Term: "term",
-  Op: "operator",
-  Group: "group",
-  Frac: "fraction",
-  Sup: "exponent",
-  Sub: "subscript",
-  Root: "root",
-  Func: "function",
-  Delim: "delimiter",
-  Unit: "unit",
-  Vector: "vector",
-  Greek: "Greek letter",
-  Charge: "charge",
-  Arrow: "arrow",
-  State: "state",
-};
+// The kind-label table now lives in `core/labels.ts` so the validator can name
+// a node without importing from `ui/` (Pass 103). Re-exported here to keep the
+// existing call sites unchanged.
+import { LABEL_WORDS, kindLabel, nodeLabel } from "../core/labels";
 
-export function nodeLabel(node: Node): string {
-  const value = node.value?.trim();
-  return value ? `${LABEL_WORDS[node.kind]} ${value}` : LABEL_WORDS[node.kind];
-}
+export { kindLabel, nodeLabel };
 
 /**
  * Kinds whose children are positional: a child's meaning comes from its index,

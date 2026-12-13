@@ -1,4 +1,5 @@
-import { NODE_KINDS, type PackId, type StaveTree } from "./types";
+import { NODE_KINDS, type Node, type PackId, type StaveTree } from "./types";
+import { nodeLabel } from "./labels";
 import { findNode, validateTreeInvariants } from "./tree";
 import { balanceReaction } from "./reaction";
 
@@ -326,6 +327,87 @@ export function validateFractionOperands(tree: StaveTree): ValidationReport {
   return { ok: true, canSimulate: true, issues };
 }
 
+/**
+ * Pass 103: two operand values that run together with no operation between them.
+ *
+ * Reproduced on the default quadratic: inserting a term beside a numerator put
+ * the new value straight in front of the old one (`\frac{5}{1}` -> `\frac{75}{1}`),
+ * and removing the `+` left a fraction ending in `1` next to a term `6`, which
+ * every exporter emits as `\frac{5}{1}6`. In both cases the document read a
+ * number the author never typed and `validateDocument` reported `issues: []`.
+ *
+ * Detection works on the *surface* of each node rather than on its stored
+ * value, because a fraction has no value of its own yet still ends in a digit
+ * (its denominator). Script children (`Sup`/`Sub`/`Charge`) are excluded
+ * because they render raised or lowered, so `x^{2}` beside `3` is legible
+ * while `1` beside `6` is not.
+ *
+ * The rule is deliberately narrow: only a digit directly followed by another
+ * digit is reported. Implicit multiplication (`2x`, `x(5/1)`) stays silent.
+ * Severity is a warning with a node for `E`: authoring stays open.
+ */
+export function validateOperandRuns(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  const SCRIPT_KINDS: readonly Node["kind"][] = ["Sup", "Sub", "Charge"];
+  const edges = (node: Node, depth = 0): { head: string; tail: string } => {
+    if (depth > 12) return { head: "", tail: "" };
+    const kids = node.children
+      .map((childId) => tree.nodes[childId])
+      .filter((child): child is Node => !!child && !SCRIPT_KINDS.includes(child.kind));
+    const value = node.value?.trim() ?? "";
+    const head = value ? value.slice(0, 1) : kids.length ? edges(kids[0], depth + 1).head : "";
+    const tail = kids.length ? edges(kids[kids.length - 1], depth + 1).tail : value ? value.slice(-1) : "";
+    return { head, tail };
+  };
+  const isDigit = (text: string) => /^\d$/.test(text);
+  const push = (left: Node, right: Node, leftDigit: string, rightDigit: string, separate: string): void => {
+    issues.push({
+      code: "operand-run-on",
+      severity: "warning",
+      nodeId: right.id,
+      meta: { left: left.id, right: right.id, merged: `${leftDigit}${rightDigit}` },
+      message: `${nodeLabel(left)} and ${nodeLabel(right)} touch with no operation between them; the ${leftDigit} and the ${rightDigit} are read and exported as ${leftDigit}${rightDigit}.`,
+      accessibleMessage: `Two values, ${nodeLabel(left)} and ${nodeLabel(right)}, sit directly beside each other with no operation between them, so the ${leftDigit} before and the ${rightDigit} after are read and exported as one run-together number ${leftDigit}${rightDigit}. ${separate} You can keep editing.`,
+    });
+  };
+
+  for (const id of Object.keys(tree.nodes).sort()) {
+    const node = tree.nodes[id];
+    const ownValue = node.value?.trim() ?? "";
+    // Inside one term the node's own value is emitted before its children.
+    if (node.kind === "Term" && /\d$/.test(ownValue)) {
+      const child = node.children
+        .map((childId) => tree.nodes[childId])
+        .find((candidate) => candidate && !SCRIPT_KINDS.includes(candidate.kind));
+      const childHead = child ? edges(child).head : "";
+      if (child && isDigit(childHead)) {
+        push(
+          node,
+          child,
+          ownValue.slice(-1),
+          childHead,
+          "Press U to undo the insertion, or insert a fraction, root or group so the second value has its own slot.",
+        );
+      }
+    }
+    // Siblings are emitted in order, so a digit-ending surface directly before a
+    // digit-starting one has no boundary in the output.
+    if (!["Row", "Group", "Root", "Func"].includes(node.kind)) continue;
+    const children = node.children
+      .map((childId) => tree.nodes[childId])
+      .filter((child): child is Node => !!child);
+    for (let i = 0; i + 1 < children.length; i += 1) {
+      const left = children[i];
+      const right = children[i + 1];
+      const tail = edges(left).tail;
+      const head = edges(right).head;
+      if (right.kind === "Op" || !isDigit(tail) || !isDigit(head)) continue;
+      push(left, right, tail, head, "Press U to undo the removal, or insert an operator between them first.");
+    }
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
 export function validateDocument(tree: StaveTree): ValidationReport {
   const issues: ValidationIssue[] = [];
   const invariants = validateTreeInvariants(tree);
@@ -339,6 +421,7 @@ export function validateDocument(tree: StaveTree): ValidationReport {
     });
   }
   issues.push(...validateFractionOperands(tree).issues);
+  issues.push(...validateOperandRuns(tree).issues);
   issues.push(...validateDepthBound(tree).issues);
   if (usesPack(tree, "chem")) issues.push(...validateChemistry(tree).issues);
   if (usesPack(tree, "chem")) issues.push(...validateReactionBalance(tree).issues);

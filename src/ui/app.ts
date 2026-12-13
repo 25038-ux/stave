@@ -19,7 +19,7 @@ import type { AnnouncementMode, Register } from "../core/speech";
 import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
-import { describeCursor, nodeLabel, operandSlot } from "./describe";
+import { describeCursor, kindLabel, nodeLabel, operandSlot } from "./describe";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
 import { undoGuidance } from "./value-draft";
@@ -119,6 +119,19 @@ export function createAppState(options: CreateAppOptions = {}): AppState {
 
 /** Kinds that accept authored children directly. */
 const DIRECT_CONTAINERS: readonly NodeKind[] = ["Row", "Group", "Root", "Func"];
+
+/**
+ * Kinds that may wrap an operand and still read as that one operand.
+ *
+ * Pass 103: inserting a value kind while a numerator was selected wrapped the
+ * numerator in the new node (`Term 7 { Term 5 }`). Every exporter emits a
+ * term's own value immediately followed by its non-script children, so
+ * `\frac{5}{1}` became `\frac{75}{1}`: the number the author typed and the
+ * number the document held were different, and validation said nothing.
+ * Structural kinds keep their own brackets, radical or argument list, so the
+ * two operands stay apart on screen, in LaTeX, in MathML and in alt text.
+ */
+const WRAPPABLE_KINDS: readonly NodeKind[] = ["Frac", "Root", "Func", "Group"];
 
 /**
  * Positional operand slots that a structural kind needs in order to keep its
@@ -475,6 +488,14 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
             state,
             `This fraction already has a numerator and a denominator. Select the numerator or the denominator, then insert the ${action.kind}. Nothing was inserted.`,
             state.cursor.nodeId,
+            "error",
+          );
+        }
+        if (!WRAPPABLE_KINDS.includes(action.kind)) {
+          return transition(
+            state,
+            `A ${kindLabel(action.kind)} cannot be placed beside the ${slot.slot} ${nodeLabel(selected)}: with no operation between them the two values would export as one run-together number. Change the ${slot.slot}'s value in the value field, or insert a fraction, root, function or group to nest it. Nothing was inserted.`,
+            selected.id,
             "error",
           );
         }
