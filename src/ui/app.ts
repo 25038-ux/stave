@@ -66,7 +66,20 @@ export type AppAction =
   | { type: "set-value"; value: string; nodeId?: string }
   | { type: "set-pack"; pack: PackId }
   | { type: "settings"; patch: Partial<Settings> }
-  | { type: "replace-tree"; tree: StaveTree; cursorId?: string; pack?: PackId; settings?: Settings }
+  | {
+      type: "replace-tree";
+      tree: StaveTree;
+      cursorId?: string;
+      pack?: PackId;
+      settings?: Settings;
+      /**
+       * Pass 109: what the caller did to the document ("Storage cleared and the
+       * quadratic demo restored."). A whole-document swap used to speak only the
+       * cursor sentence, so the Reset button sounded like a plain move and the
+       * instructor mirror never showed that the document had been replaced.
+       */
+      notice?: string;
+    }
   | { type: "new-document"; pack?: PackId }
   | { type: "load-example"; example: "chemistry" | "mechanics" }
   | { type: "undo" }
@@ -699,6 +712,9 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         action.cursorId && findNode(action.tree, action.cursorId)
           ? focusNode(action.tree, action.cursorId)
           : createCursor(action.tree);
+      // A rejected replacement returns above, so a caller-supplied notice can
+      // never describe a swap that did not happen.
+      const notice = action.notice?.trim() ? `${action.notice.trim()} ` : "";
       return transition(
         {
           ...state,
@@ -713,7 +729,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
             settings: state.settings,
           }),
         },
-        `${describeCursor(action.tree, cursor, settings.register)} Press U to undo.`,
+        `${notice}${describeCursor(action.tree, cursor, settings.register)} Press U to undo.`,
         cursor.nodeId,
         hapticClassFor(action.tree, cursor.nodeId),
       );

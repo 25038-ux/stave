@@ -1866,6 +1866,10 @@ function bootStudentWindow(): void {
       pack: fresh.pack,
       settings: fresh.settings,
       cursorId: fresh.cursorId,
+      // Pass 109: the speech line (and therefore the instructor mirror) must
+      // name the reset itself. "row. at the root. Path: row. Press U to undo."
+      // told a listener nothing about the document that just came back.
+      notice: "Storage cleared and the quadratic demo restored.",
     });
     status.textContent = "Storage cleared and the quadratic demo restored. Press U to undo.";
   });
