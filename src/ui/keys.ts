@@ -27,6 +27,7 @@ export type Shortcut =
   | "repeat-announcement"
   | "read-equation"
   | "read-part"
+  | "position"
   | "next-issue"
   | "undo"
   | "redo"
@@ -220,6 +221,10 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "l":
     case "L":
       return "read-part";
+    // Says which child of how many the cursor is, at every level to the root.
+    case "i":
+    case "I":
+      return "position";
     // Jumps the structural cursor to the next node validation complained about.
     case "e":
     case "E":

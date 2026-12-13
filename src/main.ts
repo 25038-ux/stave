@@ -5,6 +5,7 @@ import {
   describeCursor,
   helpRows,
   nodeLabel,
+  positionChain,
   severityCounts,
   validationState,
   validationSummary,
@@ -1556,6 +1557,12 @@ function bootStudentWindow(): void {
         // selected subtree, so the two readings cannot describe different maths.
         const part = readFocusedPart(state.tree, state.cursor, exportOptions());
         announce(part.speech);
+        return;
+      }
+      case "position": {
+        // Position counts come from the tree itself, so a repaired or stale
+        // cursor path cannot report a sibling that is no longer there.
+        announce(positionChain(state.tree, state.cursor));
         return;
       }
       case "toggle-mirror":

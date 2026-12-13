@@ -110,6 +110,66 @@ export function describeCursor(tree: StaveTree, cursor: CursorState, register: R
   return `${speech}. ${position}. Path: ${pathLabel(tree, cursor)}.`;
 }
 
+/**
+ * Where the cursor stands among its siblings at every level, e.g. "child 2 of
+ * 4 in row". The live announcement already says the node kind, depth, parent
+ * and path, but not the two numbers that separate two same-kind operands: the
+ * index and the total. An author could walk Left/Right to count, at the cost of
+ * losing their place. Key I reports the chain instead, on demand, so the
+ * ordinary announcement stays short.
+ */
+const POSITION_SEGMENT_LIMIT = 6;
+
+function childCountLabel(node: Node): string {
+  const count = node.children.length;
+  if (count === 0) return "no children";
+  return `${count} child${count === 1 ? "" : "ren"}`;
+}
+
+export function positionChain(tree: StaveTree, cursor: CursorState): string {
+  const node = findNode(tree, cursor.nodeId);
+  if (!node) return "Cursor lost. Press Home or Tab to return to the document.";
+
+  // Follow parent links, not cursor.path, so a repaired tree with a stale path
+  // still gets an honest answer. The visited set stops a corrupt cycle instead
+  // of hanging the announcement.
+  const chain: Node[] = [node];
+  const seen = new Set<string>([node.id]);
+  let current = node;
+  while (current.parent && !seen.has(current.parent)) {
+    const parent = findNode(tree, current.parent);
+    if (!parent) break;
+    chain.push(parent);
+    seen.add(parent.id);
+    current = parent;
+  }
+
+  const root = chain[chain.length - 1];
+  // Say "the root" rather than repeating the root's label after a child
+  // segment that already named it ("row is child 1 of 3 in row").
+  const rootClause = `the root is a ${LABEL_WORDS[root.kind]} with ${childCountLabel(root)}.`;
+  if (chain.length === 1) {
+    return `Position: ${rootClause.charAt(0).toUpperCase()}${rootClause.slice(1)}`;
+  }
+
+  const segments: string[] = [];
+  for (let i = 0; i < chain.length - 1; i += 1) {
+    const child = chain[i];
+    const parent = chain[i + 1];
+    const index = parent.children.indexOf(child.id);
+    const total = parent.children.length;
+    if (index < 0) continue;
+    segments.push(
+      `${nodeLabelInPlace(tree, child)} is child ${index + 1} of ${total} in ${nodeLabel(parent)}`,
+    );
+  }
+  const shown = segments.slice(0, POSITION_SEGMENT_LIMIT);
+  const hidden = segments.length - shown.length;
+  const head = shown.length > 0 ? `${shown.join("; ")}; ` : "";
+  const bridge = hidden > 0 ? `${hidden} more level${hidden === 1 ? "" : "s"} above; ` : "";
+  return `Position: ${head}${bridge}${rootClause}`;
+}
+
 export function severityCounts(report: ValidationReport): { errors: number; warnings: number } {
   let errors = 0;
   let warnings = 0;
@@ -169,6 +229,7 @@ export function helpRows(): HelpRow[] {
     { keys: "R", action: "Repeat the current node announcement" },
     { keys: "W", action: "Read the whole equation once in reading order, exactly as the alt-text export reads it, then say which node has focus and its depth" },
     { keys: "L", action: "Read just the selected part once, as the alt-text export words that subtree, with explicit boundaries (for example fraction numerator ... over denominator ... end fraction), then name its depth and, for a fraction operand, whether it is the numerator or denominator: one key isolates a nested denominator without replaying the whole document" },
+    { keys: "I", action: "Say where the selected node sits: its child number and how many siblings share that parent, repeated at every level up to the root, so two same-kind operands (for example two terms) can be told apart without walking the tree" },
     { keys: "E", action: "Go to the next validation issue: move the cursor to that node and hear the problem and its path; after the last one it wraps to the first" },
     { keys: "U", action: "Undo the last edit that changed the document (remove, insert, value, reset) and return the cursor to where it was; says so plainly when no earlier edit is left. Y redoes the edit U just took back" },
     { keys: "Y", action: "Redo the edit U just undid, restoring the document, cursor position and its exact exports; a new edit clears what is left to redo, and inserting, removing or changing a value with nothing undone is harmless" },
