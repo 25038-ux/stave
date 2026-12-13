@@ -98,7 +98,12 @@ import {
   quickSymbolSlot,
   shortcutForEvent,
 } from "./ui/keys";
-import { createDisabledFocusRescue, createFocusReturn } from "./ui/focus-return";
+import {
+  createDisabledFocusRescue,
+  createFocusReturn,
+  isTabStop,
+  modalTabTarget,
+} from "./ui/focus-return";
 import { FIND_RESULT_LIMIT, findParts, findResultPath, findSummary } from "./ui/find";
 import {
   OUTLINE_LIMIT,
@@ -2881,6 +2886,41 @@ function bootStudentWindow(): void {
   symbolDialog.addEventListener("close", () => {
     if (symbolReturnFocus) returnSymbolFocus();
   });
+
+  /**
+   * Pass 190: keep Tab inside the open modal.
+   *
+   * Measured in the shipped Chromium build, the browser's own Tab cycle for an
+   * open <dialog> runs through `body` and then the <dialog> element after the
+   * last control. From the picker's query field one Tab landed on `body` — no
+   * visible focus and the next letters were dropped — and the second landed on
+   * the dialog before Close was reached second-to-last. The same two invisible
+   * stops appear in the help, find, jump and outline dialogs (help: help-filter,
+   * body, help-dialog, help-close). Every modal now wraps the cycle over its own
+   * controls, which is also what the ARIA modal pattern expects; the decision
+   * itself lives in focus-return.ts so it can be tested without a browser.
+   */
+  const TAB_STOP_SELECTOR = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  function wrapTabInsideModal(dialog: HTMLDialogElement): void {
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!dialog.open) return;
+      const stops = [...dialog.querySelectorAll<HTMLElement>(TAB_STOP_SELECTOR)].filter((item) =>
+        isTabStop(item),
+      );
+      const next = modalTabTarget({
+        count: stops.length,
+        current: stops.indexOf(document.activeElement as HTMLElement),
+        shift: event.shiftKey === true,
+      });
+      if (next === null) return;
+      event.preventDefault();
+      stops[next].focus();
+    });
+  }
+  for (const dialog of [helpDialog, jumpDialog, findDialog, outlineDialog, symbolDialog]) {
+    wrapTabInsideModal(dialog);
+  }
   symbolInput.addEventListener("input", () => renderPickerOptions(symbolInput.value));
   symbolInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {

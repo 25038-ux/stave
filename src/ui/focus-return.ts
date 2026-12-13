@@ -111,3 +111,62 @@ export function createDisabledFocusRescue(options: {
     },
   };
 }
+
+/**
+ * Pass 190: which control in a modal's own Tab cycle comes next.
+ *
+ * Measured in the shipped Chromium build, a modal `<dialog>` leaves the page
+ * body and the dialog element itself in the browser's Tab cycle. From the
+ * symbol picker's query field one Tab landed on `body` — no visible focus ring,
+ * and the next keystrokes were dropped because no field held focus — then one
+ * more Tab landed on the dialog element, and only the third reached Close. The
+ * same two invisible stops appear in the older help, find, jump and outline
+ * dialogs (help: `help-filter` then `body` then `help-dialog` then
+ * `help-close`). Two presses of silently-lost focus inside a keyboard-only
+ * product is a real failure, so every modal now owns its cycle.
+ *
+ * The decision is separated from the DOM so it can be unit-tested: given how
+ * many tab stops the dialog has and where focus currently is, it returns the
+ * index to move to when the cycle must wrap, or null to let the browser move
+ * focus normally.
+ */
+export function modalTabTarget(options: {
+  /** Number of tab stops inside the dialog. */
+  count: number;
+  /** Index of the focused stop, or -1 when focus is on the dialog or the body. */
+  current: number;
+  shift: boolean;
+}): number | null {
+  const { count, current, shift } = options;
+  // A dialog with no tab stop cannot be wrapped into; leave the browser alone.
+  if (count <= 0) return null;
+  // Focus has slipped onto the body or the dialog element: pull it back to an
+  // end of the cycle rather than burning a press on an invisible stop.
+  if (current < 0) return shift ? count - 1 : 0;
+  if (current >= count) return shift ? count - 1 : 0;
+  if (shift) return current === 0 ? count - 1 : null;
+  return current === count - 1 ? 0 : null;
+}
+
+/** The structural shape of a candidate Tab stop, for `isTabStop`. */
+export interface TabStopLike {
+  disabled?: boolean;
+  tabIndex?: number;
+  hidden?: boolean;
+  getAttribute?: (name: string) => string | null;
+}
+
+/**
+ * True when a control belongs in a modal's Tab cycle. The picker's result rows
+ * are deliberately `tabindex="-1"` `role="option"` buttons so the arrow keys
+ * walk them and Tab does not stop on all of them; this predicate keeps them out
+ * of the wrapped cycle for the same reason, and skips disabled or hidden ones.
+ */
+export function isTabStop(element: TabStopLike | null | undefined): boolean {
+  if (!element) return false;
+  if (element.disabled === true) return false;
+  if (element.hidden === true) return false;
+  if (element.getAttribute?.("aria-hidden") === "true") return false;
+  if (typeof element.tabIndex === "number" && element.tabIndex < 0) return false;
+  return true;
+}
