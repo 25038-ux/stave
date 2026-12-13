@@ -1,8 +1,7 @@
 /*
- * STAVE visual system. Palette is fixed by the build spec:
- * canvas #08090B, ink #F2F4F8, structure #22E0C8, accent #C6F24E,
- * hairlines at 12% ink. No remote fonts or assets. Motion is limited to
- * state changes and is disabled by the reduced-motion preference.
+ * Base controls and the instructor mirror. The student workspace palette is
+ * scoped below. Fonts and assets are local, and the reduced-motion preference
+ * disables state transitions.
  */
 
 :root {
@@ -1402,18 +1401,813 @@ html[data-reduced-motion="true"] *::after {
   }
 }
 
-/*
- * OS high-contrast mode (`forced-colors: active`, e.g. Windows Contrast
- * Themes). The user's palette replaces ours, so every cue expressed only as a
- * background tint or a box-shadow disappears. Measured in Chromium with
- * `forcedColors: "active"` against the pre-change build: the selected node kept
- * `rgba(255, 255, 255, 0.14)` over a forced white Canvas (about 1.07:1) and lost
- * its 2px inset accent ring (`box-shadow: none`); the curve stayed authored
- * teal (about 1.9:1 on the forced white canvas). Re-express those cues with
- * system colour keywords and a real outline, which the forced palette keeps.
- * The normal-mode ring above is untouched; this block is scoped to forced
- * colours only, so the dark palette is unchanged everywhere else.
- */
+
+
+/* Student workspace. The mirror keeps its original dark reading surface. */
+
+html:not([data-mirror="1"]) {
+  --canvas: #f6f5ee;
+  --ink: #101f2c;
+  --ink-dim: #3c5052;
+  --ink-faint: #4d5d5c;
+  --structure: #17655e;
+  --accent: #216c60;
+  --danger: #a63233;
+  --hairline: #d5dbd1;
+  --edge-control: #7a8a83;
+  --panel: #fffdf7;
+  --panel-raised: #eff2e9;
+  --radius: 0.45rem;
+  --gap: clamp(0.9rem, 1.7vw, 1.5rem);
+  --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --mist: #e7efe2;
+  --plot: #102c33;
+  --trace: #7df0cb;
+  --lime: #dbf66f;
+  --gutter: clamp(0.75rem, 2.5vw, 2.75rem);
+  color-scheme: light;
+}
+
+.site-header {
+  max-width: none;
+  padding: 0 var(--gutter);
+  background: #101f2c;
+  color: #f6f5ee;
+  border-bottom: 1px solid #223a42;
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  max-width: 88rem;
+  min-height: 4.25rem;
+  margin-inline: auto;
+}
+
+.brand {
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand h1 {
+  font-size: var(--text-xl);
+  font-weight: 740;
+  letter-spacing: 0.13em;
+}
+
+.brand-mark {
+  display: grid;
+  grid-template-columns: repeat(3, 0.24rem);
+  align-items: end;
+  justify-content: center;
+  gap: 0.18rem;
+  width: 2rem;
+  height: 2rem;
+  padding-bottom: 0.45rem;
+  border: 1px solid #35655c;
+  border-radius: 0.375rem;
+  background: #1a423e;
+}
+
+.brand-mark i {
+  height: 0.52rem;
+  border-radius: 0.2rem;
+  background: #8de1b8;
+}
+
+.brand-mark i:nth-child(2) {
+  height: 0.95rem;
+  background: var(--lime);
+}
+
+.brand-mark i:nth-child(3) {
+  height: 0.72rem;
+}
+
+.tagline,
+.session-note {
+  margin-top: 0;
+  color: #c1d0cd;
+  font-family: var(--sans);
+  font-size: var(--text-sm);
+}
+
+.tagline {
+  padding-left: 1.15rem;
+  border-left: 1px solid #4b5b61;
+}
+
+.session-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.session-note::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--lime);
+}
+
+#help-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.15rem;
+  border-color: #61797b;
+  color: #ecf2eb;
+}
+
+#help-open:hover,
+#help-open:focus-visible {
+  border-color: var(--lime);
+  outline-color: var(--lime);
+}
+
+#help-open kbd {
+  border-color: #61797b;
+  background: #20373d;
+  color: #f6f5ee;
+}
+
+.app {
+  display: block;
+  max-width: 96rem;
+  padding: var(--gap) var(--gutter) 2rem;
+}
+
+.workspace {
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
+  grid-template-rows: auto auto;
+  align-items: start;
+}
+
+.panel-equation {
+  display: contents;
+}
+
+.equation-sheet,
+.equation-tools {
+  min-width: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+}
+
+.equation-sheet {
+  grid-column: 1;
+  grid-row: 1;
+  padding: clamp(0.9rem, 1.5vw, 1.25rem);
+  background: #fffdf5;
+  box-shadow: 0 2px 1px rgba(16, 31, 44, 0.04);
+}
+
+.equation-tools {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: clamp(0.9rem, 1.6vw, 1.25rem);
+  background: #eeefe6;
+}
+
+.panel-graph,
+.panel-export,
+.panel-table {
+  grid-column: 1;
+}
+
+.panel-graph {
+  grid-row: 2;
+}
+
+.sidebar {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.document-tools {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.panel-head {
+  align-items: center;
+}
+
+.equation-sheet h2,
+.panel-graph h2 {
+  font-family: var(--serif);
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+
+.equation-sheet .eyebrow,
+.panel-graph .eyebrow {
+  font-family: var(--mono);
+  font-weight: 650;
+}
+
+.expression {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 7rem;
+  padding: 0.4rem clamp(0.8rem, 2vw, 1.5rem);
+  background: #faf8ec;
+  border-color: #dddacf;
+}
+
+.math-surface {
+  min-width: 0;
+  font-family: "Cambria Math", Cambria, "Times New Roman", serif;
+  font-size: clamp(2.05rem, 4.5vw, 3.55rem);
+  line-height: 1.12;
+}
+
+.math-surface .m-row,
+.math-surface .m-unit,
+.math-surface .m-token {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.math-surface .m-row {
+  gap: 0.18em;
+  align-items: center;
+  padding: 0.08em 0.05em;
+}
+
+.math-surface .m-frac {
+  margin-inline: -0.1em 0;
+  font-size: 0.79em;
+  line-height: 0.98;
+}
+
+.math-surface .m-num,
+.math-surface .m-den {
+  padding: 0.06em 0.22em;
+}
+
+.math-surface .m-sup {
+  position: relative;
+  top: -0.39em;
+  margin-inline-start: -0.04em;
+}
+
+.math-surface .m-sub {
+  position: relative;
+  top: 0.29em;
+}
+
+html:not([data-mirror="1"]) .math-surface .m-node[data-selected="true"] {
+  background: #e4edbd;
+  box-shadow: inset 0 0 0 2px #718524;
+}
+
+.expression-caption {
+  margin-top: 0.75rem;
+  gap: 0.55rem;
+}
+
+.expression-caption .expression-summary {
+  font-family: "Cambria Math", Cambria, "Times New Roman", serif;
+}
+
+.equation-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.6rem;
+}
+
+.equation-footer .expression-caption {
+  margin: 0;
+}
+
+.cursor-line {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.38rem 0.65rem;
+  border-color: #638577;
+  background: var(--mist);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+.inspector-heading {
+  margin-bottom: 0.7rem;
+  font-family: var(--serif);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.editor-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+}
+
+.editor-navigation .button,
+.document-actions .button,
+.validation-actions .button {
+  border-color: transparent;
+  background: transparent;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.editor-navigation .button:hover,
+.document-actions .button:hover,
+.validation-actions .button:hover {
+  background: var(--mist);
+}
+
+.key-legend {
+  gap: 0.25rem 0.6rem;
+  padding: 0.55rem 0;
+  border: 0;
+  border-top: 1px solid #ccd3c8;
+  border-bottom: 1px solid #ccd3c8;
+  border-radius: 0;
+  font-size: var(--text-xs);
+}
+
+.key-legend kbd {
+  min-width: 1.15rem;
+  padding-inline: 0.2rem;
+  background: #f9faf3;
+}
+
+.key-legend-state {
+  color: var(--structure);
+  font-weight: 700;
+}
+
+.value-form label,
+.insert-row label,
+.probe-row label,
+.scrub-row label,
+legend {
+  color: var(--ink);
+  font-weight: 620;
+}
+
+.equation-tools .hint {
+  font-size: var(--text-xs);
+}
+
+.equation-tools .field-row {
+  gap: 0.35rem;
+}
+
+.value-form .field-row input[type="text"] {
+  flex-basis: 4rem;
+}
+
+.equation-tools .button,
+.panel-graph .button {
+  min-height: 2.15rem;
+  padding: 0.32rem 0.65rem;
+  font-size: var(--text-sm);
+}
+
+.insert-row {
+  margin-top: 0.8rem;
+}
+
+#kind-select {
+  max-width: 100%;
+}
+
+#history-hint,
+#value-hint {
+  margin-top: 0.28rem;
+}
+
+.palette-block {
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+}
+
+.palette {
+  gap: 0.32rem;
+}
+
+.palette button {
+  min-height: 2.45rem;
+  padding: 0.2rem 0.4rem;
+  color: var(--ink);
+  background: #f8fbf2;
+  border-color: var(--edge-control);
+}
+
+.palette-slot {
+  border-color: #96a79e;
+}
+
+.palette .token-speech {
+  line-height: 1.15;
+}
+
+html:not([data-mirror="1"]) input[type="text"],
+html:not([data-mirror="1"]) input[type="search"],
+html:not([data-mirror="1"]) select,
+html:not([data-mirror="1"]) select option,
+html:not([data-mirror="1"]) textarea {
+  background: #fffdf7;
+}
+
+html:not([data-mirror="1"]) dialog {
+  background: var(--panel);
+}
+
+html:not([data-mirror="1"]) .button-accent {
+  background: #254d42;
+  border-color: #254d42;
+  color: #fffdf7;
+}
+
+html:not([data-mirror="1"]) .button-accent:hover {
+  background: #1d3c34;
+  border-color: #1d3c34;
+}
+
+html:not([data-mirror="1"]) .button:disabled {
+  border-color: #c6cec4;
+  color: #65736d;
+}
+
+html:not([data-mirror="1"]) .button[aria-pressed="true"],
+html:not([data-mirror="1"]) .button[aria-expanded="true"] {
+  background: #dbe9df;
+  border-color: #477966;
+}
+
+#graph {
+  height: clamp(15rem, 24vw, 20rem);
+  background: var(--plot);
+  border-color: #193b41;
+  border-radius: 0.35rem;
+}
+
+#graph .axis {
+  stroke: #819c9a;
+}
+
+#graph .grid {
+  stroke: #2c4c50;
+}
+
+#graph-path,
+#graph .segment {
+  stroke: var(--trace);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+#graph .named-point {
+  fill: var(--trace);
+}
+
+#graph .marker {
+  fill: var(--plot);
+  stroke: var(--lime);
+  vector-effect: non-scaling-stroke;
+}
+
+#graph .probe-halo,
+#graph .probe-point {
+  fill: var(--lime);
+}
+
+#graph .probe-point,
+#graph .probe-label {
+  stroke: var(--plot);
+}
+
+#graph .probe-label {
+  fill: #fffdf7;
+}
+
+.graph-figure .hint {
+  max-width: none;
+  margin-block: 0.3rem 0;
+  font-size: var(--text-xs);
+}
+
+.graph-figure .hint:empty {
+  display: none;
+}
+
+#graph-summary {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+#graph-pointer-hint {
+  margin-bottom: 0.1rem;
+}
+
+.scrub-row {
+  grid-template-columns: auto minmax(3rem, 1fr);
+  align-items: center;
+  gap: 0 0.8rem;
+  margin-top: 0.55rem;
+  padding: 0.15rem 0.75rem 0.4rem;
+  background: #e8eee5;
+  border-radius: 0.35rem;
+}
+
+.scrub-row input[type="range"] {
+  height: 1.75rem;
+  margin: 0;
+}
+
+.scrub-row output {
+  grid-column: 2;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+.transport {
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.7rem;
+}
+
+.transport .group-label {
+  margin-top: 0;
+  color: var(--ink-dim);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+
+.transport .playback {
+  gap: 0.35rem;
+}
+
+html:not([data-mirror="1"]) #play-button {
+  background: var(--lime);
+  border-color: #809819;
+  color: #162a23;
+}
+
+html:not([data-mirror="1"]) #play-button:hover {
+  background: #e8fc9b;
+  border-color: #506417;
+}
+
+.play-icon {
+  margin-right: 0.2rem;
+  font-size: 0.82em;
+}
+
+.probe-row {
+  grid-template-columns: auto minmax(4rem, 8rem) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.probe-row input[type="text"] {
+  min-height: 2.15rem;
+}
+
+.probe-output {
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+#settings-heading {
+  margin-bottom: 0.9rem;
+}
+
+.sidebar fieldset + fieldset,
+.sidebar .switch-row:first-of-type {
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.sidebar .choice-list {
+  flex-direction: column;
+}
+
+.sidebar .choice-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 0.45rem;
+}
+
+.sidebar .choice-list .hint {
+  grid-column: 2;
+  font-size: var(--text-xs);
+}
+
+.sidebar h2 {
+  font-family: var(--serif);
+  font-size: var(--text-xl);
+  font-weight: 500;
+}
+
+.document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.55rem;
+  margin: 0.85rem 0 0.65rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.document-actions h3,
+.document-actions #balance-readout {
+  flex-basis: 100%;
+}
+
+.document-actions #balance-readout:empty {
+  display: none;
+}
+
+.document-actions .button,
+.validation-actions .button {
+  min-height: 1.8rem;
+  padding: 0.2rem 0.25rem;
+  font-size: var(--text-sm);
+}
+
+.validation-actions {
+  margin-bottom: 0;
+}
+
+.site-footer {
+  max-width: none;
+  padding: 1rem var(--gutter) 1.5rem;
+}
+
+@media (min-width: 70rem) {
+  .panel-graph {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(11.4rem, 14rem);
+    align-items: start;
+    column-gap: 1rem;
+  }
+
+  .panel-graph .panel-head,
+  .graph-tools {
+    grid-column: 1 / -1;
+  }
+
+  .graph-control-rail {
+    display: grid;
+    gap: 0.7rem;
+    grid-column: 2;
+    padding-left: 1rem;
+    border-left: 1px solid var(--hairline);
+  }
+
+  #graph {
+    height: clamp(15rem, 24vw, 19rem);
+  }
+
+  .graph-control-rail .scrub-row {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .graph-control-rail .scrub-row output {
+    grid-column: 1;
+  }
+
+  .graph-control-rail .transport {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+    margin: 0;
+  }
+
+  .transport-points .button {
+    flex: 1 1 5rem;
+    line-height: 1.2;
+  }
+
+  #play-button {
+    min-height: 2.3rem;
+  }
+}
+
+@media (max-width: 62rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .equation-sheet,
+  .equation-tools,
+  .panel-graph,
+  .document-tools,
+  .sidebar {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 43rem) {
+  .masthead {
+    gap: 0.6rem;
+  }
+
+  .tagline {
+    display: none;
+  }
+
+  .transport {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .probe-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .probe-row label,
+  .probe-output {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 30rem) {
+  .session-note {
+    font-size: var(--text-xs);
+  }
+
+  .brand h1 {
+    font-size: var(--text-lg);
+  }
+
+  .brand-mark {
+    width: 1.7rem;
+    height: 1.7rem;
+    padding-bottom: 0.3rem;
+  }
+
+  #help-open {
+    padding: 0.25rem 0.45rem;
+    font-size: var(--text-xs);
+  }
+
+  #help-open kbd {
+    display: none;
+  }
+
+  .equation-sheet .math-surface {
+    font-size: clamp(1.9rem, 9.5vw, 2.8rem);
+  }
+
+  .equation-tools .field-row,
+  .panel-graph .playback {
+    flex-direction: row;
+  }
+
+  .equation-tools .field-row input[type="text"],
+  .equation-tools .field-row select,
+  .equation-tools .field-row .button,
+  .panel-graph .playback .button {
+    width: auto;
+  }
+
+  .value-form .field-row input[type="text"] {
+    flex: 1 1 4rem;
+  }
+
+  #graph {
+    height: clamp(12rem, 56vw, 16rem);
+  }
+
+  .scrub-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scrub-row output {
+    grid-column: 1;
+  }
+}
+
+/* Keep structural selection and plot cues in the system contrast palette. */
 @media (forced-colors: active) {
   /* The active structural node, without relying on a suppressed box-shadow. */
   .math-surface .m-node[data-selected="true"] {
@@ -1422,8 +2216,19 @@ html[data-reduced-motion="true"] *::after {
     outline-offset: 1px;
   }
 
+  .brand-mark i,
+  .session-note::before {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+
+  html:not([data-mirror="1"]) .math-surface .m-node[data-selected="true"] {
+    background: Canvas;
+  }
+
   /* The sonified curve and its three point vocabularies stay distinguishable. */
   #graph {
+    background: Canvas;
     border-color: CanvasText;
   }
 

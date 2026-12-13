@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#08090b" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#101f2c" />
     <meta
       name="description"
       content="STAVE is a keyboard-led notation editor whose structural cursor can be heard, felt and inspected with exact coordinates. Local quadratic demo; no accounts or network."
@@ -71,105 +71,108 @@
     <a class="skip-link" href="#editor">Skip to the equation editor</a>
 
     <header class="site-header">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">▚</span>
-        <h1>STAVE</h1>
+      <div class="masthead">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <h1>STAVE</h1>
+        </div>
+        <p class="tagline">Notation editor</p>
+        <p class="session-note" id="session-note">Local session</p>
+        <button id="help-open" type="button" class="button button-quiet">Keyboard help <kbd>?</kbd></button>
       </div>
-      <p class="tagline">Structure you can hear. Not decoration you have to see.</p>
-      <p class="session-note" id="session-note">
-        Local session. No account, no network, nothing leaves this device.
-      </p>
     </header>
 
     <div class="app" id="app">
       <main id="editor" class="workspace" tabindex="-1">
         <section class="panel panel-equation" aria-labelledby="equation-heading">
-          <div class="panel-head">
-            <h2 id="equation-heading">Equation</h2>
-            <p class="eyebrow" id="equation-status">Quadratic demo</p>
-          </div>
-          <div id="expression" class="expression"></div>
-          <p class="expression-caption">
-            Reads as
-            <span id="expression-summary" class="expression-summary"></span>
-          </p>
-          <p id="cursor-line" class="cursor-line"></p>
-          <p id="key-legend" class="key-legend">
-            <span class="key-legend-title">Keys</span>
-            <span class="key-legend-item"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
-            <span class="key-legend-item"><kbd>Enter</kbd> descend</span>
-            <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
-            <span class="key-legend-item"><kbd>N</kbd> operands</span>
-            <span class="key-legend-item"><kbd>F</kbd> edit value</span>
-            <span class="key-legend-item"><kbd>K</kbd> find part</span>
-            <span class="key-legend-item"><kbd>U</kbd> undo</span>
-            <span class="key-legend-item"><kbd>Del</kbd> remove part</span>
-            <span class="key-legend-item"><kbd>,</kbd><kbd>.</kbd> reorder part</span>
-            <span class="key-legend-item"><kbd>=</kbd><kbd>-</kbd> step value</span>
-            <span class="key-legend-item"><kbd>W</kbd> read</span>
-            <span class="key-legend-item"><kbd>L</kbd> part</span>
-            <span class="key-legend-item"><kbd>D</kbd> changes</span>
-            <span class="key-legend-item"><kbd>V</kbd> register: <span id="register-name" class="key-legend-state">standard</span></span>
-            <span class="key-legend-item"><kbd>?</kbd> all keys</span>
-          </p>
-
-          <form id="value-form" class="value-form" autocomplete="off">
-            <label for="value-input" id="value-label">
-              Selected node value<span id="value-node" class="visually-hidden"></span>
-            </label>
-            <div class="field-row">
-              <input
-                id="value-input"
-                name="value"
-                type="text"
-                inputmode="text"
-                spellcheck="false"
-                aria-labelledby="value-label"
-                aria-describedby="value-hint"
-              />
-              <button type="submit" class="button">Commit value</button>
+          <div class="equation-sheet">
+            <div class="panel-head">
+              <h2 id="equation-heading">Equation</h2>
+              <p class="eyebrow" id="equation-status">Quadratic demo</p>
             </div>
-            <p id="value-hint" class="hint">
-              Enter commits. Single-letter shortcuts such as U pause while this field has
-              focus, because the letters you type are a value. Escape returns to the
-              equation and discards anything you typed but did not commit, so the field
-              always shows what the equation holds. F on the equation moves focus here for
-              the selected part, so a value edit never needs the mouse or a walk to the end
-              of the document.
+            <div id="expression" class="expression"></div>
+            <div class="equation-footer">
+              <p class="expression-caption">
+                Reads as
+                <span id="expression-summary" class="expression-summary"></span>
+              </p>
+              <p id="cursor-line" class="cursor-line"></p>
+            </div>
+          </div>
+          <div class="equation-tools">
+            <h3 class="inspector-heading">Edit equation</h3>
+            <div class="button-row editor-navigation">
+              <button id="find-open" type="button" class="button button-quiet">
+                Find a part (K)
+              </button>
+              <button id="outline-open" type="button" class="button button-quiet">
+                Document outline (O)
+              </button>
+            </div>
+            <form id="value-form" class="value-form" autocomplete="off">
+              <label for="value-input" id="value-label">
+                Selected node value<span id="value-node" class="visually-hidden"></span>
+              </label>
+              <div class="field-row">
+                <input
+                  id="value-input"
+                  name="value"
+                  type="text"
+                  inputmode="text"
+                  spellcheck="false"
+                  aria-labelledby="value-label"
+                  aria-describedby="value-hint"
+                />
+                <button type="submit" class="button">Commit value</button>
+              </div>
+              <p id="value-hint" class="hint">
+                Enter commits. Escape returns to the equation and discards uncommitted text.
+                Letter shortcuts pause while you type. F on the equation moves focus here.
+              </p>
+            </form>
+
+            <div class="insert-row">
+              <label for="kind-select">Insert node</label>
+              <div class="field-row">
+                <select id="kind-select"></select>
+                <button id="insert-button" type="button" class="button">Insert</button>
+                <button id="remove-button" type="button" class="button button-quiet">
+                  Remove selected
+                </button>
+                <button id="undo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
+                  Undo
+                </button>
+                <button id="redo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
+                  Redo
+                </button>
+              </div>
+            </div>
+            <p class="hint" id="history-hint">No edits to undo yet.</p>
+
+            <p id="key-legend" class="key-legend">
+              <span class="key-legend-title">Keys</span>
+              <span class="key-legend-item"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
+              <span class="key-legend-item"><kbd>Enter</kbd> descend</span>
+              <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
+              <span class="key-legend-item"><kbd>N</kbd> operands</span>
+              <span class="key-legend-item"><kbd>F</kbd> edit value</span>
+              <span class="key-legend-item"><kbd>K</kbd> find part</span>
+              <span class="key-legend-item"><kbd>U</kbd> undo</span>
+              <span class="key-legend-item"><kbd>Del</kbd> remove part</span>
+              <span class="key-legend-item"><kbd>,</kbd><kbd>.</kbd> reorder part</span>
+              <span class="key-legend-item"><kbd>=</kbd><kbd>-</kbd> step value</span>
+              <span class="key-legend-item"><kbd>W</kbd> read</span>
+              <span class="key-legend-item"><kbd>L</kbd> part</span>
+              <span class="key-legend-item"><kbd>D</kbd> changes</span>
+              <span class="key-legend-item"><kbd>V</kbd> register: <span id="register-name" class="key-legend-state">standard</span></span>
+              <span class="key-legend-item"><kbd>?</kbd> all keys</span>
             </p>
-          </form>
 
-          <div class="insert-row">
-            <label for="kind-select">Insert node</label>
-            <div class="field-row">
-              <select id="kind-select"></select>
-              <button id="insert-button" type="button" class="button">Insert</button>
-              <button id="remove-button" type="button" class="button button-quiet">
-                Remove selected
-              </button>
-              <button id="undo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
-                Undo
-              </button>
-              <button id="redo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
-                Redo
-              </button>
+            <div class="palette-block">
+              <h3 id="palette-heading">Lexicon selector</h3>
+              <p class="hint" id="palette-hint"></p>
+              <div id="palette" class="palette" role="group" aria-labelledby="palette-heading"></div>
             </div>
-          </div>
-          <p class="hint" id="history-hint">No edits to undo yet.</p>
-
-          <div class="button-row">
-            <button id="find-open" type="button" class="button button-quiet">
-              Find a part (K)
-            </button>
-            <button id="outline-open" type="button" class="button button-quiet">
-              Document outline (O)
-            </button>
-          </div>
-
-          <div class="palette-block">
-            <h3 id="palette-heading">Lexicon selector</h3>
-            <p class="hint" id="palette-hint"></p>
-            <div id="palette" class="palette" role="group" aria-labelledby="palette-heading"></div>
           </div>
         </section>
 
@@ -182,6 +185,7 @@
             <svg
               id="graph"
               viewBox="0 0 600 340"
+              preserveAspectRatio="none"
               role="img"
               aria-labelledby="graph-title graph-desc"
             >
@@ -198,292 +202,297 @@
             <p id="graph-change" class="hint" aria-live="off"></p>
             <figcaption id="graph-caption" class="hint"></figcaption>
             <p id="graph-pointer-hint" class="hint">
-              Click or tap the curve to hear the sample under the pointer; the scrub slider
-              below steps one sample at a time from there.
+              Click or tap the curve to hear the sample under the pointer. Use the slider to step through samples.
             </p>
           </figure>
 
           <!--
-            Pass 99 grouping. The trace slider is the graph's own keyboard
-            control, so it sits directly under the figure instead of below ten
-            buttons (measured before: 334 px at 1280, 724 px at 320, ten Tab
-            stops from the figure). Named points follow it because both answer
-            "where on this curve", then the sound and speech actions, and the
-            Piecewise loader last: it replaces the document, so it is not an
-            audio action and no longer sits inside the sound group.
+            Keep scrub first in the focus order, beside the plot on wide screens
+            and below it on narrow screens. Named points precede sound and speech.
           -->
-          <div class="scrub-row">
-            <label for="scrub">Scrub graph points</label>
-            <input id="scrub" type="range" min="0" max="60" value="0" step="1" />
-            <output id="scrub-output" for="scrub">point 1</output>
-          </div>
-
-          <p class="group-label" id="points-group-label">Named points</p>
-          <div class="playback" role="group" aria-labelledby="points-group-label">
-            <button id="named-prev-button" type="button" class="button">
-              Previous named point
-            </button>
-            <button id="named-next-button" type="button" class="button">
-              Next named point
-            </button>
-          </div>
-
-          <p class="group-label" id="sound-group-label">Sound and speech</p>
-          <div class="playback" role="group" aria-labelledby="sound-group-label">
-            <button id="play-button" type="button" class="button button-accent">
-              Play sweep
-            </button>
-            <button
-              id="zero-sweep-button"
-              type="button"
-              class="button"
-              title="Same samples as Play sweep, anchored on y = 0"
-            >
-              Zero-line sweep
-            </button>
-            <button id="stop-button" type="button" class="button">Stop</button>
-            <button id="coords-button" type="button" class="button">Speak coordinates</button>
-            <button id="summary-button" type="button" class="button">Describe graph</button>
-            <button
-              id="graph-change-button"
-              type="button"
-              class="button"
-              title="What moved since the last check (D)"
-            >
-              What changed
-            </button>
-            <button id="vertex-cue-button" type="button" class="button">Vertex cue</button>
-          </div>
-
-          <p class="group-label" id="example-group-label">Example curve</p>
-          <div class="playback" role="group" aria-labelledby="example-group-label">
-            <button
-              id="piecewise-button"
-              type="button"
-              class="button"
-              aria-pressed="false"
-            >
-              Piecewise example
-            </button>
-          </div>
-
-          <form id="probe-form" class="probe-row" autocomplete="off">
-            <label for="probe-x">Value at x</label>
-            <input
-              id="probe-x"
-              name="probe-x"
-              type="text"
-              inputmode="decimal"
-              size="8"
-              aria-describedby="probe-hint"
-            />
-            <button type="submit" class="button">Evaluate</button>
-            <p id="probe-output" class="probe-output" aria-live="off">
-              Enter any x to hear y from this same curve.
-            </p>
-          </form>
-          <p class="hint" id="probe-hint">
-            Type an x and press Enter. This reads the plotted curve only: it never edits the
-            equation, and it names the x-axis side or quadrant so the answer has a place.
-          </p>
-        </section>
-
-        <section
-          class="panel panel-export"
-          id="export-panel"
-          aria-labelledby="export-heading"
-          tabindex="-1"
-        >
-          <div class="panel-head">
-            <h2 id="export-heading">Export</h2>
-            <p class="eyebrow">Handoff, not a screenshot</p>
-          </div>
-          <p class="hint" id="export-hint">
-            Native MathML, LaTeX and linearised alt text come from the same tree. Export the whole
-            document or only the part under the cursor. The text is read-only; copy it into your
-            professor's document. Nothing leaves this device.
-          </p>
-          <div role="radiogroup" aria-label="Export scope">
-            <div class="switch-row">
-              <input id="export-scope-document" type="radio" name="export-scope" value="document" checked />
-              <label for="export-scope-document">Whole document</label>
+          <div class="graph-control-rail">
+            <div class="scrub-row">
+              <label for="scrub">Scrub graph points</label>
+              <input id="scrub" type="range" min="0" max="60" value="0" step="1" />
+              <output id="scrub-output" for="scrub">point 1</output>
             </div>
-            <div class="switch-row">
-              <input id="export-scope-part" type="radio" name="export-scope" value="part" />
-              <label for="export-scope-part">Focused part only</label>
+
+            <div class="transport">
+              <div class="transport-points">
+                <p class="group-label" id="points-group-label">Named points</p>
+                <div class="playback" role="group" aria-labelledby="points-group-label">
+                  <button id="named-prev-button" type="button" class="button">
+                    Previous named point
+                  </button>
+                  <button id="named-next-button" type="button" class="button">
+                    Next named point
+                  </button>
+                </div>
+              </div>
+
+              <div class="transport-sound">
+                <p class="group-label" id="sound-group-label">Sound and speech</p>
+                <div class="playback" role="group" aria-labelledby="sound-group-label">
+                  <button id="play-button" type="button" class="button button-accent">
+                    <span class="play-icon" aria-hidden="true">▶</span> Play sweep
+                  </button>
+                  <button
+                    id="zero-sweep-button"
+                    type="button"
+                    class="button"
+                    title="Same samples as Play sweep, anchored on y = 0"
+                  >
+                    Zero-line sweep
+                  </button>
+                  <button id="stop-button" type="button" class="button">Stop</button>
+                  <button id="coords-button" type="button" class="button">Speak coordinates</button>
+                  <button id="summary-button" type="button" class="button">Describe graph</button>
+                  <button
+                    id="graph-change-button"
+                    type="button"
+                    class="button"
+                    title="What moved since the last check (D)"
+                  >
+                    What changed
+                  </button>
+                  <button id="vertex-cue-button" type="button" class="button">Vertex cue</button>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="button-row" role="group" aria-label="Export formats">
-            <button id="export-mathml-button" type="button" class="button">MathML</button>
-            <button id="export-latex-button" type="button" class="button">LaTeX</button>
-            <button id="export-alt-button" type="button" class="button">Alt text</button>
-            <button id="export-copy-button" type="button" class="button button-accent">Copy</button>
-          </div>
-          <label class="visually-hidden" for="export-output">Exported notation text, read only</label>
-          <textarea
-            id="export-output"
-            class="export-output"
-            readonly
-            spellcheck="false"
-            rows="7"
-            aria-describedby="export-hint"
-          ></textarea>
-          <p id="export-status" class="status" aria-live="off">Alt text export ready.</p>
-        </section>
+          <div class="graph-tools">
+            <p class="group-label" id="example-group-label">Example curve</p>
+            <div class="playback" role="group" aria-labelledby="example-group-label">
+              <button
+                id="piecewise-button"
+                type="button"
+                class="button"
+                aria-pressed="false"
+              >
+                Piecewise example
+              </button>
+            </div>
 
-        <section
-          class="panel panel-table"
-          id="coordinate-table"
-          aria-labelledby="table-heading"
-          tabindex="-1"
-        >
-          <div class="panel-head">
-            <h2 id="table-heading">Exact coordinates</h2>
-            <p class="eyebrow">Exact, or ≈ rounded</p>
-          </div>
-          <div class="table-scroll">
-            <table>
-              <caption id="table-caption">
-                Exact coordinates for the current quadratic. Whole numbers and short
-                decimals are exact; values marked ≈ are rounded to three decimals.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Point</th>
-                  <th scope="col">x</th>
-                  <th scope="col">y</th>
-                  <th scope="col"><span class="visually-hidden">Speak</span></th>
-                </tr>
-              </thead>
-              <tbody id="coordinate-body"></tbody>
-            </table>
-          </div>
-        </section>
-      </main>
-
-      <aside class="sidebar" aria-label="Reading preferences and instructor mirror">
-        <section class="panel" id="settings-panel" tabindex="-1" aria-labelledby="settings-heading">
-          <h2 id="settings-heading">Reading and feedback</h2>
-
-          <fieldset>
-            <legend>Announcement mode</legend>
-            <div id="speech-modes" class="choice-list"></div>
-            <p class="hint">
-              One channel speaks at a time. Instrument uses browser speech; screen reader
-              uses a single polite live region; off stays silent.
-            </p>
-          </fieldset>
-
-          <fieldset>
-            <legend>Speech register</legend>
-            <div id="registers" class="choice-list choice-inline"></div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Speech speed</legend>
-            <label class="visually-hidden" for="speech-speed">Speech speed</label>
-            <div class="speed-row">
+            <form id="probe-form" class="probe-row" autocomplete="off">
+              <label for="probe-x">Value at x</label>
               <input
-                id="speech-speed"
-                type="range"
-                min="0.6"
-                max="1.8"
-                step="0.1"
-                value="1"
-                aria-describedby="speech-speed-hint"
+                id="probe-x"
+                name="probe-x"
+                type="text"
+                inputmode="decimal"
+                size="8"
+                aria-describedby="probe-hint"
               />
-              <output id="speech-speed-value" for="speech-speed">normal</output>
-            </div>
-            <p class="hint" id="speech-speed-hint">
-              Scales every spoken line. Each register keeps its own wording and default
-              speed; change the multiplier to read faster or slower.
+              <button type="submit" class="button">Evaluate</button>
+              <p id="probe-output" class="probe-output" aria-live="off">
+                Enter any x to hear y from this same curve.
+              </p>
+            </form>
+            <p class="hint" id="probe-hint">
+              Type an x and press Enter. This reads the plotted curve only: it never edits the
+              equation, and it names the x-axis side or quadrant so the answer has a place.
             </p>
-          </fieldset>
-
-          <fieldset>
-            <legend>Lexicon pack</legend>
-            <label class="visually-hidden" for="pack-select">Lexicon pack</label>
-            <select id="pack-select"></select>
-            <p class="hint" id="pack-hint"></p>
-          </fieldset>
-
-          <div class="switch-row">
-            <input id="haptics-toggle" type="checkbox" />
-            <label for="haptics-toggle">Haptic cues (visible fallback always shown)</label>
-          </div>
-          <div class="switch-row">
-            <input id="reduced-motion-toggle" type="checkbox" />
-            <label for="reduced-motion-toggle">Reduced motion</label>
-          </div>
-
-          <p id="haptic-chip" class="haptic-chip" aria-hidden="true">no structural cue</p>
-          <p class="hint" id="haptic-support"></p>
-
-          <button id="new-button" type="button" class="button button-quiet">
-            New empty equation
-          </button>
-          <button id="chemistry-example-button" type="button" class="button button-quiet">
-            Load chemistry example
-          </button>
-          <button id="mechanics-example-button" type="button" class="button button-quiet">
-            Load mechanics example
-          </button>
-          <button id="balance-cue-button" type="button" class="button button-quiet">
-            Hear atom counts (B)
-          </button>
-          <p id="balance-readout" class="hint" aria-live="off"></p>
-          <button id="reset-button" type="button" class="button button-quiet">
-            Reset quadratic demo
-          </button>
-          <p id="status" class="status" aria-live="off"></p>
-          <p id="validation" class="status" aria-live="off"></p>
-          <button id="validation-speak" type="button" class="button button-quiet">
-            Speak validation status
-          </button>
-          <button id="issue-next-button" type="button" class="button button-quiet">
-            Go to next issue
-          </button>
-        </section>
-
-        <section class="panel mirror-panel" id="mirror-section" tabindex="-1" aria-labelledby="mirror-heading">
-          <div class="panel-head">
-            <h2 id="mirror-heading">Instructor mirror</h2>
-            <span id="mirror-badge" class="badge">local</span>
-          </div>
-          <p class="hint">
-            A second window renders this document read-only over BroadcastChannel. It never
-            writes back and never uses the network.
-          </p>
-          <div class="button-row">
-            <button id="mirror-open" type="button" class="button">Open mirror window</button>
-            <button id="mirror-show" type="button" class="button button-quiet" aria-expanded="false" aria-controls="mirror-panel">
-              Show preview
-            </button>
-          </div>
-          <div id="mirror-panel" class="mirror-inline" hidden>
-            <p class="eyebrow" id="mirror-headline">Student document</p>
-            <p id="mirror-speech-line" class="mirror-speech"></p>
-            <dl class="mirror-facts">
-              <div><dt>Cursor</dt><dd id="mirror-cursor">—</dd></div>
-              <div><dt>Haptic class</dt><dd id="mirror-haptic">—</dd></div>
-              <div><dt>Validation</dt><dd id="mirror-issues">—</dd></div>
-              <div><dt>Pack</dt><dd id="mirror-pack">—</dd></div>
-              <div><dt>Register</dt><dd id="mirror-register">—</dd></div>
-              <div><dt>Nodes</dt><dd id="mirror-nodes">—</dd></div>
-            </dl>
-            <div id="mirror-surface" class="mirror-surface"></div>
           </div>
         </section>
-      </aside>
+
+        <div class="document-tools">
+          <section
+            class="panel panel-export"
+            id="export-panel"
+            aria-labelledby="export-heading"
+            tabindex="-1"
+          >
+            <div class="panel-head">
+              <h2 id="export-heading">Export</h2>
+            </div>
+            <p class="hint" id="export-hint">
+              Native MathML, LaTeX and linearised alt text come from the same tree. Export the whole
+              document or only the part under the cursor. The text is read-only; copy it into your
+              professor's document. Nothing leaves this device.
+            </p>
+            <div role="radiogroup" aria-label="Export scope">
+              <div class="switch-row">
+                <input id="export-scope-document" type="radio" name="export-scope" value="document" checked />
+                <label for="export-scope-document">Whole document</label>
+              </div>
+              <div class="switch-row">
+                <input id="export-scope-part" type="radio" name="export-scope" value="part" />
+                <label for="export-scope-part">Focused part only</label>
+              </div>
+            </div>
+            <div class="button-row" role="group" aria-label="Export formats">
+              <button id="export-mathml-button" type="button" class="button">MathML</button>
+              <button id="export-latex-button" type="button" class="button">LaTeX</button>
+              <button id="export-alt-button" type="button" class="button">Alt text</button>
+              <button id="export-copy-button" type="button" class="button button-accent">Copy</button>
+            </div>
+            <label class="visually-hidden" for="export-output">Exported notation text, read only</label>
+            <textarea
+              id="export-output"
+              class="export-output"
+              readonly
+              spellcheck="false"
+              rows="7"
+              aria-describedby="export-hint"
+            ></textarea>
+            <p id="export-status" class="status" aria-live="off">Alt text export ready.</p>
+          </section>
+
+          <section
+            class="panel panel-table"
+            id="coordinate-table"
+            aria-labelledby="table-heading"
+            tabindex="-1"
+          >
+            <div class="panel-head">
+              <h2 id="table-heading">Exact coordinates</h2>
+              <p class="eyebrow">Exact, or ≈ rounded</p>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <caption id="table-caption">
+                  Exact coordinates for the current quadratic. Whole numbers and short
+                  decimals are exact; values marked ≈ are rounded to three decimals.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Point</th>
+                    <th scope="col">x</th>
+                    <th scope="col">y</th>
+                    <th scope="col"><span class="visually-hidden">Speak</span></th>
+                  </tr>
+                </thead>
+                <tbody id="coordinate-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <aside class="sidebar" aria-label="Reading preferences and instructor mirror">
+          <section class="panel" id="settings-panel" tabindex="-1" aria-labelledby="settings-heading">
+            <h2 id="settings-heading">Reading and feedback</h2>
+
+            <fieldset>
+              <legend>Announcement mode</legend>
+              <div id="speech-modes" class="choice-list"></div>
+              <p class="hint">
+                One channel speaks at a time. Instrument uses browser speech; screen reader
+                uses a single polite live region; off stays silent.
+              </p>
+            </fieldset>
+
+            <fieldset>
+              <legend>Speech register</legend>
+              <div id="registers" class="choice-list choice-inline"></div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Speech speed</legend>
+              <label class="visually-hidden" for="speech-speed">Speech speed</label>
+              <div class="speed-row">
+                <input
+                  id="speech-speed"
+                  type="range"
+                  min="0.6"
+                  max="1.8"
+                  step="0.1"
+                  value="1"
+                  aria-describedby="speech-speed-hint"
+                />
+                <output id="speech-speed-value" for="speech-speed">normal</output>
+              </div>
+              <p class="hint" id="speech-speed-hint">
+                Scales every spoken line. Each register keeps its own wording and default
+                speed; change the multiplier to read faster or slower.
+              </p>
+            </fieldset>
+
+            <fieldset>
+              <legend>Lexicon pack</legend>
+              <label class="visually-hidden" for="pack-select">Lexicon pack</label>
+              <select id="pack-select"></select>
+              <p class="hint" id="pack-hint"></p>
+            </fieldset>
+
+            <div class="switch-row">
+              <input id="haptics-toggle" type="checkbox" />
+              <label for="haptics-toggle">Haptic cues (visible fallback always shown)</label>
+            </div>
+            <div class="switch-row">
+              <input id="reduced-motion-toggle" type="checkbox" />
+              <label for="reduced-motion-toggle">Reduced motion</label>
+            </div>
+
+            <p id="haptic-chip" class="haptic-chip" aria-hidden="true">no structural cue</p>
+            <p class="hint" id="haptic-support"></p>
+
+            <div class="document-actions" role="group" aria-labelledby="document-actions-heading">
+              <h3 id="document-actions-heading">Document actions</h3>
+              <button id="new-button" type="button" class="button button-quiet">
+                New empty equation
+              </button>
+              <button id="chemistry-example-button" type="button" class="button button-quiet">
+                Load chemistry example
+              </button>
+              <button id="mechanics-example-button" type="button" class="button button-quiet">
+                Load mechanics example
+              </button>
+              <button id="balance-cue-button" type="button" class="button button-quiet">
+                Hear atom counts (B)
+              </button>
+              <p id="balance-readout" class="hint" aria-live="off"></p>
+              <button id="reset-button" type="button" class="button button-quiet">
+                Reset quadratic demo
+              </button>
+            </div>
+            <p id="status" class="status" aria-live="off"></p>
+            <p id="validation" class="status" aria-live="off"></p>
+            <div class="button-row validation-actions">
+              <button id="validation-speak" type="button" class="button button-quiet">
+                Speak validation status
+              </button>
+              <button id="issue-next-button" type="button" class="button button-quiet">
+                Go to next issue
+              </button>
+            </div>
+          </section>
+
+          <section class="panel mirror-panel" id="mirror-section" tabindex="-1" aria-labelledby="mirror-heading">
+            <div class="panel-head">
+              <h2 id="mirror-heading">Instructor mirror</h2>
+              <span id="mirror-badge" class="badge">local</span>
+            </div>
+            <p class="hint">
+              A second window renders this document read-only over BroadcastChannel. It never
+              writes back and never uses the network.
+            </p>
+            <div class="button-row">
+              <button id="mirror-open" type="button" class="button">Open mirror window</button>
+              <button id="mirror-show" type="button" class="button button-quiet" aria-expanded="false" aria-controls="mirror-panel">
+                Show preview
+              </button>
+            </div>
+            <div id="mirror-panel" class="mirror-inline" hidden>
+              <p class="eyebrow" id="mirror-headline">Student document</p>
+              <p id="mirror-speech-line" class="mirror-speech"></p>
+              <dl class="mirror-facts">
+                <div><dt>Cursor</dt><dd id="mirror-cursor">—</dd></div>
+                <div><dt>Haptic class</dt><dd id="mirror-haptic">—</dd></div>
+                <div><dt>Validation</dt><dd id="mirror-issues">—</dd></div>
+                <div><dt>Pack</dt><dd id="mirror-pack">—</dd></div>
+                <div><dt>Register</dt><dd id="mirror-register">—</dd></div>
+                <div><dt>Nodes</dt><dd id="mirror-nodes">—</dd></div>
+              </dl>
+              <div id="mirror-surface" class="mirror-surface"></div>
+            </div>
+          </section>
+        </aside>
+      </main>
     </div>
 
     <footer class="site-footer">
       <p>
-        Quadratic demo: y = x² − 5x + 6, built with TypeScript and native DOM/SVG.
-        Behaviour is verified with automated tests; no screen-reader or user study results
-        are claimed here.
+        STAVE runs on this device without an account or network connection.
       </p>
-      <button id="help-open" type="button" class="button button-quiet">Keyboard help (?)</button>
     </footer>
 
     <section
@@ -606,3 +615,4 @@
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
+
