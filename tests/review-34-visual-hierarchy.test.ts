@@ -154,3 +154,35 @@ describe("scrub target is large enough to hit", () => {
     expect(Number(height![1]) * 16).toBeGreaterThanOrEqual(24);
   });
 });
+
+describe("changing readouts hold their space", () => {
+  // The speed readout sits in an `auto` grid column beside the range track, so
+  // any width the reserved room fails to cover is taken from the track itself:
+  // the slider visibly resized while it was being dragged.
+  const speedInput = /<input\s+id="speech-speed"[\s\S]*?\/>/.exec(html);
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+
+  it("formats the label the way this guard assumes", () => {
+    expect(speedInput, "missing the speech-speed range input").not.toBeNull();
+    // speedLabel() in main.ts: "normal" at the default, otherwise "N.N times".
+    expect(main).toMatch(/return speed === SPEECH_SPEED\.default \? "normal" : `\$\{speed\.toFixed\(1\)\} times`/);
+  });
+
+  it("reserves at least the widest label in the speed readout", () => {
+    const attrs = speedInput![0];
+    const min = Number(/\bmin="([\d.]+)"/.exec(attrs)![1]);
+    const max = Number(/\bmax="([\d.]+)"/.exec(attrs)![1]);
+    const widest = Math.max("normal".length, `${max.toFixed(1)} times`.length);
+    expect(widest).toBeGreaterThan(`${min.toFixed(1)} times`.length - 1);
+
+    const body = rule(".speed-row output");
+    const reserved = /min-width:\s*([\d.]+)ch/.exec(body);
+    expect(reserved, "speed readout needs a ch reserve").not.toBeNull();
+    expect(Number(reserved![1])).toBeGreaterThanOrEqual(widest);
+  });
+
+  it("uses tabular figures so stepping digits do not reflow", () => {
+    expect(rule(".speed-row output")).toMatch(/font-variant-numeric:\s*tabular-nums/);
+    expect(rule(".scrub-row output")).toMatch(/font-variant-numeric:\s*tabular-nums/);
+  });
+});

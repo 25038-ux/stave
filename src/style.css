@@ -816,6 +816,9 @@ select:focus {
 .scrub-row output {
   color: var(--structure);
   font-size: var(--text-base);
+  /* The readout counts "point 1" .. "point 61"; tabular figures keep the
+     number from changing width as it steps. */
+  font-variant-numeric: tabular-nums;
 }
 
 /* Speech speed (pass 56): the same native slider geometry as the scrub, so the
@@ -837,8 +840,14 @@ select:focus {
 .speed-row output {
   color: var(--structure);
   font-size: var(--text-base);
-  /* Reserve room for "1.8 times" so the label does not jostle the slider. */
-  min-width: 5.5ch;
+  /* Pass 142: the widest label is "1.8 times" (9 characters), and even the
+     default "normal" is 6ch. The old 5.5ch reserved less than the resting
+     label, so the `auto` column was sized by content and the slider track
+     jumped ~3ch every time the multiplier changed under the pointer. 9ch holds
+     the track still for every value; tabular figures keep the digits aligned. */
+  min-width: 9ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 /* Read the curve at a typed x (pass 44, F020-1): a reading tool, not an editor. */
