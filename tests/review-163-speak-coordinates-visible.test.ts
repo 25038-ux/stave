@@ -34,17 +34,22 @@ function between(text: string, start: string, end: string): string {
 }
 
 describe("pass 163: a spoken graph line is also a visible one", () => {
-  const helper = between(main, "function announceGraphLine(", "function apply(");
+  // Pass 166 generalised this helper (announceGraphLine -> announceVisible,
+  // with the optional haptic it already forwarded implicitly) so the same rule
+  // could cover the named-point steps and the five read-out commands. The
+  // assertions below are unchanged: one sentence, visible copy plus one speech
+  // call, and every branch of Speak coordinates routed through it.
+  const helper = between(main, "function announceVisible(", "function apply(");
   const speak = between(main, "function speakCurrentPoint(", "function togglePiecewise(");
 
   it("writes the visible status line and speaks the same sentence once", () => {
     expect(helper).toContain("status.textContent = text;");
-    expect(helper).toContain("announce(text);");
+    expect(helper).toContain("announce(text, haptic);");
   });
 
   it("routes every branch of Speak coordinates through that single path", () => {
     // Empty equation, exact named point, sampled point.
-    expect(speak.match(/announceGraphLine\(/g)).toHaveLength(3);
+    expect(speak.match(/announceVisible\(/g)).toHaveLength(3);
     // A bare announce() here would speak while leaving the visible line stale,
     // which is exactly the defect this pass measured.
     expect(speak).not.toMatch(/[^a-zA-Z]announce\(/);

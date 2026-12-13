@@ -897,14 +897,14 @@ function bootStudentWindow(): void {
    */
   function moveNamedPoint(direction: 1 | -1): void {
     if (equationIsEmpty()) {
-      announce("The equation is empty, so this graph has no named points yet.");
+      announceVisible("The equation is empty, so this graph has no named points yet.");
       return;
     }
     const notice = graphFallbackNotice();
     const lead = notice ? `${notice} ` : "";
     const step = stepNamedPoint(graphModel.coordinateRows, namedPointLabel, direction);
     if (!step) {
-      announce("This graph has no named points to step through.");
+      announceVisible("This graph has no named points to step through.");
       return;
     }
     // F018-2: each exact landmark also says what kind of point it is, and an
@@ -914,7 +914,7 @@ function bootStudentWindow(): void {
     const cue = landmarkCue(step.row, graphModel.coefficients);
     const tail = landmarkPhrase(cue);
     if (step.atEdge) {
-      announce(
+      announceVisible(
         direction === 1
           ? `${lead}Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`
           : `${lead}First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
@@ -922,7 +922,7 @@ function bootStudentWindow(): void {
       return;
     }
     parkOnNamedPoint(step.row);
-    announce(
+    announceVisible(
       `${lead}Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
       cue?.haptic ?? "",
     );
@@ -1181,10 +1181,20 @@ function bootStudentWindow(): void {
    * for the demo's 0:36 beat. One sentence, two destinations: `#status` is
    * aria-live="off", so the visible copy adds no second announcement to the
    * single screen-reader channel.
+   *
+   * Pass 166 generalises the rule past the graph. Every command whose whole
+   * result *is* a spoken sentence - the graph lines, the named-point steps and
+   * the five read-out commands (W, L, I, A, R) - writes that sentence here.
+   * Measured against the built bundle before this change, `]`, `[`, W, L, I, A
+   * and R left `#status` on the boot sentence or untouched entirely while the
+   * speech line and the hidden mirror moved on, so a muted machine showed a
+   * marker jump for `]` with no words for the point it reached. Commands that
+   * already own a visible result (dialog opening, cursor moves, edits) keep
+   * their own wording; this helper is for read-outs, not a blanket redirect.
    */
-  function announceGraphLine(text: string): void {
+  function announceVisible(text: string, haptic: "" | Parameters<Presenter["announce"]>[1] = ""): void {
     status.textContent = text;
-    announce(text);
+    announce(text, haptic);
   }
 
   function apply(action: AppAction): void {
@@ -1234,7 +1244,7 @@ function bootStudentWindow(): void {
 
   function speakCurrentPoint(): void {
     if (equationIsEmpty()) {
-      announceGraphLine("The equation is empty, so there is no graph point yet. Insert a term to begin.");
+      announceVisible("The equation is empty, so there is no graph point yet. Insert a term to begin.");
       return;
     }
     const point = currentPoint();
@@ -1248,12 +1258,12 @@ function bootStudentWindow(): void {
     const named = currentNamedPoint();
     if (named) {
       const index = graphModel.coordinateRows.indexOf(named);
-      announceGraphLine(
+      announceVisible(
         `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${named.label}, ${graphPointSpeech(point)}.`,
       );
       return;
     }
-    announceGraphLine(
+    announceVisible(
       `${lead}Selected graph point ${scrubIndex + 1} of ${graphModel.points.length}. ${graphPointSpeech(point)}.${tail}`,
     );
   }
@@ -2201,33 +2211,35 @@ function bootStudentWindow(): void {
         return;
       }
       case "repeat-announcement":
-        announce(
+        // Pass 166: repeating the last line is a read-out, so the visible
+        // transcript repeats with it instead of keeping an older sentence.
+        announceVisible(
           state.speechLine || describeCursor(state.tree, state.cursor, state.settings.register),
           "",
         );
         return;
       case "read-equation": {
         const reading = readWholeEquation(state.tree, state.cursor, exportOptions());
-        announce(reading.speech);
+        announceVisible(reading.speech);
         return;
       }
       case "read-part": {
         // Same tree and pack as W and the export; only the scope shrinks to the
         // selected subtree, so the two readings cannot describe different maths.
         const part = readFocusedPart(state.tree, state.cursor, exportOptions());
-        announce(part.speech);
+        announceVisible(part.speech);
         return;
       }
       case "position": {
         // Position counts come from the tree itself, so a repaired or stale
         // cursor path cannot report a sibling that is no longer there.
-        announce(positionChain(state.tree, state.cursor));
+        announceVisible(positionChain(state.tree, state.cursor));
         return;
       }
       case "surroundings": {
         // Names the neighbours without moving the cursor, so hearing the part
         // on the other side no longer costs a move out and a move back.
-        announce(describeSurroundings(state.tree, state.cursor).speech);
+        announceVisible(describeSurroundings(state.tree, state.cursor).speech);
         return;
       }
       case "toggle-mirror":
