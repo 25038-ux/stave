@@ -64,6 +64,7 @@
             <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
             <span class="key-legend-item"><kbd>N</kbd> operands</span>
             <span class="key-legend-item"><kbd>F</kbd> edit value</span>
+            <span class="key-legend-item"><kbd>K</kbd> find part</span>
             <span class="key-legend-item"><kbd>U</kbd> undo</span>
             <span class="key-legend-item"><kbd>Del</kbd> remove part</span>
             <span class="key-legend-item"><kbd>,</kbd><kbd>.</kbd> reorder part</span>
@@ -115,6 +116,12 @@
                 Redo
               </button>
             </div>
+          </div>
+
+          <div class="button-row">
+            <button id="find-open" type="button" class="button button-quiet">
+              Find a part (K)
+            </button>
           </div>
 
           <div class="palette-block">
@@ -488,6 +495,27 @@
         <li><button type="button" class="button jump-item" data-jump="5"><kbd>5</kbd><span>Reading and feedback</span></button></li>
         <li><button type="button" class="button jump-item" data-jump="6"><kbd>6</kbd><span>Instructor mirror</span></button></li>
       </ol>
+    </dialog>
+
+    <dialog id="find-dialog" aria-labelledby="find-heading" aria-describedby="find-hint">
+      <div class="dialog-head">
+        <h2 id="find-heading">Find a part</h2>
+        <button id="find-close" type="button" class="button button-quiet">Close</button>
+      </div>
+      <p class="hint" id="find-hint">
+        Type part of a value or a part name such as fraction, numerator, exponent or
+        term. Every word must match and capitalisation is ignored. Enter jumps to the
+        first match, Escape closes this list and puts focus back where it was.
+      </p>
+      <div class="help-filter">
+        <label for="find-input">Find a part</label>
+        <input id="find-input" type="search" autocomplete="off" spellcheck="false"
+               aria-describedby="find-hint" />
+      </div>
+      <p class="hint" id="find-status" role="status">
+        Type a value or part name, such as 5, fraction or numerator.
+      </p>
+      <ol class="jump-list" id="find-results"></ol>
     </dialog>
 
     <dialog id="help-dialog" aria-labelledby="help-heading">

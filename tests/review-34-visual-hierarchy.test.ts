@@ -72,6 +72,9 @@ describe("visible keyboard affordance beside the hero", () => {
       // Pass 113: F jumps into the value editor for the selected part; the
       // chip is allowed because the router really returns "edit-value".
       F: "edit-value",
+      // Pass 149: K opens the find-a-part dialog; the chip is allowed because
+      // the router really returns "find-part".
+      K: "find-part",
       U: "undo",
       // Pass 116: Del removes the selected part; the chip prints the physical
       // key label, while the DOM key is "Delete" (below). The router only acts
@@ -113,9 +116,8 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    // 17 chips since Pass 122 added , and . (move part earlier/later), each
-    // mapped above.
-    expect(keys.length).toBe(17);
+    // 18 chips since Pass 149 added K (find a part), each mapped above.
+    expect(keys.length).toBe(18);
     expect(legend).not.toMatch(/aria-live/);
   });
 });

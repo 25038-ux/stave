@@ -83,6 +83,7 @@ import {
   shortcutForEvent,
 } from "./ui/keys";
 import { createDisabledFocusRescue, createFocusReturn } from "./ui/focus-return";
+import { FIND_RESULT_LIMIT, findParts, findResultPath, findSummary } from "./ui/find";
 import { leaveValueField } from "./ui/value-draft";
 import type { Shortcut } from "./ui/keys";
 import {
@@ -114,7 +115,7 @@ import { readWholeEquation } from "./ui/read-all";
 import { readFocusedPart } from "./ui/read-part";
 import { detectHapticSupport } from "./core/haptic";
 import { findNode } from "./core/tree";
-import { traversalOrder } from "./core/cursor";
+import { focusNode, traversalOrder } from "./core/cursor";
 
 /**
  * DOM shell for STAVE. All cognition (tree edits, speech, sonification,
@@ -1644,6 +1645,96 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Feature discovery (Pass 149): find a part by value or plain-language name.
+   * Arrow keys bound access by depth and siblings, so locating "the fraction"
+   * or "the 6" in a long document meant walking the tree and remembering the
+   * path. K opens this list; the query matches only what the reader hears
+   * (value, in-place part name including numerator/denominator, and kind), in
+   * document order. Enter moves the structural cursor to the first match and
+   * the reducer's select announcement names it with its full path. Escape
+   * restores the control focus came from; choosing a result deliberately does
+   * not, because the cursor is the destination.
+   */
+  const findDialog = el<HTMLDialogElement>("find-dialog");
+  const findInput = el<HTMLInputElement>("find-input");
+  const findStatus = el<HTMLElement>("find-status");
+  const findResults = el<HTMLElement>("find-results");
+  const findFocus = createFocusReturn();
+  // A jump is a destination, not a cancellation, so only Escape/Close put
+  // focus back where it came from.
+  let findReturnFocus = true;
+
+  /** Rebuild the result rows for one query; the field keeps focus while typing. */
+  function renderFindResults(query: string): void {
+    const matches = findParts(state.tree, query);
+    const shown = matches.slice(0, FIND_RESULT_LIMIT);
+    findResults.replaceChildren(
+      ...shown.map((node, index) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "button jump-item find-item";
+        item.dataset.nodeId = node.id;
+        const number = document.createElement("kbd");
+        number.textContent = String(index + 1);
+        const path = document.createElement("span");
+        path.className = "find-path";
+        path.textContent = findResultPath(state.tree, node);
+        item.append(number, path);
+        item.addEventListener("click", () => jumpToFoundPart(node.id));
+        return item;
+      }),
+    );
+    findStatus.textContent = findSummary(query, matches.length, shown.length);
+  }
+
+  function showFind(): void {
+    if (!findDialog.open) {
+      // Capture the origin before showModal moves focus into the dialog.
+      findFocus.remember(focusOrigin());
+      findReturnFocus = true;
+      findInput.value = "";
+      renderFindResults("");
+      if (typeof findDialog.showModal === "function") findDialog.showModal();
+      else findDialog.setAttribute("open", "");
+    }
+    findInput.focus({ preventScroll: true });
+    findInput.select();
+  }
+
+  /** Hands focus back to where K was pressed; the equation is the fallback. */
+  function returnFindFocus(): void {
+    const target = findFocus.restore(expression);
+    if (!target) return;
+    if (target === expression) {
+      const node = findNode(state.tree, state.cursor.nodeId);
+      const label = node ? nodeLabel(node) : "the equation";
+      status.textContent = `Find closed. Back at ${label}, depth ${state.cursor.depth}.`;
+    } else {
+      status.textContent = "Find closed. Focus returned to the previous control.";
+    }
+    announce(status.textContent);
+  }
+
+  /** One close path, so every way out restores focus exactly once. */
+  function closeFind(): void {
+    if (typeof findDialog.close === "function") {
+      findDialog.close();
+      return;
+    }
+    findDialog.removeAttribute("open");
+    if (findReturnFocus) returnFindFocus();
+  }
+
+  /** The result row owns the destination; the reducer announces the match. */
+  function jumpToFoundPart(nodeId: string): void {
+    findReturnFocus = false;
+    closeFind();
+    expression.focus({ preventScroll: true });
+    apply({ type: "select", nodeId });
+    expression.scrollIntoView({ block: "nearest" });
+  }
+
+  /**
    * Pass 17: validation said what was wrong but never where. E (and the
    * "Go to next issue" button) land the structural cursor on the node behind
    * the next issue and speak the problem with its path, so revision needs no
@@ -1921,6 +2012,9 @@ function bootStudentWindow(): void {
       case "jump-panel":
         showJump();
         return;
+      case "find-part":
+        showFind();
+        return;
       default:
         return;
     }
@@ -1934,6 +2028,17 @@ function bootStudentWindow(): void {
     // The jump list owns its digits while it is open: 1-6 are destinations,
     // not palette slots, and any other shortcut is ignored so J cannot reopen
     // the dialog or an arrow key move the equation cursor behind it.
+    // The find dialog owns its query while it is open. Letters are text, not
+    // shortcuts, and no structural key may act on the equation behind the
+    // modal; Enter and the arrows are handled by the field and result list.
+    if (findDialog.open) {
+      if (shortcut === "escape") {
+        event.preventDefault();
+        closeFind();
+      }
+      return;
+    }
+
     if (jumpDialog.open) {
       if (shortcut === "escape" || shortcut === "jump-panel") {
         event.preventDefault();
@@ -2109,6 +2214,38 @@ function bootStudentWindow(): void {
   });
   jumpDialog.addEventListener("close", () => {
     if (jumpReturnFocus) returnJumpFocus();
+  });
+  el("find-open").addEventListener("click", showFind);
+  el("find-close").addEventListener("click", closeFind);
+  findDialog.addEventListener("click", (event) => {
+    if (event.target === findDialog) closeFind();
+  });
+  findDialog.addEventListener("close", () => {
+    if (findReturnFocus) returnFindFocus();
+  });
+  findInput.addEventListener("input", () => renderFindResults(findInput.value));
+  findInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const first = findResults.querySelector<HTMLButtonElement>(".find-item");
+      if (first) first.click();
+      else announce(findStatus.textContent ?? "No match. The cursor has not moved.");
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      findResults.querySelector<HTMLButtonElement>(".find-item")?.focus();
+    }
+  });
+  findResults.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = [...findResults.querySelectorAll<HTMLButtonElement>(".find-item")];
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0) return;
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? current + 1 : current - 1;
+    if (next >= 0 && next < items.length) items[next].focus();
+    else findInput.focus();
   });
   for (const item of jumpDialog.querySelectorAll<HTMLButtonElement>(".jump-item")) {
     item.addEventListener("click", () => {

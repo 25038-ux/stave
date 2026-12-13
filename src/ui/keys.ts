@@ -42,6 +42,7 @@ export type Shortcut =
   | "toggle-mirror"
   | "coordinate-table"
   | "jump-panel"
+  | "find-part"
   | "quick-symbol"
   | "go-to-root"
   | "help";
@@ -313,6 +314,13 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "j":
     case "J":
       return "jump-panel";
+    // K searches the document for a part by value or plain-language name, so
+    // access is bounded by the query rather than by the walk from the cursor.
+    // No browser chord uses a bare K, and a text field keeps its own K because
+    // the router refuses named shortcuts there.
+    case "k":
+    case "K":
+      return "find-part";
     case "?":
       return "help";
     // Delete removes the selected part and lands on its parent, like the Remove

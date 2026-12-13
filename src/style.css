@@ -73,6 +73,7 @@ html[data-mirror="1"] #app,
 html[data-mirror="1"] .site-footer,
 html[data-mirror="1"] #help-dialog,
 html[data-mirror="1"] #jump-dialog,
+html[data-mirror="1"] #find-dialog,
 html[data-mirror="1"] #announcer {
   display: none !important;
 }
@@ -1257,6 +1258,16 @@ dialog table {
   gap: 0.75rem;
   width: 100%;
   text-align: left;
+}
+
+/* Find results reuse the jump rows; the list scrolls before the dialog does. */
+#find-results {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.find-item .find-path {
+  color: var(--ink);
 }
 
 .jump-item kbd {
