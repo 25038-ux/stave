@@ -77,7 +77,10 @@ describe("C wiring: offline guarantee", () => {
 describe("C wiring: documented behaviours", () => {
   it("stops sonification on Escape, as the help table promises", () => {
     const escapeCase = main.slice(main.indexOf('case "escape":'), main.indexOf('case "tab":'));
-    expect(escapeCase).toContain("presenter.stop()");
+    // Escape must cancel the in-flight sweep, not just silence the tones, so a
+    // late sweep callback cannot rewrite the status after the user stopped it.
+    expect(escapeCase).toContain("cancelSweep()");
+    expect(escapeCase).not.toContain("presenter.stop()");
     expect(helpRows().some((row) => /escape/i.test(row.keys) && /stop sonification/i.test(row.action))).toBe(true);
   });
 

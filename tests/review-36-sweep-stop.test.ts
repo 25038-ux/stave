@@ -230,4 +230,20 @@ describe("review-36: a stopped sweep cannot rewrite the stop", () => {
     const newDoc = body("startNewDocument", "function handleShortcut");
     expect(newDoc).toContain("cancelSweep()");
   });
+
+  it("Escape cancels the sweep instead of only silencing it", () => {
+    const escapeCase = mainText.slice(
+      mainText.indexOf('case "escape":'),
+      mainText.indexOf('case "tab":'),
+    );
+    // Measured before the fix: starting the sweep then pressing Escape left the
+    // status reading "Sweep finished: 2 of 61 tones started." - the cancelled
+    // sweep's `.then` ran a microtask later because nobody bumped the counter.
+    expect(escapeCase).toContain("cancelSweep()");
+    expect(escapeCase).not.toContain("presenter.stop()");
+    expect(escapeCase).not.toMatch(/^\s*sweepPlaying = false;/m);
+    // The user still hears that the sound stopped, as the help row promises.
+    expect(escapeCase).toContain('status.textContent = "Playback stopped."');
+    expect(escapeCase).toContain('announce("Playback stopped.")');
+  });
 });

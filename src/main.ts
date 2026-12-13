@@ -1451,12 +1451,19 @@ function bootStudentWindow(): void {
         expression.focus({ preventScroll: true });
         apply({ type: "select", nodeId: state.tree.root });
         return;
-      case "escape":
+      case "escape": {
         // The help table promises Escape stops playback as well as leveling up.
-        sweepPlaying = false;
-        void presenter.stop();
+        // Route through cancelSweep so the cancelled sweep's own callbacks
+        // cannot rewrite the status with a "Sweep finished" line afterwards.
+        const wasSweeping = sweepPlaying;
+        cancelSweep();
+        if (wasSweeping) {
+          status.textContent = "Playback stopped.";
+          announce("Playback stopped.");
+        }
         apply({ type: "move", command: "escape" });
         return;
+      }
       case "tab":
         apply({ type: "move", command: "tab" });
         return;
