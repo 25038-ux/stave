@@ -9,6 +9,7 @@ import {
   makeNodeId,
   removeNode,
   validateTreeInvariants,
+  wrapChild,
 } from "../core/tree";
 import { validateDocument } from "../core/validate";
 import type { HapticClass } from "../core/haptic";
@@ -177,7 +178,13 @@ function insertionParent(tree: StaveTree, nodeId: string): string {
 type Scaffold = { tree: StaveTree; focusId: string };
 
 /** Gives structural kinds the minimum children that make them editable. */
-function scaffold(tree: StaveTree, parentId: string, kind: NodeKind, pack: PackId): Scaffold {
+function scaffold(
+  tree: StaveTree,
+  parentId: string,
+  kind: NodeKind,
+  pack: PackId,
+  existing = 0,
+): Scaffold {
   const add = (childKind: NodeKind, value?: string): string => {
     const id = makeNodeId(tree, childKind);
     tree = insertChild(tree, parentId, { id, kind: childKind, pack, ...(value ? { value } : {}) });
@@ -185,6 +192,14 @@ function scaffold(tree: StaveTree, parentId: string, kind: NodeKind, pack: PackI
   };
   switch (kind) {
     case "Frac": {
+      // `existing` counts argument slots the caller already filled (Pass 86:
+      // wrapping an operand in a new fraction fills the numerator with it), so
+      // scaffolding tops the fraction up to two operands instead of appending a
+      // third one the renderer and every exporter would drop.
+      if (existing === 1) {
+        const denominator = add("Term", "1");
+        return { tree, focusId: denominator };
+      }
       const numerator = add("Term", "1");
       add("Term", "1");
       return { tree, focusId: numerator };
@@ -415,6 +430,53 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       }
       const parentId = script && selected ? selected.id : insertionParent(state.tree, state.cursor.nodeId);
       const parent = findNode(state.tree, parentId);
+      // Pass 86: a fraction owns exactly two operand slots. Appending a third
+      // child (what `insertionParent` used to do when a numerator or denominator
+      // was selected) produced a node that `renderNode` — which reads
+      // `const [top, bottom] = children` — and `toMathML`/`toLatex`/alt text all
+      // dropped, so the author saw "5 over 1" while the tree held a new fraction,
+      // validation warned "needs exactly a numerator and a denominator", and the
+      // cursor targeted an element that did not exist. Wrap the selected operand
+      // in its own slot instead: the value is preserved as the inner numerator
+      // and the slot count stays valid.
+      if (parent && parent.kind === "Frac" && parent.children.length >= 2) {
+        const slot = selected ? operandSlot(state.tree, selected.id) : null;
+        if (!selected || selected.parent !== parent.id || !slot) {
+          return transition(
+            state,
+            `This fraction already has a numerator and a denominator. Select the numerator or the denominator, then insert the ${action.kind}. Nothing was inserted.`,
+            state.cursor.nodeId,
+            "error",
+          );
+        }
+        const wrapId = makeNodeId(state.tree, action.kind);
+        const wrapPack = action.pack ?? state.pack;
+        const wrapValue = action.value?.trim();
+        let wrapped = wrapChild(state.tree, selected.id, {
+          id: wrapId,
+          kind: action.kind,
+          pack: wrapPack,
+          ...(wrapValue ? { value: wrapValue } : {}),
+        });
+        const filled = scaffold(wrapped, wrapId, action.kind, wrapPack, 1);
+        wrapped = filled.tree;
+        const cursor = focusNode(wrapped, filled.focusId);
+        const inserted = findNode(wrapped, wrapId);
+        const text = `${inserted ? capitalised(nodeLabel(inserted)) : action.kind} wrapped around the ${slot.slot} ${
+          nodeLabel(selected)
+        }. ${describeCursor(wrapped, cursor, state.settings.register)}`;
+        return transition(
+          {
+            ...state,
+            tree: wrapped,
+            cursor,
+            ...remember(state, `wrapped ${nodeLabel(selected)} in ${inserted ? nodeLabel(inserted) : action.kind}`),
+          },
+          text,
+          wrapId,
+          hapticForNode(action.kind)?.class ?? null,
+        );
+      }
       const id = makeNodeId(state.tree, action.kind);
       const pack = action.pack ?? state.pack;
       const value = action.value?.trim();

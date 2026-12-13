@@ -375,6 +375,15 @@ button {
   padding: 0 0.2em;
 }
 
+.math-surface .m-unplaced {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1em;
+  margin-left: 0.15em;
+  padding-left: 0.15em;
+  border-left: 2px dashed currentColor;
+}
+
 .math-surface .m-bar {
   display: block;
   width: 100%;

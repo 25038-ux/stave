@@ -79,10 +79,24 @@ function renderNode(tree: StaveTree, node: Node, options: MathRenderOptions): HT
       bar.setAttribute("aria-hidden", "true");
       const denominator = document.createElement("span");
       denominator.className = "m-den";
-      const [top, bottom] = children;
+      const [top, bottom, ...unplaced] = children;
       if (top) numerator.append(top);
       if (bottom) denominator.append(bottom);
       el.append(numerator, bar, denominator);
+      // Pass 86: a fraction has two operand slots, so a third child has no
+      // place inside it. Reading only `[top, bottom]` used to drop such a node
+      // from the rendered surface while speech, validation and the cursor still
+      // addressed it — an element that was never drawn could hold
+      // `aria-activedescendant`. Documents already saved in that shape (and any
+      // future shape with an extra operand) now show the surplus beside the
+      // fraction in a marked group instead of vanishing.
+      if (unplaced.length > 0) {
+        const surplus = document.createElement("span");
+        surplus.className = "m-unplaced";
+        surplus.dataset.unplaced = "true";
+        surplus.append(...unplaced);
+        el.append(surplus);
+      }
       break;
     }
     case "Sup":

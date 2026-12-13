@@ -182,6 +182,50 @@ export function reparentNode(tree: StaveTree, id: string, newParentId: string): 
 }
 
 /**
+ * Insert `init` in `childId`'s slot and adopt `childId` as its first child.
+ *
+ * Pass 86: a fraction owns exactly two operand slots. Inserting a structural
+ * node while a numerator or denominator was selected used to *append* to the
+ * fraction, producing a third child that `renderNode` (which reads
+ * `const [top, bottom] = children`), `toMathML`, `toLatex` and the alt-text
+ * exporter all drop: the author saw "5 over 1" while the new fraction lived in
+ * the tree, validation warned "needs exactly a numerator and a denominator",
+ * and the structural cursor sat on a node that was never drawn (its
+ * `aria-activedescendant` target did not exist). Wrapping keeps the slot count
+ * valid *and* keeps the authored value: the selected operand becomes the new
+ * node's first argument. The caller then scaffolds the arguments still missing.
+ */
+export function wrapChild(tree: StaveTree, childId: string, init: NodeInit): StaveTree {
+  const child = findNode(tree, childId);
+  if (!child) throw new Error(`unknown node: ${childId}`);
+  if (child.parent === null) throw new Error(`cannot wrap the root node: ${childId}`);
+  if (findNode(tree, init.id)) throw new Error(`duplicate node id: ${init.id}`);
+  const parentId = child.parent;
+  const parent = tree.nodes[parentId];
+  const wrapper: Node = {
+    id: init.id,
+    kind: init.kind,
+    parent: parentId,
+    children: [child.id],
+    pack: init.pack,
+    ...(init.value === undefined ? {} : { value: init.value }),
+    ...(init.meta === undefined ? {} : { meta: init.meta }),
+  };
+  return {
+    root: tree.root,
+    nodes: {
+      ...tree.nodes,
+      [parentId]: {
+        ...parent,
+        children: parent.children.map((id) => (id === child.id ? wrapper.id : id)),
+      },
+      [wrapper.id]: wrapper,
+      [child.id]: { ...child, parent: wrapper.id },
+    },
+  };
+}
+
+/**
  * Check every structural invariant instead of trusting the stored shape:
  * one root, bidirectional parent/child links, no duplicates, reachability and
  * acyclicity. Returns all typed issues in deterministic id order.
