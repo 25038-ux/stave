@@ -89,6 +89,7 @@ import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech 
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
 import { readWholeEquation } from "./ui/read-all";
+import { readFocusedPart } from "./ui/read-part";
 import { detectHapticSupport } from "./core/haptic";
 import { findNode } from "./core/tree";
 import { traversalOrder } from "./core/cursor";
@@ -1391,6 +1392,13 @@ function bootStudentWindow(): void {
       case "read-equation": {
         const reading = readWholeEquation(state.tree, state.cursor, exportOptions());
         announce(reading.speech);
+        return;
+      }
+      case "read-part": {
+        // Same tree and pack as W and the export; only the scope shrinks to the
+        // selected subtree, so the two readings cannot describe different maths.
+        const part = readFocusedPart(state.tree, state.cursor, exportOptions());
+        announce(part.speech);
         return;
       }
       case "toggle-mirror":

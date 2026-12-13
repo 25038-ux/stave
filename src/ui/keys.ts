@@ -26,6 +26,7 @@ export type Shortcut =
   | "toggle-graph-audio"
   | "repeat-announcement"
   | "read-equation"
+  | "read-part"
   | "next-issue"
   | "undo"
   | "redo"
@@ -210,6 +211,11 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "w":
     case "W":
       return "read-equation";
+    // Reads only the selected subtree, with the same linear boundaries as the
+    // alt-text export: use it to isolate one nested operand in one key.
+    case "l":
+    case "L":
+      return "read-part";
     // Jumps the structural cursor to the next node validation complained about.
     case "e":
     case "E":

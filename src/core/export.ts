@@ -598,6 +598,12 @@ function templateAlt(node: Node, r: Resolved): string | undefined {
 function scriptAlt(tree: StaveTree, node: Node, r: Resolved): string {
   const value = (node.value ?? "").trim();
   if (value !== "") return plain(value);
+  // A Sup/Sub words itself *through* scriptAlt ("superscript ..."), so
+  // recursing into altFor for those two containers would loop. Every other
+  // container must keep its own boundary words: joining a nested fraction's
+  // children read `numerator 1 x` for (1/x), which is the ambiguity this
+  // linear form exists to remove (measured, Pass 50).
+  if (node.kind !== "Sup" && node.kind !== "Sub") return altFor(tree, node, r);
   return childrenOf(tree, node).map((k) => altFor(tree, k, r)).join(" ").replace(/\s+/g, " ").trim();
 }
 
@@ -699,6 +705,27 @@ export function toAltText(tree: StaveTree, options: ExportOptions = {}): string 
   if (text === "") return "";
   text = text.charAt(0).toUpperCase() + text.slice(1);
   return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+/**
+ * Canonical linear reading of one subtree, using the same boundaries as the
+ * whole-document alt text: "fraction numerator ... over denominator ... end
+ * fraction", "open paren ... close paren", "square root of ...".
+ *
+ * Unlike `toAltText` this is a fragment, not a sentence: it is not capitalised
+ * and gets no trailing full stop, because it is embedded after a lead-in. The
+ * wording is shared with the export (`altFor`), so a part reading can never
+ * drift from the alt text of the document that contains it. A missing node id
+ * yields "" rather than inventing content.
+ */
+export function toSubtreeAltText(
+  tree: StaveTree,
+  nodeId: string,
+  options: ExportOptions = {},
+): string {
+  const node = nodeOf(tree, nodeId);
+  if (!node) return "";
+  return altFor(tree, node, resolve(options)).replace(/\s+/g, " ").trim();
 }
 
 export function exportTree(tree: StaveTree, options: ExportOptions = {}): ExportBundle {

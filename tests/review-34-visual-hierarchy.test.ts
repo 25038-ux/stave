@@ -71,6 +71,9 @@ describe("visible keyboard affordance beside the hero", () => {
       N: "previous-operand",
       U: "undo",
       W: "read-equation",
+      // Pass 50: L reads only the selected subtree; the legend chip is allowed
+      // because the handler really performs "read-part" (checked in the loop).
+      L: "read-part",
       // Pass 47 added the "what changed" reading; the chip stays only because
       // D really performs it (verified by the loop below).
       D: "graph-change",
@@ -94,7 +97,7 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    expect(keys.length).toBe(11);
+    expect(keys.length).toBe(12);
     expect(legend).not.toMatch(/aria-live/);
   });
 });

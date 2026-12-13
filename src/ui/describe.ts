@@ -167,6 +167,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Z", action: "Play the zero-line sweep: a reference tone at y = 0, then one tone per sample; lower pitches are below the x-axis and higher pitches are above it" },
     { keys: "R", action: "Repeat the current node announcement" },
     { keys: "W", action: "Read the whole equation once in reading order, exactly as the alt-text export reads it, then say which node has focus and its depth" },
+    { keys: "L", action: "Read just the selected part once, as the alt-text export words that subtree, with explicit boundaries (for example fraction numerator ... over denominator ... end fraction), then name its depth and, for a fraction operand, whether it is the numerator or denominator: one key isolates a nested denominator without replaying the whole document" },
     { keys: "E", action: "Go to the next validation issue: move the cursor to that node and hear the problem and its path; after the last one it wraps to the first" },
     { keys: "U", action: "Undo the last edit that changed the document (remove, insert, value, reset) and return the cursor to where it was; says so plainly when no earlier edit is left. Y redoes the edit U just took back" },
     { keys: "Y", action: "Redo the edit U just undid, restoring the document, cursor position and its exact exports; a new edit clears what is left to redo, and inserting, removing or changing a value with nothing undone is harmless" },
