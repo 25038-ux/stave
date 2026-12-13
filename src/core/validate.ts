@@ -1,5 +1,6 @@
 import { NODE_KINDS, type PackId, type StaveTree } from "./types";
 import { findNode, validateTreeInvariants } from "./tree";
+import { balanceReaction } from "./reaction";
 
 /**
  * Stream A / typed validation. Warnings never block authoring. Structural
@@ -211,6 +212,26 @@ export function validateChemistry(tree: StaveTree): ValidationReport {
   return { ok: true, canSimulate: true, issues };
 }
 
+export function validateReactionBalance(tree: StaveTree): ValidationReport {
+  const issues: ValidationIssue[] = [];
+  const balance = balanceReaction(tree);
+  if (balance && balance.mismatched.length > 0) {
+    const left = balance.left;
+    const right = balance.right;
+    const detail = balance.mismatched
+      .map((symbol) => `${symbol} left ${left[symbol] ?? 0}, right ${right[symbol] ?? 0}`)
+      .join("; ");
+    issues.push({
+      code: "chem-reaction-unbalanced",
+      severity: "warning",
+      message: `Atoms are not balanced: ${detail}.`,
+      accessibleMessage: `This reaction is not balanced. ${detail}. This is a warning; keep editing or export anyway.`,
+      meta: { left, right, elements: balance.mismatched },
+    });
+  }
+  return { ok: true, canSimulate: true, issues };
+}
+
 /** Mechanics units: warn when a declared dimension differs from the expected one. */
 export function validateUnits(tree: StaveTree): ValidationReport {
   const issues: ValidationIssue[] = [];
@@ -320,6 +341,7 @@ export function validateDocument(tree: StaveTree): ValidationReport {
   issues.push(...validateFractionOperands(tree).issues);
   issues.push(...validateDepthBound(tree).issues);
   if (usesPack(tree, "chem")) issues.push(...validateChemistry(tree).issues);
+  if (usesPack(tree, "chem")) issues.push(...validateReactionBalance(tree).issues);
   if (usesPack(tree, "mech")) {
     issues.push(...validateMechanics(tree).issues);
     issues.push(...validateUnits(tree).issues);
