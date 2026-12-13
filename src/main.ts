@@ -76,7 +76,7 @@ import {
   quickSymbolSlot,
   shortcutForEvent,
 } from "./ui/keys";
-import { createFocusReturn } from "./ui/focus-return";
+import { createDisabledFocusRescue, createFocusReturn } from "./ui/focus-return";
 import { leaveValueField } from "./ui/value-draft";
 import type { Shortcut } from "./ui/keys";
 import {
@@ -350,6 +350,13 @@ function bootStudentWindow(): void {
   // The help dialog is modal, so closing it must hand focus back to the reader's
   // last control instead of a fixed footer button (F900-3).
   const helpFocus = createFocusReturn();
+  // Enter on "Undo (1)" empties the history and disables that same button, which
+  // makes Chromium drop focus to <body>. The equation group is the destination:
+  // its ring is visible and the arrows keep working (see focus-return.ts).
+  const buttonFocus = createDisabledFocusRescue({
+    active: focusOrigin,
+    fallback: expression,
+  });
 
   kindSelect.replaceChildren(
     ...INSERTABLE_KINDS.map((kind) => {
@@ -961,6 +968,9 @@ function bootStudentWindow(): void {
     // starts with the words on screen. A replacing `aria-label` ("Value of
     // exponent 2") used to leave "Selected node value" as unassociated text.
     el("value-node").textContent = selected ? ` of ${nodeLabel(selected)}` : "";
+    // Capture before the flags flip: a focused button that switches itself off
+    // cannot keep focus, and dropping it to <body> loses the reader's place.
+    buttonFocus.capture();
     el<HTMLButtonElement>("remove-button").disabled = !selected || selected.parent === null;
     // The button is a discoverable echo of the U key: it is only enabled when a
     // snapshot exists, so it can never promise an undo the reducer would refuse.
@@ -972,6 +982,9 @@ function bootStudentWindow(): void {
     const redoButton = el<HTMLButtonElement>("redo-button");
     redoButton.disabled = state.future.length === 0;
     redoButton.textContent = state.future.length === 0 ? "Redo" : `Redo (${state.future.length})`;
+    if (buttonFocus.settle() === expression) {
+      status.textContent = `${status.textContent} Focus returned to the equation.`.trim();
+    }
 
     packSelect.value = state.pack;
     const pack = PACK_OPTIONS.find((option) => option.value === state.pack);
