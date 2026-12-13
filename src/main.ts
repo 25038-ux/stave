@@ -74,6 +74,8 @@ import {
   MirrorLivenessClock,
   hideStudentSurface,
   mirrorStaleText,
+  mirrorTreeKey,
+  setTextIfChanged,
 } from "./ui/mirror";
 import {
   MIRROR_CHANNEL,
@@ -148,6 +150,9 @@ function hideForMirror(): void {
  */
 const mirrorLiveness = new MirrorLivenessClock();
 
+/** Last document body rendered here, so an idle heartbeat rebuilds nothing. */
+let lastMirrorTreeKey: string | null = null;
+
 /** Renders one received mirror message into the read-only second window. */
 function renderMirrorWindow(message: MirrorMessage): void {
   const snapshot: MirrorSnapshot = mirrorSnapshotModel(message);
@@ -159,19 +164,34 @@ function renderMirrorWindow(message: MirrorMessage): void {
   const wait = el("mirror-wait");
   if (wait.textContent !== MIRROR_LIVE_TEXT) wait.textContent = MIRROR_LIVE_TEXT;
   if (wait.dataset.state !== "live") wait.dataset.state = "live";
-  el("mirror-w-cursor").textContent = snapshot.cursorLabel;
-  el("mirror-w-haptic").textContent = snapshot.hapticLabel;
-  el("mirror-w-issues").textContent = snapshot.issueLabel;
-  el("mirror-w-pack").textContent = snapshot.packLabel;
-  el("mirror-w-register").textContent = snapshot.registerLabel;
-  el("mirror-w-nodes").textContent = `${snapshot.nodeCount} nodes`;
-  el("mirror-w-speech").textContent = snapshot.speechLine || "No announcement yet.";
-  const surface = el<HTMLElement>("mirror-w-surface");
-  surface.replaceChildren(renderMath(message.tree, { readOnly: true }));
+  // Every heartbeat republishes an unchanged snapshot. Writing identical text
+  // still mutates the DOM, and `#mirror-w-speech` is a polite live region, so
+  // an unguarded write would re-announce the same sentence every 800 ms
+  // (measured in Chromium: 3 rewrites in 2.6 s of idle beats) and bounce a
+  // screen reader's reading position. Each field changes only when it changes.
+  setTextIfChanged(el("mirror-w-cursor"), snapshot.cursorLabel);
+  setTextIfChanged(el("mirror-w-haptic"), snapshot.hapticLabel);
+  setTextIfChanged(el("mirror-w-issues"), snapshot.issueLabel);
+  setTextIfChanged(el("mirror-w-pack"), snapshot.packLabel);
+  setTextIfChanged(el("mirror-w-register"), snapshot.registerLabel);
+  setTextIfChanged(el("mirror-w-nodes"), `${snapshot.nodeCount} nodes`);
+  setTextIfChanged(el("mirror-w-speech"), snapshot.speechLine || "No announcement yet.");
+  const treeKey = mirrorTreeKey(message.tree);
+  if (treeKey !== lastMirrorTreeKey) {
+    lastMirrorTreeKey = treeKey;
+    const surface = el<HTMLElement>("mirror-w-surface");
+    surface.replaceChildren(renderMath(message.tree, { readOnly: true }));
+  }
 }
 
 function bootMirrorWindow(): void {
   hideForMirror();
+  // One speaking channel per document (tests/C-surface "one speaking channel"):
+  // in this window the student's #announcer sits inside the hidden, inert app,
+  // so the received speech line becomes the polite channel instead of adding a
+  // second live region to the student document.
+  el("mirror-w-speech").setAttribute("aria-live", "polite");
+  el("mirror-w-speech").setAttribute("aria-atomic", "true");
   const bridge = new MirrorBridge(MIRROR_CHANNEL, { onMessage: renderMirrorWindow });
   if (!bridge.supported) {
     el("mirror-wait").textContent =

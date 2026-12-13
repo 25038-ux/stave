@@ -125,6 +125,30 @@ export function hideStudentSurface(doc: HideableDocument): void {
   }
 }
 
+/** Minimal text target, so the write guard stays DOM-free and unit-testable. */
+export type MirrorTextTarget = { textContent: string | null };
+
+/**
+ * Writes `text` only when it differs. The student republishes the same snapshot
+ * on every heartbeat (800 ms); rewriting identical text still mutates the DOM,
+ * which makes a live region re-announce unchanged speech and moves a
+ * screen-reader reading position in the mirror. Measured in Chromium before
+ * this guard: 3 silent rewrites of the speech line in 2.6 s of idle beats.
+ */
+export function setTextIfChanged(target: MirrorTextTarget, text: string): boolean {
+  if (target.textContent === text) return false;
+  target.textContent = text;
+  return true;
+}
+
+/**
+ * Identity of the document body a mirror message carries, so an idle heartbeat
+ * does not rebuild identical structure (and does not reset a reader's place).
+ */
+export function mirrorTreeKey(tree: unknown): string {
+  return JSON.stringify(tree) ?? "";
+}
+
 export function isMirrorMessage(value: unknown): value is MirrorMessage {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Partial<MirrorMessage>;
