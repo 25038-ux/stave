@@ -174,6 +174,21 @@ export const GRAPH_DEMO_EXPRESSION = formatQuadratic(QUADRATIC_DEMO.coefficients
 export const GRAPH_FALLBACK_NOTICE = `This document is not a quadratic, so the graph shows the published demo ${GRAPH_DEMO_EXPRESSION}, not your equation.`;
 
 /**
+ * Pass 178: the exact-coordinate table is drawn with the demo's rows whenever
+ * the document is not a quadratic, and the caption under the table says so. The
+ * per-row buttons did not: on a mechanics document (`m = 2 kg`) "Speak row" on
+ * the left root announced "Left root: x equals 2, y equals 0" with no mention of
+ * the demo, while "Trace on graph" on the very same row (and the `]` step)
+ * introduced that value with the notice. Same row, two different claims about
+ * whose numbers these are. One pure join keeps them from diverging again: with
+ * no notice the sentence is the row's alone, byte for byte, so quadratic
+ * documents lose nothing.
+ */
+export function rowSpeech(notice: string, speech: string): string {
+  return notice ? `${notice} ${speech}` : speech;
+}
+
+/**
  * Caption pair under the "Equation" heading: the "Reads as" line and the
  * eyebrow status. `buildGraphModel` deliberately falls back to the published
  * demo coefficients for a blank document, so its `expression` is the demo

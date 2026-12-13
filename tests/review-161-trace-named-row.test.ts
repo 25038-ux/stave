@@ -109,7 +109,12 @@ describe("review-161: the trace action shares the named-point position", () => {
     expect(renderer).toContain("const named = namedPointFor(row.label);");
     expect(renderer).toMatch(/if \(named\) \{/);
     // The two actions stay separate: speaking a row must not move the graph.
-    expect(renderer).toContain("button.addEventListener(\"click\", () => announce(row.speech, null));");
+    // Pass 178: the row sentence is now composed with the demo-provenance
+    // notice and routed through the visible read-out, so the old single-line
+    // `announce(row.speech, null)` no longer exists. Its intent — the button
+    // speaks this row's own sentence — is unchanged and pinned below and in
+    // tests/review-178-row-speech-notice.test.ts.
+    expect(renderer).toContain("rowSpeech(graphFallbackNotice(), row.speech)");
 
     const gate = functionBody("namedPointFor");
     expect(gate).toContain("if (piecewiseMode || equationIsEmpty()) return null;");

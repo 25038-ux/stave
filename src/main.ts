@@ -30,6 +30,7 @@ import {
   hapticClassLabel,
   mirrorSnapshotModel,
   projectPoint,
+  rowSpeech,
   seriesPath,
   xAtPlotPixel,
 } from "./ui/view";
@@ -676,7 +677,16 @@ function bootStudentWindow(): void {
         // WCAG 2.5.3: the accessible name must contain the visible label, so
         // "Speak row" starts the name instead of being replaced by it.
         button.setAttribute("aria-label", `Speak row: ${row.speech}`);
-        button.addEventListener("click", () => announce(row.speech, null));
+        // Pass 178: this handler spoke the row alone, so on a mechanics
+        // document it said "Left root: x equals 2, y equals 0" and left the
+        // table's own provenance notice unspoken, contradicting the trace
+        // button beside it. It also wrote nothing visible, which is the pass-163
+        // defect: a read-out has to reach `#status`, or a reader with no voices
+        // gets no answer at all. `announceVisible` keeps one sentence for eye,
+        // ear and live region.
+        button.addEventListener("click", () =>
+          announceVisible(rowSpeech(graphFallbackNotice(), row.speech)),
+        );
         speak.append(button);
         // Pass 161: a row that really is a named point on the plotted curve can
         // also move the graph to itself. The piecewise branch table reuses this
@@ -880,12 +890,14 @@ function bootStudentWindow(): void {
     if (!parked) return;
     const index = graphModel.coordinateRows.indexOf(parked);
     const notice = graphFallbackNotice();
-    const lead = notice ? `${notice} ` : "";
     const cue = landmarkCue(parked, graphModel.coefficients);
     const tail = landmarkPhrase(cue);
     parkOnNamedPoint(parked);
     announce(
-      `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${parked.label}, x equals ${formatExact(parked.x)}, y equals ${formatExact(parked.y)}${tail}.`,
+      rowSpeech(
+        notice,
+        `Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${parked.label}, x equals ${formatExact(parked.x)}, y equals ${formatExact(parked.y)}${tail}.`,
+      ),
       cue?.haptic ?? "",
     );
     if (cue?.earcon) void presenter.play(compileEarcon(cue.earcon));
@@ -902,7 +914,6 @@ function bootStudentWindow(): void {
       return;
     }
     const notice = graphFallbackNotice();
-    const lead = notice ? `${notice} ` : "";
     const step = stepNamedPoint(graphModel.coordinateRows, namedPointLabel, direction);
     if (!step) {
       announceVisible("This graph has no named points to step through.");
@@ -916,15 +927,21 @@ function bootStudentWindow(): void {
     const tail = landmarkPhrase(cue);
     if (step.atEdge) {
       announceVisible(
-        direction === 1
-          ? `${lead}Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`
-          : `${lead}First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+        rowSpeech(
+          notice,
+          direction === 1
+            ? `Last named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`
+            : `First named point: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+        ),
       );
       return;
     }
     parkOnNamedPoint(step.row);
     announceVisible(
-      `${lead}Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+      rowSpeech(
+        notice,
+        `Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
+      ),
       cue?.haptic ?? "",
     );
     if (cue?.earcon) void presenter.play(compileEarcon(cue.earcon));
