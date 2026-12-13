@@ -818,3 +818,31 @@ can still stop the beat and will show as silence.
 Next priority: A20 (offline reload with the service worker). Follow-up: measure
 the mirror's real reconnect after Chrome intensive throttling, if a device that
 reproduces it is available.
+
+## Pass 158 — Document outline (O)
+
+Feature discovery pass. Reviewed the packet-089/088/083 shortlist: F089-2 was a
+duplicate (balance checking already ships via `src/core/reaction.ts` and the B
+key), F088-1 needs timed pointer trials I cannot run or claim, and F083-1 was
+adopted in its own fallback form — a modal keyboard-first outline rather than a
+DAISY XML renderer.
+
+The gap: `W` read the equation linearly, `L` read one subtree, `K` needed a name
+before it could help, and `J` listed panels, so nothing said what parts the
+document contains, how deep each nests, or which part the cursor was on.
+
+`O` now opens `#outline-dialog`: every part in document order (`traversalOrder`,
+the order Tab and the alt-text export use), numbered, with its depth spoken as a
+word and the cursor's part marked (`aria-current`, plus an explicit "current
+part" in the row name). A row's number jumps the structural cursor and closes
+the list; arrow keys walk the rows; Escape, Close or the backdrop return focus to
+where `O` was pressed. Rows are capped at 40 with an explicit "Showing the first
+N in reading order" clause so a truncated list never reads as the whole document.
+
+While the dialog is open it owns digits 1-9 and Escape, so no structural key can
+act on the equation behind it. `#outline-dialog` joined `STUDENT_ONLY_SELECTORS`
+and the `html[data-mirror="1"]` first-paint guard after the existing mirror
+coverage test caught its Close button leaking into the read-only window.
+
+Verified: `npm test` 146 files / 1169 tests (+17, `tests/review-158-document-outline.test.ts`),
+`npm run build` clean. Not measured: screen-reader delivery (A13 remains PARTIAL).

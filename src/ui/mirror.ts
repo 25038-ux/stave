@@ -107,6 +107,7 @@ export const STUDENT_ONLY_SELECTORS = [
   "#help-dialog",
   "#jump-dialog",
   "#find-dialog",
+  "#outline-dialog",
   // The student's polite live region sits outside #app in the shipped markup;
   // leaving it live would put two speaking channels in the read-only window.
   "#announcer",

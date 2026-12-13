@@ -85,6 +85,14 @@ import {
 } from "./ui/keys";
 import { createDisabledFocusRescue, createFocusReturn } from "./ui/focus-return";
 import { FIND_RESULT_LIMIT, findParts, findResultPath, findSummary } from "./ui/find";
+import {
+  OUTLINE_LIMIT,
+  outlineRowName,
+  outlineRows,
+  outlineSummary,
+  outlineTotal,
+  type OutlineRow,
+} from "./ui/outline";
 import { leaveValueField } from "./ui/value-draft";
 import { nudgeValue } from "./ui/nudge";
 import type { Shortcut } from "./ui/keys";
@@ -1742,6 +1750,98 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Feature discovery (Pass 158): a document outline. Find (K) needs a value or
+   * a part name before it can help, and reading the whole equation (W) gives one
+   * linear sentence, so nothing listed the parts themselves, their depth and the
+   * part the cursor was on. O opens this list in document order; a row's number
+   * jumps with one activation, and Escape puts focus back where it came from.
+   */
+  const outlineDialog = el<HTMLDialogElement>("outline-dialog");
+  const outlineList = el<HTMLElement>("outline-list");
+  const outlineStatus = el<HTMLElement>("outline-status");
+  const outlineFocus = createFocusReturn();
+  // A jump is a destination, not a cancellation: only Escape, Close or the
+  // backdrop put focus back where it came from.
+  let outlineReturnFocus = true;
+  let outlineCache: OutlineRow[] = [];
+
+  /** Rebuild the rows from the current document and mark the cursor's part. */
+  function renderOutline(): void {
+    const rows = outlineRows(state.tree, state.cursor, OUTLINE_LIMIT);
+    outlineCache = rows;
+    outlineList.replaceChildren(
+      ...rows.map((row) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "button jump-item outline-item";
+        item.dataset.nodeId = row.nodeId;
+        // Indentation is a visual cue only, so the name spells the depth out.
+        item.setAttribute("aria-label", outlineRowName(row));
+        if (row.current) item.setAttribute("aria-current", "true");
+        const number = document.createElement("kbd");
+        number.textContent = String(row.position);
+        const name = document.createElement("span");
+        name.className = "find-path";
+        name.textContent = `${"\u00a0\u00a0".repeat(row.depth)}${row.label}${
+          row.current ? " ← current" : ""
+        }`;
+        item.append(number, name);
+        item.addEventListener("click", () => jumpToOutlinePart(row.nodeId));
+        // The container is an <ol>: only <li> may sit directly inside it.
+        const li = document.createElement("li");
+        li.append(item);
+        return li;
+      }),
+    );
+    const current = rows.find((row) => row.current) ?? null;
+    outlineStatus.textContent = outlineSummary(outlineTotal(state.tree), rows.length, current);
+  }
+
+  function showOutline(): void {
+    if (!outlineDialog.open) {
+      outlineFocus.remember(focusOrigin());
+      outlineReturnFocus = true;
+      if (typeof outlineDialog.showModal === "function") outlineDialog.showModal();
+      else outlineDialog.setAttribute("open", "");
+    }
+    renderOutline();
+    const first = outlineDialog.querySelector<HTMLButtonElement>(".outline-item");
+    (first ?? el<HTMLElement>("outline-close")).focus({ preventScroll: true });
+  }
+
+  /** Hands focus back to where O was pressed; the equation is the fallback. */
+  function returnOutlineFocus(): void {
+    const target = outlineFocus.restore(expression);
+    if (!target) return;
+    if (target === expression) {
+      const node = findNode(state.tree, state.cursor.nodeId);
+      const label = node ? nodeLabel(node) : "the equation";
+      status.textContent = `Outline closed. Back at ${label}, depth ${state.cursor.depth}.`;
+    } else {
+      status.textContent = "Outline closed. Focus returned to the previous control.";
+    }
+    announce(status.textContent);
+  }
+
+  function closeOutline(): void {
+    if (typeof outlineDialog.close === "function") {
+      outlineDialog.close();
+      return;
+    }
+    outlineDialog.removeAttribute("open");
+    if (outlineReturnFocus) returnOutlineFocus();
+  }
+
+  /** The row owns the destination; the reducer announces the part and path. */
+  function jumpToOutlinePart(nodeId: string): void {
+    outlineReturnFocus = false;
+    closeOutline();
+    expression.focus({ preventScroll: true });
+    apply({ type: "select", nodeId });
+    expression.scrollIntoView({ block: "nearest" });
+  }
+
+  /**
    * Pass 17: validation said what was wrong but never where. E (and the
    * "Go to next issue" button) land the structural cursor on the node behind
    * the next issue and speak the problem with its path, so revision needs no
@@ -2056,6 +2156,9 @@ function bootStudentWindow(): void {
       case "find-part":
         showFind();
         return;
+      case "outline-document":
+        showOutline();
+        return;
       default:
         return;
     }
@@ -2076,6 +2179,23 @@ function bootStudentWindow(): void {
       if (shortcut === "escape") {
         event.preventDefault();
         closeFind();
+      }
+      return;
+    }
+
+    // The outline owns its digits and arrows while it is open: 1-9 are rows to
+    // jump to, not palette slots, and no structural key may act on the equation
+    // behind the modal.
+    if (outlineDialog.open) {
+      if (shortcut === "escape" || shortcut === "outline-document") {
+        event.preventDefault();
+        closeOutline();
+        return;
+      }
+      const slot = quickSymbolSlot(event.key);
+      if (slot !== null && slot <= 9) {
+        event.preventDefault();
+        outlineCache[slot - 1] && jumpToOutlinePart(outlineCache[slot - 1].nodeId);
       }
       return;
     }
@@ -2259,6 +2379,26 @@ function bootStudentWindow(): void {
   });
   jumpDialog.addEventListener("close", () => {
     if (jumpReturnFocus) returnJumpFocus();
+  });
+  el("outline-open").addEventListener("click", showOutline);
+  el("outline-close").addEventListener("click", closeOutline);
+  outlineDialog.addEventListener("click", (event) => {
+    if (event.target === outlineDialog) closeOutline();
+  });
+  outlineDialog.addEventListener("close", () => {
+    if (outlineReturnFocus) returnOutlineFocus();
+  });
+  // Arrow keys walk the rows so a twenty-part document can be surveyed without
+  // leaving the list; the ends wrap into the list rather than out of the modal.
+  outlineList.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const items = [...outlineList.querySelectorAll<HTMLButtonElement>(".outline-item")];
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (current < 0) return;
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? current + 1 : current - 1;
+    if (next >= 0 && next < items.length) items[next].focus();
+    else el<HTMLElement>("outline-close").focus();
   });
   el("find-open").addEventListener("click", showFind);
   el("find-close").addEventListener("click", closeFind);

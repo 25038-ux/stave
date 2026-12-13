@@ -46,6 +46,7 @@ export type Shortcut =
   | "coordinate-table"
   | "jump-panel"
   | "find-part"
+  | "outline-document"
   | "quick-symbol"
   | "go-to-root"
   | "help";
@@ -331,6 +332,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "k":
     case "K":
       return "find-part";
+    // O lists the parts of the document themselves, which K cannot do: a search
+    // needs a value or a name to type, so "what is in this document, how deep,
+    // and which part am I on" had no key at all.
+    case "o":
+    case "O":
+      return "outline-document";
     case "?":
       return "help";
     // Delete removes the selected part and lands on its parent, like the Remove

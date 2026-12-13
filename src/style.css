@@ -74,6 +74,7 @@ html[data-mirror="1"] .site-footer,
 html[data-mirror="1"] #help-dialog,
 html[data-mirror="1"] #jump-dialog,
 html[data-mirror="1"] #find-dialog,
+html[data-mirror="1"] #outline-dialog,
 html[data-mirror="1"] #announcer {
   display: none !important;
 }
@@ -1264,6 +1265,18 @@ dialog table {
 #find-results {
   max-height: 46vh;
   overflow-y: auto;
+}
+
+/* The outline can list dozens of parts; it scrolls inside the dialog. */
+#outline-list {
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+/* The cursor's part keeps a visible marker, not only an accessible one. */
+.outline-item[aria-current="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .find-item .find-path {

@@ -123,6 +123,9 @@
             <button id="find-open" type="button" class="button button-quiet">
               Find a part (K)
             </button>
+            <button id="outline-open" type="button" class="button button-quiet">
+              Document outline (O)
+            </button>
           </div>
 
           <div class="palette-block">
@@ -517,6 +520,24 @@
         Type a value or part name, such as 5, fraction or numerator.
       </p>
       <ol class="jump-list" id="find-results"></ol>
+    </dialog>
+
+    <dialog id="outline-dialog" aria-labelledby="outline-heading" aria-describedby="outline-hint">
+      <div class="dialog-head">
+        <h2 id="outline-heading">Document outline</h2>
+        <button id="outline-close" type="button" class="button button-quiet">Close</button>
+      </div>
+      <p class="hint" id="outline-hint">
+        Every part of the document in reading order, each with its depth and its
+        plain-language name. The row marked current is the part the structural cursor
+        is on. Press a number from 1 to 9, or Tab to a row, then Enter to jump there;
+        Escape closes this list and puts focus back where it was. A row number above
+        nine is reached with Tab.
+      </p>
+      <p class="hint" id="outline-status" role="status">
+        Open the outline to list the parts of this document.
+      </p>
+      <ol class="jump-list" id="outline-list"></ol>
     </dialog>
 
     <dialog id="help-dialog" aria-labelledby="help-heading">
