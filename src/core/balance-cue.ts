@@ -175,6 +175,26 @@ export function balanceCueFor(tree: StaveTree): BalanceCue | null {
   return balance ? compileBalanceCue(balance) : null;
 }
 
+/**
+ * Visible ledger line for a document the parser cannot read as a one-arrow
+ * reaction. Shared with the click path so the two can never disagree.
+ */
+export const BALANCE_CUE_UNREADABLE = "no atom counts · not a one-arrow reaction";
+
+/**
+ * Pass 179: the ledger line for a document, whether or not a cue is sounding.
+ *
+ * The click path used to be the only writer of `#balance-readout`, so after an
+ * edit the line kept the counts of the document B was pressed on. Computing the
+ * sentence from the tree makes the visible tally a function of the current
+ * document instead of a snapshot, and a document that stops being a reaction
+ * says so rather than keeping the last numbers.
+ */
+export function balanceReadoutFor(tree: StaveTree): string {
+  const cue = balanceCueFor(tree);
+  return cue ? cue.readout : BALANCE_CUE_UNREADABLE;
+}
+
 /** Deliberate refusal for documents the parser cannot read as a reaction. */
 export const BALANCE_CUE_REFUSAL =
   "No atom counts to compare: this document is not a one-arrow reaction. Put reactants, an arrow, then products, or load the chemistry example.";

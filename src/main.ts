@@ -120,7 +120,13 @@ import {
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
 import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech } from "./core/sonify";
-import { BALANCE_CUE, BALANCE_CUE_REFUSAL, balanceCueFor } from "./core/balance-cue";
+import {
+  BALANCE_CUE,
+  BALANCE_CUE_REFUSAL,
+  BALANCE_CUE_UNREADABLE,
+  balanceCueFor,
+  balanceReadoutFor,
+} from "./core/balance-cue";
 
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
@@ -337,6 +343,15 @@ function bootStudentWindow(): void {
   let lastHaptic = "";
   /** Last mirror payload actually posted, so one change does not publish twice. */
   let lastMirrorPayload = "";
+  /**
+   * Pass 179: `#balance-readout` was a snapshot written only when B was
+   * pressed. Once the author has asked for the atom counts the ledger stays
+   * mounted and `render()` keeps it true; until then the line stays empty so
+   * discovery is unchanged.
+   */
+  let balanceLedgerShown = false;
+  /** Tree key the sounding atom-count cue was compiled from, or null. */
+  let balanceCueKey: string | null = null;
 
   const announcer = el<HTMLElement>("announcer");
   const status = el<HTMLElement>("status");
@@ -1172,6 +1187,7 @@ function bootStudentWindow(): void {
     const report = reportFor(state);
     el("validation").textContent = validationSummary(report);
     el("validation").dataset.state = validationState(report);
+    refreshBalanceLedger();
     refreshExport();
     el("mirror-badge").textContent = mirror.supported ? "local · channel" : "local preview";
 
@@ -1460,11 +1476,30 @@ function bootStudentWindow(): void {
   }
 
   /**
-   * Pass 47 (reviewed F021-2): reports which named points moved since the last
-   * reading, using the same exact rows the accessible table shows. A sighted
-   * author watches the picture move; this is the equivalent for an author who
-   * cannot, without replaying the whole shape summary.
+   * Pass 179: the visible atom ledger follows the document.
+   *
+   * Measured before this helper (built bundle, Chromium): after `B` on the
+   * chemistry example the line read "H 4 = 4 · O 2 = 2 · balanced"; changing
+   * the product coefficient to H made validation warn "H left 4, right 2; O
+   * left 2, right 1" while the ledger still claimed balance. The line is now
+   * recomputed from `state.tree` on every render. It is never announced:
+   * `#balance-readout` is aria-live="off" and B remains the only spoken cue, so
+   * a keyboard author is not narrated twice.
+   *
+   * A rhythm that is still sounding was compiled from the old counts, so an
+   * edit stops the tones (`presenter.stop()` silences tones only, never the
+   * speech announcement this render belongs to). Cursor moves do not change the
+   * tree key, so walking to another atom does not cut a cue short.
    */
+  function refreshBalanceLedger(): void {
+    if (!balanceLedgerShown) return;
+    el("balance-readout").textContent = balanceReadoutFor(state.tree);
+    if (balanceCueKey !== null && balanceCueKey !== mirrorTreeKey(state.tree)) {
+      balanceCueKey = null;
+      void presenter.stop();
+    }
+  }
+
   /**
    * Pass 101 (F053-1 minimal): hear a reaction's atom counts as pulses.
    *
@@ -1476,11 +1511,16 @@ function bootStudentWindow(): void {
    * low notes for not balanced, and speaks the exact numbers so the rhythm is
    * never the only source of a value. Documents that are not a one-arrow
    * reaction refuse with the same rule validation uses.
+   *
+   * Pass 179: this is now the only writer of the spoken cue; the visible line
+   * is kept current by `refreshBalanceLedger()` instead of being a snapshot.
    */
   function speakBalanceCue(): void {
+    balanceLedgerShown = true;
     const cue = balanceCueFor(state.tree);
     if (!cue) {
-      el("balance-readout").textContent = "no atom counts · not a one-arrow reaction";
+      balanceCueKey = null;
+      el("balance-readout").textContent = BALANCE_CUE_UNREADABLE;
       status.textContent = "No atom counts: not a one-arrow reaction.";
       announce(BALANCE_CUE_REFUSAL);
       return;
@@ -1488,6 +1528,8 @@ function bootStudentWindow(): void {
     el("balance-readout").textContent = cue.readout;
     cancelSweep();
     if (cue.rhythmPlayed) {
+      // Remember the document these pulses describe so an edit can stop them.
+      balanceCueKey = mirrorTreeKey(state.tree);
       void presenter.play(cue.tones);
       status.textContent = `Atom-count cue: ${cue.balanced ? "balanced" : "not balanced"}, ${
         cue.elements.length
@@ -1498,6 +1540,12 @@ function bootStudentWindow(): void {
     announce(cue.speech);
   }
 
+  /**
+   * Pass 47 (reviewed F021-2): reports which named points moved since the last
+   * reading, using the same exact rows the accessible table shows. A sighted
+   * author watches the picture move; this is the equivalent for an author who
+   * cannot, without replaying the whole shape summary.
+   */
   function speakGraphChange(): void {
     if (piecewiseMode) {
       status.textContent = "No quadratic landmarks: piecewise example.";
