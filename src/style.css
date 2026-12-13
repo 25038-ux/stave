@@ -1138,3 +1138,71 @@ html[data-reduced-motion="true"] *::after {
     align-items: flex-start;
   }
 }
+
+/*
+ * OS high-contrast mode (`forced-colors: active`, e.g. Windows Contrast
+ * Themes). The user's palette replaces ours, so every cue expressed only as a
+ * background tint or a box-shadow disappears. Measured in Chromium with
+ * `forcedColors: "active"` against the pre-change build: the selected node kept
+ * `rgba(255, 255, 255, 0.14)` over a forced white Canvas (about 1.07:1) and lost
+ * its 2px inset accent ring (`box-shadow: none`); the curve stayed authored
+ * teal (about 1.9:1 on the forced white canvas). Re-express those cues with
+ * system colour keywords and a real outline, which the forced palette keeps.
+ * The normal-mode ring above is untouched; this block is scoped to forced
+ * colours only, so the dark palette is unchanged everywhere else.
+ */
+@media (forced-colors: active) {
+  /* The active structural node, without relying on a suppressed box-shadow. */
+  .math-surface .m-node[data-selected="true"] {
+    background: Canvas;
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  /* The sonified curve and its three point vocabularies stay distinguishable. */
+  #graph {
+    border-color: CanvasText;
+  }
+
+  #graph .axis {
+    stroke: CanvasText;
+  }
+
+  #graph .grid {
+    stroke: GrayText;
+  }
+
+  #graph-path {
+    stroke: CanvasText;
+  }
+
+  #graph .named-point {
+    fill: CanvasText;
+  }
+
+  #graph .marker {
+    fill: Canvas;
+    stroke: Highlight;
+  }
+
+  #graph .probe-point {
+    fill: Highlight;
+    stroke: Canvas;
+  }
+
+  #graph .probe-halo {
+    fill: CanvasText;
+    opacity: 0.3;
+  }
+
+  #graph .probe-label {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+
+  /* The visible haptic chip is the fallback when vibration is unavailable. */
+  .haptic-chip[data-active="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}

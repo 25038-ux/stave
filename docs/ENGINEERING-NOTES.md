@@ -45,3 +45,13 @@ Audit scope: the pasted STAVE v1.0 spec, checked 2026-12-11 against the official
 - Walker & Mauney, *Universal Design of Auditory Graphs*: https://sonify.psych.gatech.edu/publications/pdfs/2010TACCESS-WalkerMauney.pdf (mapping differences and user-dependent scaling)
 
 
+
+## Forced colours (pass 68)
+
+`box-shadow` is suppressed in forced-colors mode and background tints collapse,
+so structural cues must be carried by `outline`/`border` plus system colour
+keywords. Measured before: selected node 14% white over white Canvas (~1.07:1),
+curve teal on white (~1.9:1). After: `outline: 3px solid Highlight` (~6.2:1 in
+the emulated palette), `#graph-path { stroke: CanvasText }`. Keep the normal-mode
+ring: it is tighter than an outline and does not crowd nested fractions. Test:
+`tests/review-68-forced-colors.test.ts`.

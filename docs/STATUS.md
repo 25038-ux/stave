@@ -263,3 +263,29 @@ logic is unit-tested.
   `npm test` → 79 files / 710 tests; `npm run build` OK (108.36 kB JS / 34.96 kB gzip).
 - NOTRUN: browser gate (no Chromium in this sandbox); no DOM or layout change.
 - Next priority: show the probed x as a marker on the plotted graph.
+
+## Pass 68 — forced colours: the active node and the graph survive OS high contrast
+- Edge: with Chromium emulating `forcedColors: "active"`, `box-shadow` is
+  dropped and our 14% accent tint becomes 14% white over a forced white
+  Canvas — the selected node measured about 1.07:1 with no ring at all, and
+  `#graph-path` kept authored teal on white (about 1.9:1). The two cues the
+  demo leans on (where the cursor is, what shape the curve has) vanished for
+  exactly the low-vision users who turn high contrast on.
+- Change: one `@media (forced-colors: active)` block in `src/style.css`, scoped
+  so the dark palette is untouched: the selected node gets a 3px `Highlight`
+  outline (measured 6.2:1 against the emulated Canvas), the curve/axes go
+  `CanvasText`, the grid `GrayText`, and the three point vocabularies stay
+  distinct (`named-point` fill CanvasText, scrub `marker` Canvas fill + Highlight
+  ring, `probe-point` Highlight fill + Canvas ring, probe label Canvas halo).
+  The active haptic chip gets a `Highlight` outline.
+- Tests: `tests/review-68-forced-colors.test.ts` (5 cases) pins the CSS contract
+  including "only known system colour keywords" and "never
+  `forced-color-adjust: none`". `npm test` → 84 files / 740 tests; `npm run
+  build` OK (109.70 kB JS / 35.31 kB gzip, 15.25 kB CSS / 3.81 kB gzip).
+- Browser gate (`sh /control/gate.sh`): coldMs 60, desktop 0, narrow 0,
+  visibleEditing 0, nav true, errors [], external [], axe [].
+- LIMITS: verified by computed styles and a screenshot pixel histogram in
+  headless Chromium with emulated forced colours; not on a real Windows
+  Contrast Theme, and not with a human or assistive-technology user.
+- Next priority: the same system-colour treatment for the instructor mirror's
+  inline surface, which still relies on tinted `data-selected` backgrounds.
