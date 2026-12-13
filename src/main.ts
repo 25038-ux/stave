@@ -147,6 +147,7 @@ import { exportForScope, scopePrefix } from "./ui/export-scope";
 import type { ExportScope } from "./ui/export-scope";
 import { readWholeEquation } from "./ui/read-all";
 import { readFocusedPart } from "./ui/read-part";
+import { partComplexity } from "./ui/complexity";
 import { detectHapticSupport } from "./core/haptic";
 import { findNode } from "./core/tree";
 import { focusNode, traversalOrder } from "./core/cursor";
@@ -2572,6 +2573,12 @@ function bootStudentWindow(): void {
         // selected subtree, so the two readings cannot describe different maths.
         const part = readFocusedPart(state.tree, state.cursor, exportOptions());
         announceVisible(part.speech);
+        return;
+      }
+      case "part-complexity": {
+        // Counts come from the tree itself, so a repaired or stale cursor
+        // cannot report a subtree that is no longer there.
+        announceVisible(partComplexity(state.tree, state.cursor).speech);
         return;
       }
       case "position": {

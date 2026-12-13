@@ -30,6 +30,7 @@ export type Shortcut =
   | "cycle-register"
   | "read-equation"
   | "read-part"
+  | "part-complexity"
   | "position"
   | "surroundings"
   | "next-issue"
@@ -281,6 +282,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "l":
     case "L":
       return "read-part";
+    // Pass 188: H summarises how large the focused part is and how deeply it
+    // nests, without listing every node (O) or moving the cursor. Free bare
+    // letter; the router refuses it inside a text field, so typing h still works.
+    case "h":
+    case "H":
+      return "part-complexity";
     // Says which child of how many the cursor is, at every level to the root.
     // Shift+I is the structural counterpart of X: the Insert node select sits
     // after the whole equation in the tab order (measured: 18 presses from

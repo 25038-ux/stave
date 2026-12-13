@@ -9,9 +9,9 @@
 > lost; only review-40 survives. Treat the evidence cells as a faithful but
 > unverified transcription until they are re-checked against `tests/`.
 
-Evidence base (as of the last full run, pass 139): `npm test` → 134 files, 1075
-tests passing; `npm run build` → `tsc -b && vite build` succeeds (143.31 kB JS /
-45.95 kB gzip, 16.39 kB CSS / 4.05 kB gzip); `sh /control/gate.sh` → cold 67 ms,
+Evidence base (as of the last full run, pass 188): `npm test` → 171 files, 1346
+tests passing; `npm run build` → `tsc -b && vite build` succeeds (172.76 kB JS /
+54.91 kB gzip, 30.80 kB CSS / 7.01 kB gzip); `sh /control/gate.sh` → cold 70 ms,
 no page errors, no external requests, no axe findings (the gate needs `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`
 in this sandbox, where the browsers are not in Playwright's default cache).
 The three-minute demo script's key sequence is pinned by
@@ -1048,3 +1048,44 @@ restored"), while piecewise withholds the sweep with a spoken reason.
 
 Gate: 161 files / 1269 tests, cold 71 ms, desktop 0, narrow 0, visibleEditing 0,
 nav true, 0 errors, 0 external, 0 axe.
+
+## Pass 188 — H reports the selected part's size and shape
+
+Feature discovery. Reviewed hypotheses F106-1, F105-1 and F105-2 in the ranked
+list and packet 105/106. The packets are metadata plus abstract excerpts, not a
+read paper, and no participant study was run, so the problem statement was used
+only to choose a gap: the cursor can read the selected part (`L`) or the whole
+document (`W`), and the outline (`O`) lists every part, but nothing answered
+"how big and how deep is just this part?" without a walk. F106-1's spoken
+complexity summary was the best fit; the experiment it proposes needs five blind
+participants and was not attempted.
+
+Measured before the change in headless Chromium 1259 against the built bundle:
+on the demo root, `L` returned the full linear reading and `H` did nothing.
+After: `H` returns one sentence built from the tree, e.g. "row: 12 parts below
+it, 4 levels deep, including 3 operators, 1 fraction and 1 exponent. Document
+depth 0." on the root and "fraction: 2 parts below it, 1 level deep. Document
+depth 3." on the fraction. It counts descendants, not the focused node; no
+uncalibrated "easy/hard" rating is spoken.
+
+`src/ui/complexity.ts` walks the subtree iteratively with a seen set, so cycles
+and dangling children cannot loop or count a node twice. `h`/`H` is free and the
+existing router still refuses it in text fields. The help table gains one row,
+found by filtering for "complexity" (1 of 41 shortcuts match).
+
+Browser checks this pass: root `H` updated `#status` in 20 ms, the fraction's in
+5 ms, focus stayed on `#expression` before and after both, a repeated `H` spoke
+the same sentence, and typing `h` in the find field left the field value "h"
+with the previous status unchanged. No page errors.
+
+`tests/review-188-part-complexity.test.ts` (8 tests) pins the exact sentences,
+cross-checks every count on all four fixtures against an independent walk, the
+top-three structural kinds and tie-break, stale/dangling/cycle cursors, a
+2,000-level restored document, key routing, and the help row.
+
+Limitations: counts are structural facts, not a difficulty score; no blind
+participant, screen-reader delivery or cognitive-load measurement was run. The
+gate browser check started failing only because the browsers live under
+`/ms-playwright`; with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` it reports cold
+70 ms, desktop 0, narrow 0, visibleEditing 0, nav true, 0 errors, 0 external, 0
+axe.
