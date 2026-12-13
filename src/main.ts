@@ -2488,8 +2488,14 @@ function bootStudentWindow(): void {
     ? "Saved document restored from this browser."
     : "Quadratic demo loaded. Arrow keys move the structural cursor.";
 
+  // Pass 157: the heartbeat used to skip while `document.hidden`, which is
+  // exactly the state the student window is in whenever the instructor is
+  // reading the mirror in front (measured in Chromium: mirror flipped to
+  // "No updates from the student window for 3 seconds..." at 3160 ms while the
+  // student page was alive and responsive). Silence must mean the student is
+  // gone, not that it is behind the mirror, so the beat continues while hidden.
   window.setInterval(() => {
-    if (!document.hidden) mirror.publish(mirrorMessage());
+    mirror.publish(mirrorMessage());
   }, 800);
   window.addEventListener("pagehide", () => mirror.close());
 }

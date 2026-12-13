@@ -86,6 +86,11 @@ describe("review-37 mirror liveness: a Live claim has to expire", () => {
     expect(mainSource).toContain("}, MIRROR_HEARTBEAT_MS);");
     // The student side and the mirror side must not drift apart: the heartbeat
     // interval is written once, from the shared constant.
-    expect(mainSource).toContain("window.setInterval(() => {\n    if (!document.hidden) mirror.publish(mirrorMessage());\n  }, 800);");
+    // Pass 157: the beat used to be gated on `document.hidden`, so a student
+    // window sitting behind the instructor's mirror stopped heartbeating and
+    // the mirror announced silence while the student was alive (measured:
+    // 3160 ms). Silence now means the student is gone, not backgrounded.
+    expect(mainSource).toContain("window.setInterval(() => {\n    mirror.publish(mirrorMessage());\n  }, 800);");
+    expect(mainSource).not.toContain("if (!document.hidden) mirror.publish");
   });
 });

@@ -781,3 +781,40 @@ make `src/ui/math.ts` draw the container glyph unconditionally (and put a root's
 value inside the radicand span) so even an imported tree cannot show a bracket
 the exports do not contain — the renderer has no jsdom test today, so that change
 needs a source-level contract test to be verifiable.
+
+## review-157 — a backgrounded student still heartbeats to the mirror
+
+Measured before the change, headless Chromium, two real pages sharing one
+context (student at `/`, instructor at `/?mirror=1`):
+
+- Delayed join: mirror opened 1.5 s after the student settled rendered the
+  snapshot in 38 ms, `#mirror-w-cursor` = "row · depth 0".
+- Per-key mirror latency 9–15 ms (n, n, ArrowUp, n); rapid 8 × `n` ended with
+  mirror cursor and student `#cursor-line` agreeing ("term 0 · depth 1"); 0 page
+  errors.
+- **Defect:** with the student window backgrounded (`document.hidden` true, the
+  state the code reads and the state the student is in whenever the instructor
+  has the mirror in front), the 800 ms heartbeat was skipped, so the mirror
+  showed "No updates from the student window for 3 seconds..." at **3160 ms**
+  although the student was alive and one keystroke restored "Live" in 3 ms.
+
+Fix: `src/main.ts` publishes the heartbeat unconditionally; silence now means
+the student is gone, not behind the mirror. Stale wording unchanged (it reports
+silence and never claims the window is closed).
+
+Measured after, same probe: hidden-and-idle 4.2 s → `data-state="live"`; student
+page closed → stale at **2959 ms** with the honest wording; reopened student →
+live in **57 ms**, "13 nodes", 0 page errors. `npm test`: 145 files / **1152
+tests pass** (+4 new in `tests/review-157-mirror-hidden-heartbeat.test.ts`;
+`tests/review-37-mirror-liveness.test.ts` pin updated). Build 152.24 kB JS.
+Gate: `{"coldMs":64,"desktop":0,"narrow":0,"visibleEditing":0,"nav":true,
+"errors":[],"external":[],"axe":[]}`. Screen-reader delivery still NOTRUN.
+
+Limitation: Chromium under Xvfb hides no background tab, so the hidden state was
+injected on the same property the app reads rather than produced by a real tab
+switch; Chrome's background-timer throttling (1/min after five minutes hidden)
+can still stop the beat and will show as silence.
+
+Next priority: A20 (offline reload with the service worker). Follow-up: measure
+the mirror's real reconnect after Chrome intensive throttling, if a device that
+reproduces it is available.
