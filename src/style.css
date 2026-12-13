@@ -1167,6 +1167,48 @@ dialog::backdrop {
   margin-bottom: 0.6rem;
 }
 
+/*
+ * Pass 140: the help table runs to 34 rows (2710 px at 1280x820), so the panel
+ * carries a filter above it. The field takes the same floor as the other text
+ * inputs so the pointer target clears 24 px, and wraps under its label when the
+ * dialog is narrow instead of pushing the Close button off the head row.
+ */
+.help-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.help-filter label {
+  color: var(--ink-dim);
+  font-size: var(--text-base);
+}
+
+.help-filter input[type="search"] {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 26rem;
+  min-height: 2.6rem;
+  padding: 0.4rem 0.65rem;
+  background-color: rgba(8, 9, 11, 0.7);
+  border: 1px solid var(--edge-control);
+  border-radius: 0.35rem;
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+.help-filter input[type="search"]:focus {
+  border-color: var(--structure);
+}
+
+/* The summary is a polite live region, not a control: no shrink, no clipping. */
+#help-filter-status {
+  margin-top: 0.45rem;
+  min-height: 1.2em;
+}
+
 dialog table {
   margin-top: 0.75rem;
 }

@@ -263,3 +263,34 @@ export function helpRows(): HelpRow[] {
     { keys: "Space (in graph controls)", action: "Play or stop the sweep; arrowing scrubs points" },
   ];
 }
+
+/**
+ * Pass 140: the help table holds 34 rows and measured 2710 px tall inside a
+ * 788 px dialog at 1280x820, so finding the key for one action meant reading
+ * or scrolling the whole list. `filterHelpRows` narrows it in place: every
+ * whitespace-separated term must appear somewhere in the row's keys or action,
+ * case-insensitively, in any order. A query of only spaces is no query at all,
+ * so the full list comes back instead of an empty panel.
+ */
+export function filterHelpRows(rows: HelpRow[], query: string): HelpRow[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) return rows;
+  return rows.filter((row) => {
+    const haystack = `${row.keys} ${row.action}`.toLowerCase();
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+/**
+ * The line under the filter field. It is a polite live region, so the count is
+ * spoken once the typing settles rather than on every row rebuild, and it names
+ * the query back so a screen-reader user can confirm what was searched.
+ */
+export function helpFilterSummary(query: string, matched: number, total: number): string {
+  const trimmed = query.trim();
+  if (trimmed.length === 0) return `Showing every shortcut (${total}).`;
+  if (matched === 0) {
+    return `No shortcut matches "${trimmed}". Change the filter to see the list again.`;
+  }
+  return `${matched} of ${total} shortcuts match "${trimmed}".`;
+}

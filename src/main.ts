@@ -3,6 +3,8 @@ import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
 import {
   describeCursor,
+  filterHelpRows,
+  helpFilterSummary,
   helpRows,
   registerCycleAnnouncement,
   nodeLabel,
@@ -1468,12 +1470,60 @@ function bootStudentWindow(): void {
     return typeof element.focus === "function" ? element : null;
   }
 
+  const helpFilter = el<HTMLInputElement>("help-filter");
+  const helpFilterStatus = el<HTMLElement>("help-filter-status");
+
+  /**
+   * Pass 140: rebuild the shortcut rows for the current query. Only the table
+   * body changes, so focus stays in the filter field while typing and the
+   * dialog never re-opens. With no match the table keeps one explanatory row
+   * instead of becoming an empty grid, and the live status line names the
+   * count in words for anyone who is not reading the table itself.
+   */
+  function renderHelpTable(): void {
+    const query = helpFilter.value;
+    const rows = filterHelpRows(helpRows(), query);
+    const body = el("help-body");
+    if (rows.length === 0) {
+      const tr = document.createElement("tr");
+      const keys = document.createElement("th");
+      keys.scope = "row";
+      keys.textContent = "No match";
+      const action = document.createElement("td");
+      action.textContent =
+        "No shortcut's keys or action contain this text. Change the filter to see the list again.";
+      tr.append(keys, action);
+      body.replaceChildren(tr);
+    } else {
+      body.replaceChildren(
+        ...rows.map((row) => {
+          const tr = document.createElement("tr");
+          const keys = document.createElement("th");
+          keys.scope = "row";
+          keys.textContent = row.keys;
+          const action = document.createElement("td");
+          action.textContent = row.action;
+          tr.append(keys, action);
+          return tr;
+        }),
+      );
+    }
+    helpFilterStatus.textContent = helpFilterSummary(query, rows.length, helpRows().length);
+  }
+
   function showHelp(): void {
     if (!helpDialog.open) {
       // Capture the origin before showModal moves focus inside the dialog.
       helpFocus.remember(focusOrigin());
       if (typeof helpDialog.showModal === "function") helpDialog.showModal();
       else helpDialog.setAttribute("open", "");
+    }
+    // Pass 140: the panel always opens showing the whole list. A filter left
+    // over from last time would hide exactly the rows the author came back for,
+    // and the field would look empty only to a sighted user.
+    if (helpFilter.value !== "") {
+      helpFilter.value = "";
+      renderHelpTable();
     }
     el("help-close").focus();
   }
@@ -2227,18 +2277,12 @@ function bootStudentWindow(): void {
     speakCurrentPoint();
   });
 
-  el("help-body").replaceChildren(
-    ...helpRows().map((row) => {
-      const tr = document.createElement("tr");
-      const keys = document.createElement("th");
-      keys.scope = "row";
-      keys.textContent = row.keys;
-      const action = document.createElement("td");
-      action.textContent = row.action;
-      tr.append(keys, action);
-      return tr;
-    }),
-  );
+  renderHelpTable();
+  helpFilter.addEventListener("input", renderHelpTable);
+  // No keydown trap is installed here: `shortcutForEvent` already reports
+  // Escape (and nothing else) while a text field has focus, so the shared
+  // router keeps closing the panel from the filter and every other letter
+  // reaches the field as typing.
 
   buildSettingsControls();
   const vertex = graphModel.coordinateRows.find((row) => row.label === "Vertex");
