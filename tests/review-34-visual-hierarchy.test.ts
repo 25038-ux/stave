@@ -65,6 +65,10 @@ describe("visible keyboard affordance beside the hero", () => {
       "→": "right",
       Enter: "enter",
       Tab: "tab",
+      // Pass 49: the operand scan (A2 short route) is now on screen, not only
+      // in the help table. Shift+N is the same key reversed, so the chip is
+      // checked against the real uppercase binding.
+      N: "previous-operand",
       U: "undo",
       W: "read-equation",
       // Pass 47 added the "what changed" reading; the chip stays only because
@@ -90,7 +94,7 @@ describe("visible keyboard affordance beside the hero", () => {
 
   it("does not advertise a key the handler ignores", () => {
     // Guard against the legend growing a decorative, non-functional chip.
-    expect(keys.length).toBe(10);
+    expect(keys.length).toBe(11);
     expect(legend).not.toMatch(/aria-live/);
   });
 });
