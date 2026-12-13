@@ -15,6 +15,7 @@ import {
   validationSummary,
   valueEditorPrompt,
 } from "./ui/describe";
+import { historyPreview } from "./ui/history";
 import {
   INSERTABLE_KINDS,
   PACK_OPTIONS,
@@ -1101,6 +1102,10 @@ function bootStudentWindow(): void {
     const undoButton = el<HTMLButtonElement>("undo-button");
     undoButton.disabled = state.history.length === 0;
     undoButton.textContent = state.history.length === 0 ? "Undo" : `Undo (${state.history.length})`;
+    // Pass 173: say what U and Y would do before they are pressed. The hint is
+    // the aria-describedby target of both buttons, so the pending label reaches
+    // a screen reader on focus rather than only after the edit is taken back.
+    setTextIfChanged(el("history-hint"), historyPreview(state.history, state.future).speech);
     // Redo is only offered when U has left a branch to return to, so the button
     // can never promise a redo the reducer would refuse.
     const redoButton = el<HTMLButtonElement>("redo-button");

@@ -70,3 +70,61 @@ export function takeEdit(stack: readonly EditSnapshot[]): {
 export function undoDepth(stack: readonly EditSnapshot[]): number {
   return stack.length;
 }
+
+export type HistoryPreview = {
+  /** How many edits U could still take back. */
+  undoCount: number;
+  /** How many edits Y could still restore. */
+  redoCount: number;
+  /** Author-facing label of the edit U would take back, or null when none is left. */
+  nextUndo: string | null;
+  /** Author-facing label of the edit Y would restore, or null when none is left. */
+  nextRedo: string | null;
+  /** One sentence naming both stacks, written to be spoken and shown verbatim. */
+  speech: string;
+};
+
+function countPhrase(count: number, verb: "undo" | "redo"): string {
+  return `${count} edit${count === 1 ? "" : "s"} to ${verb}.`;
+}
+
+/**
+ * Pass 173: what undo and redo would do next, before either key is pressed.
+ *
+ * The snapshot stack already carried an author-facing label for every edit, but
+ * the only place it surfaced was *after* the fact: U spoke "Undone: changed
+ * term 6 to 7" once the document had already changed. Measured on the shipped
+ * bundle (headless Chromium against `dist/`, two inserts then an arrow press):
+ * `#undo-button` read "Undo (2)" with no description, and no persistent surface
+ * named the pending edit — the label had been overwritten in `#status` by the
+ * next keystroke. An author who cannot see the document therefore had to spend
+ * an undo to learn what the undo was, and a whole-document Reset sat in the same
+ * unlabelled stack as a one-value edit.
+ *
+ * This helper is pure bookkeeping over the two stacks, so the wording, the
+ * plural and the empty case are tested exactly. It never mutates either stack
+ * and never grows the history.
+ */
+export function historyPreview(
+  history: readonly EditSnapshot[],
+  future: readonly EditSnapshot[],
+): HistoryPreview {
+  const nextUndo = history.length > 0 ? history[history.length - 1].label : null;
+  const nextRedo = future.length > 0 ? future[future.length - 1].label : null;
+  const parts: string[] = [];
+  if (nextUndo === null) {
+    parts.push("No edits to undo yet.");
+  } else {
+    parts.push(`${countPhrase(history.length, "undo")} U takes back: ${nextUndo}.`);
+  }
+  if (nextRedo !== null) {
+    parts.push(`${countPhrase(future.length, "redo")} Y restores: ${nextRedo}.`);
+  }
+  return {
+    undoCount: history.length,
+    redoCount: future.length,
+    nextUndo,
+    nextRedo,
+    speech: parts.join(" "),
+  };
+}
