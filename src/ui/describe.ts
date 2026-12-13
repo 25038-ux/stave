@@ -49,6 +49,33 @@ export function operandSlot(tree: StaveTree, nodeId: string): OperandSlot | null
 }
 
 /**
+ * Structural containers that draw their own glyph: a group draws the pair of
+ * brackets around its children and a root draws the radical sign in front of
+ * its radicand. Their `value` is therefore *not* content.
+ *
+ * Measured (Pass 156, undone against the reducers, exports read directly):
+ * selecting a root that holds `x` and committing the value `3` stored
+ * `Root { value: "3" }` and announced "root 3. Value set to 3. Validation
+ * changed: 1 new warning" -- while `toMathML` still emitted `<msqrt>x</msqrt>`,
+ * `toLaTeX` still emitted `\sqrt{x}` and the alt text still said "square root
+ * of x". The typed value reached none of them; on the rendered surface it is
+ * drawn in place of the radical sign (`value || "√"`), so the one place it did
+ * appear was the place where it is a lie. A group is the same story with
+ * brackets: committing `[` rendered `[x)` and exported `(x)`.
+ *
+ * The table feeds one guard in the `set-value` reducer, so every route that
+ * commits a value -- the value field, the `=` / `-` steppers and anything
+ * added later -- refuses in the same words instead of writing a decoration the
+ * exporters cannot see.
+ */
+export const GLYPH_CONTAINERS: Partial<
+  Record<Node["kind"], { glyph: string; content: string; replaces: string }>
+> = {
+  Group: { glyph: "brackets", content: "contents", replaces: "the opening bracket" },
+  Root: { glyph: "radical sign", content: "radicand", replaces: "the sign itself" },
+};
+
+/**
  * Node name as it should be read *where it stands*: positional operands get
  * their slot name ("numerator term 5"), everything else keeps `nodeLabel`.
  * Used by the rendered surface's aria-label so browse-mode reading and the

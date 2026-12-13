@@ -22,7 +22,7 @@ import type { AnnouncementMode, Register } from "../core/speech";
 import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
-import { describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
+import { GLYPH_CONTAINERS, describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
 import { echoValue } from "../core/labels";
 import { containerExitCue } from "../core/boundary";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
@@ -784,6 +784,23 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         return transition(
           state,
           `The ${requiredSlot.slot} is required in a ${requiredSlot.parentLabel}, so its value was not cleared. It is still ${previous}. Type a new value, or press Escape to select the whole ${requiredSlot.parentLabel} and remove that.`,
+          targetId,
+          "error",
+        );
+      }
+      // Pass 156: a group's brackets and a root's radical sign are drawn by the
+      // container, and every exporter reads the content from the children. A
+      // value committed here is drawn in place of that glyph and is exported
+      // nowhere, so it is refused before anything is stored. Clearing is still
+      // allowed, so a tree that arrived with such a value can be repaired.
+      const containerGlyph = GLYPH_CONTAINERS[node.kind];
+      if (trimmed && containerGlyph) {
+        const label = kindLabel(node.kind);
+        return transition(
+          state,
+          `The ${label} draws its own ${containerGlyph.glyph} and takes its ${containerGlyph.content} from the parts inside it, so a value here would replace ${containerGlyph.replaces} and be exported nowhere. ${
+            previous ? `It is still ${echoValue(previous)}. ` : ""
+          }Set the value on a part inside the ${label} instead.`,
           targetId,
           "error",
         );

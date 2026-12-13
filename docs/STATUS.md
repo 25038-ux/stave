@@ -724,3 +724,60 @@ screen-reader delivery of the step announcement (A13 stays PARTIAL).
 Next priority: A20 (offline reload with the service worker). Follow-up idea:
 Shift+`=` / Shift+`-` for a ten-unit step once the one-unit step has been tried
 with a real author.
+
+## Pass 156 — a container's glyph is not its value
+
+Measured before the change (reducers driven directly, exports read from
+`exportTree`): with a root holding the term `x` selected, committing the value
+`3` through the value field stored `Root { value: "3" }` and announced "root 3.
+Value set to 3. Validation changed: 1 new warning … read and exported as one
+run-together number 03" — while MathML stayed `<msqrt><mrow><mi>x</mi></mrow>
+</msqrt>`, LaTeX stayed `\sqrt{x}` and the alt text stayed "square root of x".
+The typed value reached no exporter. On the rendered surface the value is drawn
+*in place of* the radical sign (`value || "√"` in `src/ui/math.ts`), so the one
+place it appeared was the place where it misrepresents the document. A group
+took `[` the same way and kept exporting `(x)`, i.e. an opening bracket that no
+reader is told about. The "1 new warning" was itself produced by the stray
+value: the ordered-operand check saw `0` then "root 3" as two run-together
+numbers.
+
+Change: one table, `GLYPH_CONTAINERS` in `src/ui/describe.ts` (group → brackets,
+root → radical sign), read by a single guard in the `set-value` reducer. A value
+committed on a glyph container is refused with the reason, the current value and
+the place the content actually lives ("Set the value on a part inside the root
+instead."), announced with the error haptic class; nothing is stored, no undo
+entry is recorded and no validation warning is invented. Clearing is still
+allowed, so a tree that arrived carrying such a value can be repaired. The guard
+sits in the reducer, so the value field and the `=` / `-` steppers refuse in the
+same words; rows, terms, units, function names and delimiters, whose values all
+three exporters do read, are untouched.
+
+Verified: `tests/review-156-container-value-refusal.test.ts` (6 tests) pins the
+root refusal (tree unmodified by identity, `exportTree` byte-identical, wording,
+error class, no "Value set to", no "Validation changed"), the group refusal,
+that the radicand term still takes a value and the export follows it, that a
+value which arrived in the tree can be cleared, that a stepper commit on such a
+tree is refused with "It is still 3", and that a row's value is still accepted
+and exported as `<mtext>`. Full run: 144 files / 1148 tests passing; `npm run
+build` succeeds (152.26 kB JS / 48.82 kB gzip); gate: coldMs 65, desktop 0,
+narrow 0, visibleEditing 0, nav true, no page errors, no external requests, no
+axe findings. Not measured: real screen-reader delivery of the refusal (A13
+stays PARTIAL), and whether an author would rather type a radicand once than
+select the part inside the root first — that is a preference question, not
+something this pass can claim.
+
+Research note: `/evidence/packet-085.json` (sonification) and
+`packet-084.json` (accessible maths, metadata/abstracts only) were read. The
+candidate `F085-2` "structural depth audio pitch tier" was **not** adopted: the
+sources describe auditory mappings as task- and user-dependent (Burgos et al.,
+abstract, https://doi.org/10.29333/iejme/19969) and offer no validated Hz-per-
+level mapping; the app already carries depth lexically ("depth 3, inside
+fraction") and this pass instead made the lexical channel tell the truth.
+`F085-1` (extrema chime) and `F084-1` (complexity badge) were left alone: both
+need a user study to claim anything, and neither fixes a defect.
+
+Next priority: A20 (offline reload with the service worker). Follow-up idea:
+make `src/ui/math.ts` draw the container glyph unconditionally (and put a root's
+value inside the radicand span) so even an imported tree cannot show a bracket
+the exports do not contain — the renderer has no jsdom test today, so that change
+needs a source-level contract test to be verifiable.
