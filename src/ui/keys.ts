@@ -39,6 +39,7 @@ export type Shortcut =
   | "new-document"
   | "toggle-mirror"
   | "coordinate-table"
+  | "jump-panel"
   | "quick-symbol"
   | "go-to-root"
   | "help";
@@ -298,6 +299,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "t":
     case "T":
       return "coordinate-table";
+    // J opens the panel list from anywhere the structural keys work, so a pane
+    // that is dozens of Tab stops away (the graph's Play button was measured at
+    // 38 presses from the equation surface) is two keys away: J then its number.
+    case "j":
+    case "J":
+      return "jump-panel";
     case "?":
       return "help";
     // Delete removes the selected part and lands on its parent, like the Remove

@@ -256,6 +256,7 @@ export function helpRows(): HelpRow[] {
     { keys: "1-9 then 0", action: "Insert the palette symbol in that position: the palette is numbered in the same order, 0 is the tenth, and the digits follow the current lexicon. The insert announcement names the symbol; U undoes it" },
     { keys: "M", action: "Show or hide the local instructor mirror" },
     { keys: "T", action: "Jump to the exact coordinate table" },
+    { keys: "J", action: "Open the panel list, then press the number printed beside a panel to go there: 1 equation surface, 2 graph and playback, 3 export, 4 exact coordinates, 5 reading and feedback, 6 instructor mirror. Any panel is two keys from the equation surface (the graph's Play button measured 38 Tab presses); Escape closes the list and returns focus where it was" },
     { keys: "?", action: "Open or close this help panel" },
     { keys: "Space (in graph controls)", action: "Play or stop the sweep; arrowing scrubs points" },
   ];

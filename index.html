@@ -123,7 +123,7 @@
           </div>
         </section>
 
-        <section class="panel panel-graph" aria-labelledby="graph-heading">
+        <section class="panel panel-graph" id="graph-panel" tabindex="-1" aria-labelledby="graph-heading">
           <div class="panel-head">
             <h2 id="graph-heading">Graph and playback</h2>
             <p class="eyebrow" id="graph-expression"></p>
@@ -308,7 +308,7 @@
       </main>
 
       <aside class="sidebar" aria-label="Reading preferences and instructor mirror">
-        <section class="panel" aria-labelledby="settings-heading">
+        <section class="panel" id="settings-panel" tabindex="-1" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Reading and feedback</h2>
 
           <fieldset>
@@ -391,7 +391,7 @@
           </button>
         </section>
 
-        <section class="panel mirror-panel" aria-labelledby="mirror-heading">
+        <section class="panel mirror-panel" id="mirror-section" tabindex="-1" aria-labelledby="mirror-heading">
           <div class="panel-head">
             <h2 id="mirror-heading">Instructor mirror</h2>
             <span id="mirror-badge" class="badge">local</span>
@@ -465,6 +465,25 @@
     </section>
 
     <div id="announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+    <dialog id="jump-dialog" aria-labelledby="jump-heading" aria-describedby="jump-hint">
+      <div class="dialog-head">
+        <h2 id="jump-heading">Jump to a panel</h2>
+        <button id="jump-close" type="button" class="button button-quiet">Close</button>
+      </div>
+      <p class="hint" id="jump-hint">
+        Press the number beside a panel to go there, or Tab to a button and press Enter.
+        Escape closes this list and puts focus back where it was.
+      </p>
+      <ol class="jump-list" id="jump-list">
+        <li><button type="button" class="button jump-item" data-jump="1"><kbd>1</kbd><span>Equation surface</span></button></li>
+        <li><button type="button" class="button jump-item" data-jump="2"><kbd>2</kbd><span>Graph and playback</span></button></li>
+        <li><button type="button" class="button jump-item" data-jump="3"><kbd>3</kbd><span>Export</span></button></li>
+        <li><button type="button" class="button jump-item" data-jump="4"><kbd>4</kbd><span>Exact coordinates</span></button></li>
+        <li><button type="button" class="button jump-item" data-jump="5"><kbd>5</kbd><span>Reading and feedback</span></button></li>
+        <li><button type="button" class="button jump-item" data-jump="6"><kbd>6</kbd><span>Instructor mirror</span></button></li>
+      </ol>
+    </dialog>
 
     <dialog id="help-dialog" aria-labelledby="help-heading">
       <div class="dialog-head">

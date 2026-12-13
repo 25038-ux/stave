@@ -1481,6 +1481,88 @@ function bootStudentWindow(): void {
   }
 
   /**
+   * Panel quick-jump (Pass 119). The five lower panels sit after the whole
+   * expression in the tab order, so reaching one from the equation meant
+   * walking every node and control (the graph's Play button was measured at 38
+   * Tab presses). J lists the destinations; its printed number goes there, so
+   * any panel is two keys away.
+   */
+  const jumpDialog = el<HTMLDialogElement>("jump-dialog");
+  const jumpFocus = createFocusReturn();
+  // A jump is not a cancellation: only Escape, Close or the backdrop put focus
+  // back where it came from, so the destination keeps focus after choosing it.
+  let jumpReturnFocus = true;
+
+  function showJump(): void {
+    if (!jumpDialog.open) {
+      // Capture the origin before showModal moves focus to the close button.
+      jumpFocus.remember(focusOrigin());
+      jumpReturnFocus = true;
+      if (typeof jumpDialog.showModal === "function") jumpDialog.showModal();
+      else jumpDialog.setAttribute("open", "");
+    }
+    const first = jumpDialog.querySelector<HTMLButtonElement>(".jump-item");
+    (first ?? el<HTMLElement>("jump-close")).focus();
+  }
+
+  /** The panels a jump can reach, in the order the dialog prints them. */
+  const JUMP_DESTINATIONS = [
+    { slot: 1, id: "expression", label: "Equation surface" },
+    { slot: 2, id: "graph-panel", label: "Graph and playback" },
+    { slot: 3, id: "export-panel", label: "Export" },
+    { slot: 4, id: "coordinate-table", label: "Exact coordinates" },
+    { slot: 5, id: "settings-panel", label: "Reading and feedback" },
+    { slot: 6, id: "mirror-section", label: "Instructor mirror" },
+  ] as const;
+
+  /** Hands focus back to where J was pressed; the equation is the fallback. */
+  function returnJumpFocus(): void {
+    const target = jumpFocus.restore(el<HTMLElement>("expression"));
+    if (!target) return;
+    status.textContent =
+      target === expression
+        ? "Panel list closed. Back at the equation surface."
+        : "Panel list closed. Focus returned to the previous control.";
+    announce(status.textContent);
+  }
+
+  /** One close path, so every way out restores focus exactly once. */
+  function closeJump(): void {
+    if (typeof jumpDialog.close === "function") {
+      jumpDialog.close();
+      return;
+    }
+    jumpDialog.removeAttribute("open");
+    if (jumpReturnFocus) returnJumpFocus();
+  }
+
+  /**
+   * Moves focus to a panel and says which one, so the destination is audible
+   * before its contents are read. A section is focused itself (tabindex -1)
+   * rather than its first control, so the announcement names the panel and the
+   * next Tab enters it; the equation jumps are placed on the cursor instead.
+   */
+  function jumpToPanel(slot: number): void {
+    const destination = JUMP_DESTINATIONS.find((entry) => entry.slot === slot);
+    if (!destination) return;
+    jumpReturnFocus = false;
+    closeJump();
+    if (destination.id === "expression") {
+      expression.focus({ preventScroll: true });
+      expression.scrollIntoView({ block: "nearest" });
+      const node = findNode(state.tree, state.cursor.nodeId);
+      const label = node ? nodeLabel(node) : "the equation";
+      status.textContent = `Equation surface. ${label}, depth ${state.cursor.depth}.`;
+    } else {
+      const panel = el<HTMLElement>(destination.id);
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: "nearest" });
+      status.textContent = `${destination.label}. Tab moves into the panel.`;
+    }
+    announce(status.textContent);
+  }
+
+  /**
    * Pass 17: validation said what was wrong but never where. E (and the
    * "Go to next issue" button) land the structural cursor on the node behind
    * the next issue and speak the problem with its path, so revision needs no
@@ -1749,6 +1831,9 @@ function bootStudentWindow(): void {
       case "help":
         showHelp();
         return;
+      case "jump-panel":
+        showJump();
+        return;
       default:
         return;
     }
@@ -1758,6 +1843,23 @@ function bootStudentWindow(): void {
     if (event.defaultPrevented || event.isComposing) return;
     const shortcut = shortcutForEvent(event);
     if (!shortcut) return;
+
+    // The jump list owns its digits while it is open: 1-6 are destinations,
+    // not palette slots, and any other shortcut is ignored so J cannot reopen
+    // the dialog or an arrow key move the equation cursor behind it.
+    if (jumpDialog.open) {
+      if (shortcut === "escape" || shortcut === "jump-panel") {
+        event.preventDefault();
+        closeJump();
+        return;
+      }
+      const slot = quickSymbolSlot(event.key);
+      if (slot !== null) {
+        event.preventDefault();
+        jumpToPanel(slot);
+      }
+      return;
+    }
 
     if (helpDialog.open) {
       if (shortcut === "escape" || shortcut === "help") {
@@ -1902,6 +2004,18 @@ function bootStudentWindow(): void {
     if (event.target === helpDialog) closeHelp();
   });
   helpDialog.addEventListener("close", returnHelpFocus);
+  el("jump-close").addEventListener("click", closeJump);
+  jumpDialog.addEventListener("click", (event) => {
+    if (event.target === jumpDialog) closeJump();
+  });
+  jumpDialog.addEventListener("close", () => {
+    if (jumpReturnFocus) returnJumpFocus();
+  });
+  for (const item of jumpDialog.querySelectorAll<HTMLButtonElement>(".jump-item")) {
+    item.addEventListener("click", () => {
+      jumpToPanel(Number(item.dataset.jump));
+    });
+  }
   el("new-button").addEventListener("click", startNewDocument);
   el("chemistry-example-button").addEventListener("click", loadChemistryExample);
   el("mechanics-example-button").addEventListener("click", loadMechanicsExample);

@@ -70,6 +70,7 @@ html[data-mirror="1"] .site-header,
 html[data-mirror="1"] #app,
 html[data-mirror="1"] .site-footer,
 html[data-mirror="1"] #help-dialog,
+html[data-mirror="1"] #jump-dialog,
 html[data-mirror="1"] #announcer {
   display: none !important;
 }
@@ -1131,6 +1132,35 @@ dialog::backdrop {
 
 dialog table {
   margin-top: 0.75rem;
+}
+
+/* Panel quick-jump list: each row is one numbered destination, so the printed
+   number and the key that uses it are the same glyph. */
+.jump-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jump-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+}
+
+.jump-item kbd {
+  min-width: 1.5rem;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  text-align: center;
+  color: var(--structure);
 }
 
 /* Motion is semantic and opt-out; states stay identical when reduced. */
