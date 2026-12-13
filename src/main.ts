@@ -113,7 +113,7 @@ import {
   outlineTotal,
   type OutlineRow,
 } from "./ui/outline";
-import { leaveValueField } from "./ui/value-draft";
+import { commitValueField, leaveValueField } from "./ui/value-draft";
 import { nudgeValue } from "./ui/nudge";
 import type { Shortcut } from "./ui/keys";
 import {
@@ -2911,13 +2911,16 @@ function bootStudentWindow(): void {
     event.preventDefault();
     const committed = valueInput.value;
     apply({ type: "set-value", value: committed });
-    // Pass 127: an empty commit on a required fraction operand is refused, so
-    // the field must not stay blank while the document still holds the old
-    // value. Only an empty commit can be refused, so resync under that test.
-    if (!committed.trim()) {
-      const held = state.tree.nodes[state.cursor.nodeId]?.value ?? "";
-      if (valueInput.value !== held) valueInput.value = held;
-    }
+    // Pass 127 taught the field to resync after an *empty* refused commit, on
+    // the belief that only an empty commit could be refused. Pass 199 measured
+    // the other refusals: a value on the fraction, or on any other glyph
+    // container, is refused whole, so entering `9` on the quadratic's fraction
+    // left the field reading 9 while the document still held nothing -- the
+    // phantom draft pass 22 removed from the Escape path. Every commit now
+    // ends the same way: the field shows exactly what the document holds.
+    const held = state.tree.nodes[state.cursor.nodeId]?.value ?? "";
+    const resynced = commitValueField(committed, held);
+    if (resynced !== null) valueInput.value = resynced;
     // A pointer press on the Commit button focuses the button, so the next
     // Escape would be read as a structural shortcut and level the cursor up
     // (the demo's 1:13 beat then edits the fraction instead of the numerator).

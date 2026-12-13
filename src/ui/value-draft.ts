@@ -74,3 +74,30 @@ export function leaveValueField(
 export function undoGuidance(): string {
   return "Press Escape to return to the equation, then U to undo.";
 }
+
+/**
+ * Pass 199: what the value field must show once a commit has been applied.
+ *
+ * The Escape path above kept the field honest, but the Enter path only
+ * resynced after an *empty* commit (pass 127), because that was the only
+ * refusal anyone had catalogued. Measured against the quadratic fixture with
+ * `reduce`: select the fraction, press F, type `9`, press Enter. The fraction
+ * draws its own bar and reads its content from its children, so the commit is
+ * refused and the document keeps no value — yet the field still read `9`,
+ * because the reset test was `!committed.trim()`. The field and the document
+ * disagreed about the same part, which is the exact state pass 22 called a
+ * phantom draft: the next Escape "resynced" silently and the typed 9 vanished,
+ * and a later re-entry preselected a value that was never stored.
+ *
+ * The rule is the same one the Escape path already enforces, applied to every
+ * outcome: after a commit the field shows exactly what the document holds.
+ * Returns the text to write into the field, or `null` when it already agrees.
+ * The refusal itself is spoken by the reducer, so the reset stays silent and
+ * never speaks over the reason.
+ */
+export function commitValueField(typed: string, held: string | undefined): string | null {
+  const typedText = typed ?? "";
+  const documentValue = held ?? "";
+  if (typedText === documentValue) return null;
+  return documentValue;
+}
