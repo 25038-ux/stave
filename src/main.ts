@@ -47,6 +47,8 @@ import {
   stepNamedPoint,
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
+import { PROBE_EMPTY, PROBE_PIECEWISE, parseProbeX, probeQuadratic } from "./ui/evaluate";
+import type { ProbeResult } from "./ui/evaluate";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase } from "./ui/landmark";
 import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
@@ -286,6 +288,12 @@ function bootStudentWindow(): void {
   const coordinateBody = el<HTMLElement>("coordinate-body");
   const scrub = el<HTMLInputElement>("scrub");
   const scrubOutput = el<HTMLOutputElement>("scrub-output");
+  const probeForm = el<HTMLFormElement>("probe-form");
+  const probeInput = el<HTMLInputElement>("probe-x");
+  const probeOutput = el("probe-output");
+  /** The last answered probe, so render() can keep the visible value honest. */
+  let lastProbe: ProbeResult | null = null;
+  const PROBE_HINT = "Enter any x to hear y from this same curve.";
   const helpDialog = el<HTMLDialogElement>("help-dialog");
   // The help dialog is modal, so closing it must hand focus back to the reader's
   // last control instead of a fixed footer button (F900-3).
@@ -834,6 +842,7 @@ function bootStudentWindow(): void {
       });
     }
     syncSettingInputs();
+    refreshProbeReadout();
 
     document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);
     const support = detectHapticSupport(
@@ -1472,6 +1481,70 @@ function bootStudentWindow(): void {
     const summary = validationSummary(reportFor(state));
     status.textContent = summary;
     announce(summary);
+  });
+
+  /**
+   * Pass 44 / F020-1: value at a typed x. Before this, the graph only spoke
+   * values it had computed itself — named points and 61 evenly spaced samples —
+   * so "what is y at 4" had no path even though the curve passes through it.
+   * The probe reads the coefficients the curve is drawn from; it never edits the
+   * tree, so it cannot corrupt the equation it is reading.
+   */
+  function probeAt(x: number): ProbeResult {
+    return probeQuadratic(
+      // A quadratic graph always has coefficients; the fallback mirrors the
+      // coordinate table so the probe and the drawn curve cannot disagree.
+      graphModel.coefficients ?? QUADRATIC_DEMO.coefficients,
+      x,
+      graphModel.viewport,
+    );
+  }
+
+  function refreshProbeReadout(): void {
+    if (!lastProbe) return;
+    if (piecewiseMode || equationIsEmpty()) {
+      // The document is no longer a quadratic, so the stored answer would lie.
+      lastProbe = null;
+      probeOutput.textContent = PROBE_HINT;
+      return;
+    }
+    // Silent refresh: an edit must not re-announce an answer nobody asked for.
+    lastProbe = probeAt(lastProbe.x);
+    probeOutput.textContent = lastProbe.readout;
+  }
+
+  probeForm.addEventListener("submit", (event) => {
+    // The form stays local: submitting must never reload or rewrite the URL.
+    event.preventDefault();
+    if (sweepPlaying) cancelSweep();
+    const refuse = (message: string): void => {
+      lastProbe = null;
+      probeInput.removeAttribute("aria-invalid");
+      probeOutput.textContent = message;
+      announce(message);
+    };
+    if (piecewiseMode) {
+      refuse(PROBE_PIECEWISE);
+      return;
+    }
+    if (equationIsEmpty()) {
+      refuse(PROBE_EMPTY);
+      return;
+    }
+    const parsed = parseProbeX(probeInput.value);
+    if (!parsed.ok) {
+      // No live region gathers focus, so the refusal is spoken and marked.
+      lastProbe = null;
+      probeInput.setAttribute("aria-invalid", "true");
+      probeOutput.textContent = parsed.message;
+      announce(parsed.message);
+      return;
+    }
+    probeInput.removeAttribute("aria-invalid");
+    const result = probeAt(parsed.x);
+    lastProbe = result;
+    probeOutput.textContent = result.readout;
+    announce(result.speech);
   });
 
   scrub.addEventListener("input", () => {

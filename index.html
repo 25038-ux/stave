@@ -178,6 +178,26 @@
             <input id="scrub" type="range" min="0" max="60" value="0" step="1" />
             <output id="scrub-output" for="scrub">point 1</output>
           </div>
+
+          <form id="probe-form" class="probe-row" autocomplete="off">
+            <label for="probe-x">Value at x</label>
+            <input
+              id="probe-x"
+              name="probe-x"
+              type="text"
+              inputmode="decimal"
+              size="8"
+              aria-describedby="probe-hint"
+            />
+            <button type="submit" class="button">Evaluate</button>
+            <p id="probe-output" class="probe-output" aria-live="off">
+              Enter any x to hear y from this same curve.
+            </p>
+          </form>
+          <p class="hint" id="probe-hint">
+            Type an x and press Enter. This reads the plotted curve only: it never edits the
+            equation, and it names the x-axis side or quadrant so the answer has a place.
+          </p>
         </section>
 
         <section

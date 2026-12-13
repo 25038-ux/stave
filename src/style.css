@@ -662,6 +662,37 @@ select:focus {
   font-size: var(--text-base);
 }
 
+/* Read the curve at a typed x (pass 44, F020-1): a reading tool, not an editor. */
+
+.probe-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  margin-top: 0.9rem;
+}
+
+.probe-row label {
+  font-size: var(--text-base);
+  color: var(--ink-dim);
+}
+
+.probe-row input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  /* 40px hit area, matching the scrub slider (WCAG 2.2 AA 2.5.8). */
+  min-height: 2.5rem;
+}
+
+.probe-row .button {
+  justify-self: start;
+}
+
+.probe-output {
+  margin: 0;
+  color: var(--structure);
+  font-size: var(--text-base);
+}
+
 /* Exact coordinate table */
 
 .table-scroll {
