@@ -1104,12 +1104,6 @@ legend {
   color: var(--ink);
 }
 
-.export-note {
-  margin-top: 0.4rem;
-  color: var(--ink-faint);
-  font-size: var(--text-sm);
-}
-
 /* Help dialog */
 
 dialog {
