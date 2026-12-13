@@ -206,6 +206,39 @@
               <g id="graph-marker" aria-hidden="true"></g>
               <g id="graph-probe" aria-hidden="true"></g>
             </svg>
+            <!--
+              Pass 164 (design): the plot draws four different marks and no key
+              explained them, so the scrub ring, the probe dot and the named
+              points were guesses, and the link between position and sound was
+              split across prose. This key sits with the marks it names and
+              states the audio mapping in the same breath.
+            -->
+            <div class="graph-key" role="group" aria-labelledby="graph-key-title">
+              <p class="graph-key-title" id="graph-key-title">Reading the plot</p>
+              <ul class="graph-key-list">
+                <li class="graph-key-item">
+                  <span class="graph-key-mark graph-key-mark-trace" aria-hidden="true"></span>
+                  <span><strong>Trace</strong> the curve, sampled left to right</span>
+                </li>
+                <li class="graph-key-item">
+                  <span class="graph-key-mark graph-key-mark-named" aria-hidden="true"></span>
+                  <span><strong>Solid dot</strong> a named point: root, vertex or intercept</span>
+                </li>
+                <li class="graph-key-item">
+                  <span class="graph-key-mark graph-key-mark-ring" aria-hidden="true"></span>
+                  <span><strong>Open ring</strong> the scrub position, named exactly in the readout</span>
+                </li>
+                <li class="graph-key-item">
+                  <span class="graph-key-mark graph-key-mark-probe" aria-hidden="true"></span>
+                  <span><strong>Haloed dot</strong> the x you asked for with Value at x</span>
+                </li>
+              </ul>
+              <p class="graph-key-audio">
+                One set of samples carries both senses: the ring names one position on the curve,
+                and Play sweep sounds those same samples in that same left-to-right order, so a
+                higher mark on the plot is a higher tone.
+              </p>
+            </div>
             <p id="graph-summary" class="hint" aria-live="off"></p>
             <p id="graph-change" class="hint" aria-live="off"></p>
             <figcaption id="graph-caption" class="hint"></figcaption>

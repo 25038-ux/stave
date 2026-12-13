@@ -791,6 +791,119 @@ select:focus {
 }
 
 /*
+ * Pass 164 (design): the plot draws four marks and nothing said which was
+ * which, so the scrub ring, the probe dot and the named points all read as
+ * "a dot". The key repeats the exact vocabulary the plot uses -- trace, solid
+ * named point, open scrub ring, haloed probe dot -- and states the audio
+ * mapping where the marks are, instead of leaving it to prose further down.
+ * It is a plain group of text: nothing here is focusable, so the keyboard
+ * order stays scrub -> named points -> sound.
+ */
+.graph-key {
+  /* Swatch colours are bound to the same tokens the plot paints with. */
+  --key-trace: var(--structure);
+  --key-ring: var(--accent);
+  --key-ring-fill: var(--canvas);
+  --key-probe: var(--accent);
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.75rem 0.65rem;
+  border: 1px solid var(--hairline);
+  border-radius: 0.35rem;
+  background: var(--panel);
+}
+
+.graph-key-title {
+  margin: 0 0 0.4rem;
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.graph-key-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graph-key-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+.graph-key-item strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.graph-key-mark {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* The trace: a short run of the curve colour. */
+.graph-key-mark-trace {
+  width: 1.25rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--key-trace);
+}
+
+/* A named point: solid, the same fill the plot gives it. */
+.graph-key-mark-named {
+  width: 0.62rem;
+  height: 0.62rem;
+  margin: 0 0.24rem;
+  border-radius: 50%;
+  background: var(--key-trace);
+}
+
+/* The scrub marker: an open ring, filled with the plot colour. */
+.graph-key-mark-ring {
+  width: 0.68rem;
+  height: 0.68rem;
+  margin: 0 0.21rem;
+  border: 3px solid var(--key-ring);
+  border-radius: 50%;
+  background: var(--key-ring-fill);
+}
+
+/* The probe: a filled dot with a soft halo behind it. */
+.graph-key-mark-probe {
+  width: 0.56rem;
+  height: 0.56rem;
+  margin: 0 0.27rem;
+  border-radius: 50%;
+  background: var(--key-probe);
+}
+
+.graph-key-mark-probe::after {
+  content: "";
+  position: absolute;
+  inset: -0.24rem;
+  border-radius: 50%;
+  background: var(--key-probe);
+  opacity: 0.22;
+}
+
+.graph-key-audio {
+  margin: 0.55rem 0 0;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+}
+
+/*
  * Group labels make the two clusters legible on screen; the groups already had
  * accessible names, so sighted keyboard users were the ones left guessing.
  */
@@ -1936,6 +2049,29 @@ html:not([data-mirror="1"]) .button[aria-expanded="true"] {
   margin-bottom: 0.1rem;
 }
 
+/* The key borrows the plot's own colours, so a swatch is the mark it names. */
+.graph-key {
+  --key-trace: var(--trace);
+  --key-ring: var(--lime);
+  --key-ring-fill: var(--plot);
+  --key-probe: var(--lime);
+  border-color: #cfd8c8;
+  background: #eef0e4;
+}
+
+.graph-key-title {
+  color: #55655b;
+}
+
+.graph-key-item,
+.graph-key-audio {
+  color: #33433b;
+}
+
+.graph-key-item strong {
+  color: #14201d;
+}
+
 .scrub-row {
   grid-template-columns: auto minmax(3rem, 1fr);
   align-items: center;
@@ -2291,5 +2427,30 @@ html:not([data-mirror="1"]) #play-button:hover {
   .haptic-chip[data-active="true"] {
     outline: 2px solid Highlight;
     outline-offset: 1px;
+  }
+
+  /* The key keeps the same four shapes in the forced palette. */
+  .graph-key {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .graph-key-mark-trace,
+  .graph-key-mark-named {
+    background: CanvasText;
+  }
+
+  .graph-key-mark-ring {
+    border-color: Highlight;
+    background: Canvas;
+  }
+
+  .graph-key-mark-probe {
+    background: Highlight;
+  }
+
+  .graph-key-mark-probe::after {
+    background: Highlight;
+    opacity: 0.35;
   }
 }
