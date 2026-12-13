@@ -29,6 +29,43 @@
         }
       })();
     </script>
+    <!--
+      Critical mirror guard. `src/style.css` cannot load when STAVE is opened
+      straight from disk (`file://` blocks the /assets fetch), so the stylesheet
+      rule that hides the student shell never applies there and the instructor
+      window showed 42 enabled student controls plus no mirror. These rules are
+      deliberately duplicated from src/style.css; a test keeps the three lists
+      (this block, src/style.css, STUDENT_ONLY_SELECTORS) in step. They are
+      scoped to `html[data-mirror="1"]`, so a normal load is untouched, and the
+      reveal rule follows `[hidden]` because #mirror-window ships hidden.
+    -->
+    <style>
+      html[data-mirror="1"] body {
+        margin: 0;
+        background: #08090b;
+        color: #f2f4f8;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.55;
+      }
+      html[data-mirror="1"] .skip-link,
+      html[data-mirror="1"] .site-header,
+      html[data-mirror="1"] #app,
+      html[data-mirror="1"] .site-footer,
+      html[data-mirror="1"] #help-dialog,
+      html[data-mirror="1"] #jump-dialog,
+      html[data-mirror="1"] #find-dialog,
+      html[data-mirror="1"] #outline-dialog,
+      html[data-mirror="1"] #announcer,
+      html[data-mirror="1"] [hidden] {
+        display: none !important;
+      }
+      html[data-mirror="1"] #mirror-window {
+        display: block !important;
+        max-width: 70rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem;
+      }
+    </style>
   </head>
   <body>
     <a class="skip-link" href="#editor">Skip to the equation editor</a>
