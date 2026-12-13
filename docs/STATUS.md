@@ -9,10 +9,10 @@
 > lost; only review-40 survives. Treat the evidence cells as a faithful but
 > unverified transcription until they are re-checked against `tests/`.
 
-Evidence base (as of the last full run, pass 67): `npm test` → 83 files, 735
-tests passing; `npm run build` → `tsc -b && vite build` succeeds (109.70 kB JS /
-35.31 kB gzip); `sh /control/gate.sh` → cold 54 ms, no page errors, no external
-requests, no axe findings (the gate needs `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`
+Evidence base (as of the last full run, pass 139): `npm test` → 134 files, 1075
+tests passing; `npm run build` → `tsc -b && vite build` succeeds (143.31 kB JS /
+45.95 kB gzip, 16.39 kB CSS / 4.05 kB gzip); `sh /control/gate.sh` → cold 67 ms,
+no page errors, no external requests, no axe findings (the gate needs `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`
 in this sandbox, where the browsers are not in Playwright's default cache).
 The three-minute demo script's key sequence is pinned by
 `tests/review-43-demo-path.test.ts` and `tests/review-67-demo-commit-return.test.ts`,

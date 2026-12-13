@@ -18,13 +18,15 @@ Run it:
 npm install
 npm run dev      # development
 npm run build    # production build in dist/
-npm test         # 852 unit/integration tests (101 files)
+npm test         # the regression suite (see docs/STATUS.md for the last measured run)
 ```
 
 ## Claims we may make
 
-- “Completes the documented authoring tasks in our tests.” (852 tests pass;
-  `npm run build` succeeds. Among them `tests/review-43-demo-path.test.ts`
+- “Completes the documented authoring tasks in our tests.” (The suite passes
+  and `npm run build` succeeds; docs/STATUS.md records the last measured run,
+  the build size and the browser gate result — those numbers move every pass,
+  so they are not copied here.) Among them `tests/review-43-demo-path.test.ts`
   drives the three-minute demo script's key sequence through the real reducer:
   N ×3 to the numerator, ↑/↓, → to the denominator, 7 over 2 → coefficient
   -3.5, and the matching LaTeX / MathML / alt text.)
