@@ -89,6 +89,33 @@ export function formatExact(value: number): string {
   return String(value);
 }
 
+/** True when `value` survives three-decimal rounding without a measurable loss. */
+export function exactAt3(value: number): boolean {
+  const rounded = Math.round(value * 1000) / 1000;
+  return Math.abs(rounded - value) <= 1e-12 * Math.max(1, Math.abs(value));
+}
+
+/**
+ * Pass 142: roots and vertices are not always short decimals. `1.2087121...`
+ * is the correct root of x² − 7x + 6 = 0, but printing fifteen digits claims
+ * precision no reader can use and no instrument measures. Integers and short
+ * decimals stay byte-identical; anything else is rounded to three decimals
+ * behind "about", which is the wording `summarizeQuadratic` already uses.
+ */
+export function speakValue(value: number): string {
+  if (!Number.isFinite(value)) return "undefined";
+  if (Object.is(value, -0)) return "0";
+  if (Number.isInteger(value)) return String(value);
+  if (exactAt3(value)) return String(Math.round(value * 1000) / 1000);
+  return `about ${Math.round(value * 1000) / 1000}`;
+}
+
+/** Visible form of `speakValue`: "≈" flags a rounded value, exact values unchanged. */
+export function showValue(value: number): string {
+  const spoken = speakValue(value);
+  return spoken.startsWith("about ") ? `≈${spoken.slice(6)}` : spoken;
+}
+
 export type CoordinateTableRow = {
   id: string;
   label: string;
@@ -103,9 +130,9 @@ export function coordinateTable(
   return coordinateRows(coefficients).map((row: CoordinateRow, index: number) => ({
     id: `coordinate-${index + 1}`,
     label: row.label,
-    x: formatExact(row.x),
-    y: formatExact(row.y),
-    speech: `${row.label}: x equals ${formatExact(row.x)}, y equals ${formatExact(row.y)}`,
+    x: showValue(row.x),
+    y: showValue(row.y),
+    speech: `${row.label}: x equals ${speakValue(row.x)}, y equals ${speakValue(row.y)}`,
   }));
 }
 

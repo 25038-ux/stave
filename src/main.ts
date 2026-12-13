@@ -621,7 +621,7 @@ function bootStudentWindow(): void {
     const fallback = model.source === "demo" ? `${GRAPH_FALLBACK_NOTICE} ` : "";
     renderCoordinateRows(
       coordinateTable(model.coefficients),
-      `${fallback}Exact coordinates for ${model.expression}. Values are shown and spoken without rounding.`,
+      `${fallback}Exact coordinates for ${model.expression}. Whole numbers and short decimals are exact; values shown with the approximate sign are rounded to three decimals.`,
     );
   }
 
@@ -1416,8 +1416,8 @@ function bootStudentWindow(): void {
       equationIsEmpty()
         ? "Exact coordinate table opened. The equation is empty, so it has no rows yet."
         : piecewiseMode
-        ? `Exact coordinate table opened. ${rowCount} piecewise rows: each branch condition with its start and end value, including both sides of every breakpoint. Values are not rounded.`
-        : "Exact coordinate table opened. Four rows: left root, vertex, right root, y intercept. Values are not rounded.",
+        ? `Exact coordinate table opened. ${rowCount} piecewise rows: each branch condition with its start and end value, including both sides of every breakpoint. Values are shown exactly.`
+        : "Exact coordinate table opened. Four rows: left root, vertex, right root, y intercept. Whole numbers and short decimals are exact; values shown with the approximate sign are rounded to three decimals.",
     );
   }
 

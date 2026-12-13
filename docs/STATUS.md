@@ -590,3 +590,25 @@ change) and measure the fold again.
   `narrow 0`, `errors []`, `external []`, `axe []`.
 - NOTRUN: no screen reader and no human listening; "one utterance" is the
   queue/DOM record in headless Chromium, not an audible check.
+
+## Pass 142 addendum — coordinate table stops printing false precision
+
+The exact-coordinate table (T) formatted every cell with `String(value)`, so the
+irrational roots of an edited quadratic appeared as `1.20871215252208` and
+`5.7912878474779195` while the neighbouring summary sentence already said
+"≈1.209". `speakValue`/`showValue` moved from `src/ui/summary.ts` to
+`src/ui/view.ts` (re-exported from summary, so callers are unchanged) and
+`coordinateTable()` now uses them: integers and values exact at three decimals are
+byte-identical to before (`2`, `2.5`, `-0.25`), anything else renders `≈1.209` and
+speaks "about 1.209". The numeric rows behind the curve, markers and exports keep
+full precision.
+
+Copy made honest in the same change: eyebrow "Exact, or ≈ rounded", table caption
+and the T announcement ("Whole numbers and short decimals are exact; values shown
+with the approximate sign are rounded to three decimals"), piecewise rows say
+"Values are shown exactly".
+
+Verified: `tests/review-142-approx-roots.test.ts` (4 tests); npm test 136 files /
+1100 tests; build 144.39 kB JS; browser check of the live table in both the demo
+and the x² − 7x + 7 state; gate 1100 passed, coldMs 62, no console errors, no axe
+findings.

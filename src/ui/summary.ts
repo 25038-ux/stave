@@ -1,5 +1,5 @@
 import type { QuadraticCoefficients } from "./graph";
-import { formatQuadratic } from "./view";
+import { formatQuadratic, showValue, speakValue } from "./view";
 import { vertexOf } from "./graph";
 
 /**
@@ -22,30 +22,11 @@ export type GraphSummary = {
   vertex: { x: number; y: number } | null;
 };
 
-/** True when `value` survives three-decimal rounding without a measurable loss. */
-function exactAt3(value: number): boolean {
-  const rounded = Math.round(value * 1000) / 1000;
-  return Math.abs(rounded - value) <= 1e-12 * Math.max(1, Math.abs(value));
-}
-
 /**
- * Spoken number. Integers stay exact; repeating decimals are rounded to three
- * decimals and prefixed with "about" so the sentence never implies more
- * precision than it has. The exact value is still available from the table.
+ * Number wording lives in `view.ts` so the coordinate table and the whole-shape
+ * summary cannot drift apart: the same value must read the same way in both.
  */
-export function speakValue(value: number): string {
-  if (!Number.isFinite(value)) return "undefined";
-  if (Object.is(value, -0)) return "0";
-  if (Number.isInteger(value)) return String(value);
-  if (exactAt3(value)) return String(Math.round(value * 1000) / 1000);
-  return `about ${Math.round(value * 1000) / 1000}`;
-}
-
-/** Compact visible form; never hides the fact that a value was rounded. */
-export function showValue(value: number): string {
-  const spoken = speakValue(value);
-  return spoken.startsWith("about ") ? `≈${spoken.slice(6)}` : spoken;
-}
+export { showValue, speakValue };
 
 function rootsOf(coeffs: QuadraticCoefficients): number[] {
   const discriminant = coeffs.b * coeffs.b - 4 * coeffs.a * coeffs.c;
