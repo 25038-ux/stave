@@ -1,4 +1,5 @@
 import type { PaletteSymbol } from "./lexicon";
+import { echoValue } from "../core/labels";
 
 /**
  * Pass 182, feature F103-1: the lexicon palette is a flat run of buttons, so a
@@ -58,18 +59,26 @@ export function symbolOptionLabel(symbol: PaletteSymbol): string {
  * The line under the query field. It is a polite live region, so the count is
  * spoken once typing settles, and it names the query back so a screen-reader
  * user can confirm what was searched.
+ *
+ * Pass 184 (adversarial review): the query is pasted text, and this line is
+ * announced in full by a polite live region, so a long paste used to be spoken
+ * verbatim — measured in Chromium, 514 characters for 30 repeats of
+ * "sodiumhydroxide" and 623 for "sodium " x 80, i.e. most of a minute of speech
+ * for a query that matched nothing. Find and the help filter already cap the
+ * echo at 40 characters plus a character count, so the picker uses the same
+ * `echoValue` and can no longer turn a paste into an unbounded announcement.
  */
 export function symbolSearchSummary(query: string, matched: number, total: number): string {
-  const trimmed = query.trim();
-  if (trimmed.length === 0) {
+  const echoed = echoValue(query);
+  if (echoed.length === 0) {
     return `${total} symbols in this lexicon. Type part of a name or glyph, then press Enter.`;
   }
   if (matched === 0) {
-    return `No symbol matches "${trimmed}". Change the query to see the lexicon again.`;
+    return `No symbol matches "${echoed}". Change the query to see the lexicon again.`;
   }
   const shown = Math.min(matched, SYMBOL_RESULT_LIMIT);
   if (shown < matched) {
-    return `${shown} of ${matched} matching symbols shown for "${trimmed}". Keep typing to narrow it.`;
+    return `${shown} of ${matched} matching symbols shown for "${echoed}". Keep typing to narrow it.`;
   }
-  return `${matched} symbol${matched === 1 ? "" : "s"} match "${trimmed}". Enter inserts the highlighted one.`;
+  return `${matched} symbol${matched === 1 ? "" : "s"} match "${echoed}". Enter inserts the highlighted one.`;
 }
