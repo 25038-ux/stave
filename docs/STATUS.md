@@ -846,3 +846,29 @@ coverage test caught its Close button leaking into the read-only window.
 
 Verified: `npm test` 146 files / 1169 tests (+17, `tests/review-158-document-outline.test.ts`),
 `npm run build` clean. Not measured: screen-reader delivery (A13 remains PARTIAL).
+
+## Pass 159 — every factor of a unit keeps its own exponent
+
+The gap: a unit side was parsed by locating the **first** caret only. Everything
+after it became the exponent of the token just before it, so `"kg m^2 s^2"`
+serialised as metres to the power of `2 s^2` — MathML
+`<msup><mi>m</mi><mrow><mn>2</mn><mspace/><mi>s</mi><mo>^</mo><mn>2</mn></mrow></msup>`,
+LaTeX `\mathrm{kg}\,\mathrm{m}^{2 s\^{}2}`, where `\^{}` is the *text-mode accent*
+command, so TeX typesets "2 sˆ2" with no superscript. The alt text of the same
+value already read "Unit kg times m squared times s squared", i.e. speech and
+markup disagreed. `"m s^-1 K^-1"`, `"J K^-1 mol^-1"` and `"kg m^2/s^3 K^-1"` all
+hit it. An explicit `"kg*m^2"` was worse: `runs()` made `kg*m` one letters-run
+base, so the exponent landed on the pair.
+
+Now `unitFactors()` splits each side into factors, each carrying the exponent
+written after it; `*`, `·` and `×` are kept as multiplication signs (written back
+as `<mo>` / `*`), so `"kg*m^2"` is kg times m squared and is still spoken "kg
+times m squared". `speakScripts` also reads a signed exponent as speech
+("s to the power of minus 1") instead of dropping the sign.
+
+Verified: `npm test` 147 files / 1176 tests (+7,
+`tests/review-159-unit-export-fidelity.test.ts`; the pass-40 pins for
+`"kg m^2"`, `"m/s^2"` and `"kg m^2/s^2"` are unchanged), `npm run build` clean,
+`sh /control/gate.sh` → cold 69 ms, no page errors, no external requests, no axe
+findings. Not measured: any real screen reader, TeX compiler or browser MathML
+rendering; this is serialiser evidence only.

@@ -199,6 +199,46 @@ function unitTokenMathML(token: string): string {
   }).join("") || EMPTY;
 }
 
+/** One factor of a unit side, e.g. "kg" of "kg m^2", with its own exponent. */
+type UnitFactor = { text: string; exponent?: string };
+
+/** `*`, `\u00b7` and `\u00d7` are multiplication signs, not factors of their own. */
+function isTimesSign(factor: UnitFactor): boolean {
+  return /^[*\u00b7\u00d7]$/.test(factor.text);
+}
+
+/**
+ * Split a unit side into factors, each carrying the exponent written after it.
+ *
+ * The caret used to be located once per side, so everything after the first one
+ * became the exponent of the factor just before it: "kg m^2 s^2" serialised as
+ * metres to the power of "2 s^2", and its LaTeX exponent contained a caret
+ * (`\mathrm{m}^{2 s\^{}2}`), which TeX reads as a text-mode accent. Every factor
+ * now carries its own exponent, the reading the spoken form already had.
+ *
+ * Juxtaposition ("kg m") and an explicit `*`, `\u00b7` or `\u00d7` are both
+ * multiplication; the sign is kept so export writes back what the author typed.
+ * An exponent binds to the factor it follows, including across a sign:
+ * "kg*m^2" is kg times m squared, not (kg*m) squared. A caret with no factor
+ * before it has no base, so it cannot form a script and is dropped.
+ */
+function unitFactors(side: string): UnitFactor[] {
+  const factors: UnitFactor[] = [];
+  for (const token of side.trim().split(/\s+/).filter((token) => token !== "")) {
+    const caret = token.indexOf("^");
+    const head = caret === -1 ? token : token.slice(0, caret);
+    const exponent = caret === -1 ? undefined : token.slice(caret + 1).trim();
+    for (const piece of head.split(/([*\u00b7\u00d7])/).filter((piece) => piece !== "")) {
+      factors.push({ text: piece });
+    }
+    const host = factors.length - 1;
+    if (exponent !== undefined && exponent !== "" && host >= 0) {
+      factors[host] = { text: factors[host]!.text, exponent };
+    }
+  }
+  return factors;
+}
+
 /**
  * One side of a unit, e.g. "kg m^2".
  *
@@ -207,17 +247,25 @@ function unitTokenMathML(token: string): string {
  * msup at two children but claimed (kg m)^2 instead.
  */
 function unitSideMathML(side: string): string {
-  const caret = side.indexOf("^");
-  const base = (caret === -1 ? side : side.slice(0, caret)).trim();
-  const exponent = caret === -1 ? "" : side.slice(caret + 1).trim();
-  const tokens = base.split(/\s+/).filter((token) => token !== "");
-  if (tokens.length === 0) return EMPTY;
-  const parts = tokens.map(unitTokenMathML);
-  if (exponent !== "") {
-    const last = parts.length - 1;
-    parts[last] = `<msup>${groupRow(parts[last]!)}${groupRow(mathmlTokens(exponent))}</msup>`;
-  }
-  return parts.length === 1 ? parts[0]! : parts.join("<mspace width=\"0.25em\"/>");
+  const factors = unitFactors(side);
+  if (factors.length === 0) return EMPTY;
+  let out = "";
+  factors.forEach((factor, index) => {
+    const previous = factors[index - 1];
+    // A written-out multiplication already carries its own operator spacing.
+    if (previous && !isTimesSign(factor) && !isTimesSign(previous)) {
+      out += "<mspace width=\"0.25em\"/>";
+    }
+    if (isTimesSign(factor)) {
+      out += `<mo>${escapeXml(factor.text)}</mo>`;
+      return;
+    }
+    const base = unitTokenMathML(factor.text);
+    out += factor.exponent === undefined
+      ? base
+      : `<msup>${groupRow(base)}${groupRow(mathmlTokens(factor.exponent))}</msup>`;
+  });
+  return out || EMPTY;
 }
 
 /**
@@ -536,16 +584,22 @@ export function toMathML(tree: StaveTree, options: ExportOptions = {}): string {
 }
 
 function unitSideLatex(side: string): string {
-  const caret = side.indexOf("^");
-  const base = (caret === -1 ? side : side.slice(0, caret)).trim();
-  const exponent = caret === -1 ? "" : side.slice(caret + 1).trim();
-  const tokens = base.split(/\s+/).filter((token) => token !== "");
-  if (tokens.length === 0) return "\\mathrm{}";
-  // Math mode drops the space in "\\mathrm{kg m}", so the tokens are joined
-  // explicitly and the exponent stays on the token it was written against.
-  const parts = tokens.map((token) => `\\mathrm{${escapeLatex(token)}}`);
-  if (exponent !== "") parts[parts.length - 1] = `${parts[parts.length - 1]}^{${escapeLatex(exponent)}}`;
-  return parts.join("\\,");
+  const factors = unitFactors(side);
+  if (factors.length === 0) return "\\mathrm{}";
+  // Math mode drops the space in "\\mathrm{kg m}", so the factors are joined
+  // explicitly and each exponent stays on the factor it was written against.
+  let out = "";
+  factors.forEach((factor, index) => {
+    const previous = factors[index - 1];
+    if (previous && !isTimesSign(factor) && !isTimesSign(previous)) out += "\\,";
+    if (isTimesSign(factor)) {
+      out += escapeLatex(factor.text);
+      return;
+    }
+    const base = `\\mathrm{${escapeLatex(factor.text)}}`;
+    out += factor.exponent === undefined ? base : `${base}^{${escapeLatex(factor.exponent)}}`;
+  });
+  return out;
 }
 
 function unitLatex(value: string): string {
@@ -680,12 +734,20 @@ export function toLaTeX(tree: StaveTree, _options: ExportOptions = {}): string {
   return root ? latexFor(tree, root) : "";
 }
 
+/** "squared" and "cubed" keep their short forms; anything else is spelled out. */
+function powerWords(n: string, sign?: string): string {
+  if (sign !== undefined) return ` to the power of ${sign === "-" ? "minus" : "plus"} ${n} `;
+  if (n === "2") return " squared ";
+  if (n === "3") return " cubed ";
+  return ` to the power of ${n} `;
+}
+
 /** Spoken form for caret/backslash text that has no pack speech of its own. */
 function speakScripts(value: string): string {
   return value
     .replace(/\\([A-Za-z]+)/g, " $1 ")
-    .replace(/\^\s*\{?\s*([0-9]+)\s*\}?/g, (_m, n: string) =>
-      n === "2" ? " squared " : n === "3" ? " cubed " : ` to the power of ${n} `)
+    .replace(/\^\s*\{?\s*([+-])?\s*([0-9]+)\s*\}?/g, (_m, sign: string | undefined, n: string) =>
+      powerWords(n, sign))
     .replace(/\^\s*\{?\s*([A-Za-z]+)\s*\}?/g, " to the power of $1 ")
     .replace(/_\s*\{?\s*([A-Za-z0-9]+)\s*\}?/g, " sub $1 ");
 }
@@ -728,9 +790,20 @@ function templateSpeech(node: Node, r: Resolved): string | undefined {
 /** "kg m^2/s" -> "kg times m squared per s": juxtaposition is multiplication. */
 function unitWords(value: string): string {
   return unitSides(value)
-    .map((side) => side.trim().split(/\s+/).filter((token) => token !== "")
-      .map((token) => speakScripts(token).trim())
-      .join(" times "))
+    .map((side) => {
+      const words: string[] = [];
+      for (const factor of unitFactors(side)) {
+        // A written "*" says the same "times" juxtaposition implies, so the
+        // spoken form is identical either way and never says it twice. Each
+        // exponent is spoken with the factor it belongs to, never with the
+        // whole side, so "s^-1" is not read as a build script.
+        if (isTimesSign(factor) || factor.text === "") continue;
+        const exponent = factor.exponent === undefined ? "" : `^${factor.exponent}`;
+        if (words.length > 0) words.push("times");
+        words.push(speakScripts(`${factor.text}${exponent}`).trim());
+      }
+      return words.join(" ");
+    })
     .join(" per ");
 }
 
