@@ -81,6 +81,22 @@ export function pointToTone(
   };
 }
 
+/**
+ * The pitch map a sweep falls back to when the caller passes no viewport: the
+ * sampled points' own extent. Shared with the pitch scale so a reference tone
+ * and the sweep sample at the same height can never come out at different
+ * pitches.
+ */
+export function seriesViewport(points: GraphPoint[]): Viewport {
+  if (points.length === 0) return { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
+  return {
+    xMin: Math.min(...points.map((p) => p.x)),
+    xMax: Math.max(...points.map((p) => p.x)),
+    yMin: Math.min(...points.map((p) => p.y)),
+    yMax: Math.max(...points.map((p) => p.y)),
+  };
+}
+
 /** Compiles one serial sweep. Samples are spaced by default at 60 ms. */
 export function compileSeries(
   points: GraphPoint[],
@@ -98,14 +114,7 @@ export function compileSeries(
   }
   if (points.length === 0) return [];
 
-  const viewport =
-    options.viewport ??
-    {
-      xMin: Math.min(...points.map((p) => p.x)),
-      xMax: Math.max(...points.map((p) => p.x)),
-      yMin: Math.min(...points.map((p) => p.y)),
-      yMax: Math.max(...points.map((p) => p.y)),
-    };
+  const viewport = options.viewport ?? seriesViewport(points);
 
   return points.map((point, index) => ({
     index,
@@ -231,6 +240,114 @@ export function compileSignAwareSeries(
   });
 
   return tones;
+}
+
+/**
+ * Pass 194 (F109-1, pitch calibration). The standard sweep normalises pitch
+ * across the sampled curve and plays it once, so a listener hears the shape
+ * but has nothing to measure a single value against; the only reference tone in
+ * the build belongs to the zero-line sweep, which uses a different (axis
+ * anchored) map.
+ *
+ * This compiles the scale the standard sweep itself uses: a reference tone for
+ * the lowest sample, the highest sample, plus y = 0 when it is far enough from
+ * both to be its own cue. The tones are built with the same pointToTone call as
+ * compileSeries and the same viewport, so "a pitch between the two reference
+ * tones" and "a value between the two sample values" are the same statement.
+ * Nothing here changes the sweep: this is a separate short cue the teacher can
+ * play first.
+ */
+export const PITCH_SCALE = {
+  /**
+   * A zero reference closer than this to an end tone is inaudible as a
+   * separate step and would misdescribe the axis as a third level, so it is
+   * dropped from the cue (and from the spoken line) rather than played late.
+   */
+  minGapHz: 40,
+} as const;
+
+export type PitchAnchorRole = "lowest" | "zero" | "highest" | "only";
+export type PitchAnchor = { role: PitchAnchorRole; y: number; frequencyHz: number };
+export type PitchScale = { anchors: PitchAnchor[]; tones: Tone[]; speech: string };
+
+/**
+ * Compiles the reference scale for compileSeries over the same points and
+ * viewport. Returns null when there is nothing to play (no points, or no
+ * sample with a readable y). Gain and pan match the standard sweep's sampling
+ * channel so the references and the samples are the same kind of sound.
+ */
+export function pitchScaleFor(
+  points: GraphPoint[],
+  options: { viewport?: Viewport; sampleIntervalMs?: number } = {},
+): PitchScale | null {
+  const interval = options.sampleIntervalMs ?? SONIFY_LIMITS.sampleIntervalMs;
+  if (
+    !Number.isFinite(interval) ||
+    interval < SONIFY_LIMITS.minSampleIntervalMs ||
+    interval > SONIFY_LIMITS.maxSampleIntervalMs
+  ) {
+    throw new RangeError(
+      `sampleIntervalMs must be within ${SONIFY_LIMITS.minSampleIntervalMs}-${SONIFY_LIMITS.maxSampleIntervalMs} ms`,
+    );
+  }
+  const readable = points.filter((point) => Number.isFinite(point.y));
+  if (readable.length === 0) return null;
+
+  const viewport = options.viewport ?? seriesViewport(points);
+  const hz = (y: number) => pointToTone({ x: 0, y }, viewport).frequencyHz;
+  const yMin = Math.min(...readable.map((point) => point.y));
+  const yMax = Math.max(...readable.map((point) => point.y));
+
+  const roles: PitchAnchorRole[] = [];
+  let speech: string;
+  if (yMin === yMax) {
+    roles.push("only");
+    speech =
+      `Pitch scale: one reference tone for the Play sweep. Every sample is y equals ${formatCoordinate(yMin)}, ` +
+      "so the whole sweep sounds at this one pitch.";
+  } else if (yMin < 0 && yMax > 0) {
+    const lowGap = Math.abs(hz(0) - hz(yMin));
+    const highGap = Math.abs(hz(yMax) - hz(0));
+    const zeroIsAudible = lowGap >= PITCH_SCALE.minGapHz && highGap >= PITCH_SCALE.minGapHz;
+    if (zeroIsAudible) roles.push("lowest", "zero", "highest");
+    else roles.push("lowest", "highest");
+    const gap = lowGap < highGap ? { hz: lowGap, side: "below" } : { hz: highGap, side: "above" };
+    speech = zeroIsAudible
+      ? "Pitch scale: three reference tones for the Play sweep, low to high. " +
+        `The lowest is y equals ${formatCoordinate(yMin)}, the middle tone is y equals 0, ` +
+        `the highest is y equals ${formatCoordinate(yMax)}. ` +
+        "The Play sweep uses the same pitch map, so a sample between two of these values sounds between their pitches."
+      : "Pitch scale: two reference tones for the Play sweep, low then high. " +
+        `The lowest is y equals ${formatCoordinate(yMin)}, the highest is y equals ${formatCoordinate(yMax)}. ` +
+        `The ${gap.side === "below" ? "lowest sample" : "highest sample"} is only ${Math.round(gap.hz)} hertz ${gap.side} ` +
+        "y equals zero, so the axis gets no tone of its own here. " +
+        "The Play sweep uses the same pitch map.";
+  } else {
+    roles.push("lowest", "highest");
+    speech =
+      "Pitch scale: two reference tones for the Play sweep, low then high. " +
+      `The lowest is y equals ${formatCoordinate(yMin)}, the highest is y equals ${formatCoordinate(yMax)}. ` +
+      "The Play sweep uses the same pitch map, so a value between them sounds between the two tones.";
+  }
+
+  const anchors: PitchAnchor[] = roles.map((role) => {
+    const y = role === "lowest" || role === "only" ? yMin : role === "highest" ? yMax : 0;
+    return { role, y, frequencyHz: hz(y) };
+  });
+  // Lowest, then the axis, then highest: the cue climbs, which is the same
+  // direction pitch moves with y in the sweep.
+  const order: PitchAnchorRole[] = ["lowest", "only", "zero", "highest"];
+  anchors.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+
+  const tones: Tone[] = anchors.map((anchor, index) => ({
+    index,
+    startMs: index * interval,
+    frequencyHz: clampFrequency(anchor.frequencyHz),
+    pan: 0,
+    gain: NO_DELTA_GAIN,
+  }));
+
+  return { anchors, tones, speech };
 }
 
 /**

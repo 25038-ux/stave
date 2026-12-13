@@ -137,7 +137,13 @@ import {
   unreadableDocumentNotice,
 } from "./ui/state";
 import type { MirrorMessage, StorageLike } from "./ui/state";
-import { compileEarcon, compileSeries, compileSignAwareSeries, coordinateSpeech } from "./core/sonify";
+import {
+  compileEarcon,
+  compileSeries,
+  compileSignAwareSeries,
+  coordinateSpeech,
+  pitchScaleFor,
+} from "./core/sonify";
 import {
   BALANCE_CUE,
   BALANCE_CUE_REFUSAL,
@@ -1395,6 +1401,60 @@ function bootStudentWindow(): void {
     announce("Quadratic graph restored. Play sweep is available again.");
   }
 
+  /**
+   * Pass 194 (F109-1): the plain sweep is one pass with no fixed pitches, so a
+   * teacher could hear the shape but never a value. This plays the two (or
+   * three) reference tones the sweep is mapped onto, named with their exact
+   * values, and then stops. It is a separate cue on purpose: it does not change
+   * the sweep, the sample count or the sample order.
+   */
+  function playPitchScale(): void {
+    if (piecewiseMode) {
+      const plan = piecewiseFallback(PIECEWISE_DEMO);
+      cancelSweep();
+      status.textContent = plan.reason;
+      announce(plan.speech);
+      return;
+    }
+    if (equationIsEmpty()) {
+      status.textContent = "No pitch scale: the equation is empty.";
+      announce("The equation is empty, so there is no graph to calibrate yet.");
+      return;
+    }
+    if (graphFallbackNotice()) {
+      cancelSweep();
+      status.textContent = "No pitch scale: the graph is the demo, not this document.";
+      announce(`${GRAPH_FALLBACK_NOTICE} The pitch scale is withheld because the curve is not yours.`);
+      return;
+    }
+    const scale = pitchScaleFor(graphModel.points, { viewport: graphModel.viewport });
+    if (!scale) {
+      cancelSweep();
+      status.textContent = "No pitch scale: the graph has no readable samples.";
+      announce("The graph has no readable samples, so there is no pitch scale to play.");
+      return;
+    }
+    const count = scale.anchors.length;
+    const generation = (sweepGeneration += 1);
+    sweepPlaying = true;
+    status.textContent = `Pitch scale: ${count} reference ${count === 1 ? "tone" : "tones"}, then Play sweep replays the curve between them.`;
+    announce(scale.speech);
+    void presenter
+      .play(scale.tones)
+      .then((started) => {
+        if (generation !== sweepGeneration) return;
+        status.textContent = `Pitch scale finished: ${started} of ${scale.tones.length} reference tones started. Press P to hear the curve between them.`;
+      })
+      .catch(() => {
+        if (generation !== sweepGeneration) return;
+        status.textContent = "Sonification is unavailable in this browser.";
+      })
+      .finally(() => {
+        if (generation !== sweepGeneration) return;
+        sweepPlaying = false;
+      });
+  }
+
   function playSweep(): void {
     if (piecewiseMode) {
       // A7: a sweep would imply values the function does not have, so the
@@ -2439,6 +2499,9 @@ function bootStudentWindow(): void {
       case "play-graph":
         playSweep();
         return;
+      case "pitch-scale":
+        playPitchScale();
+        return;
       case "zero-line-sweep":
         playZeroLineSweep();
         return;
@@ -2836,6 +2899,7 @@ function bootStudentWindow(): void {
   });
   el("play-button").addEventListener("click", playSweep);
   el("zero-sweep-button").addEventListener("click", playZeroLineSweep);
+  el("pitch-scale-button").addEventListener("click", playPitchScale);
   el("stop-button").addEventListener("click", stopAudio);
   el("coords-button").addEventListener("click", speakCurrentPoint);
   el("summary-button").addEventListener("click", speakGraphSummary);

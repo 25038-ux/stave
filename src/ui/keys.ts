@@ -28,6 +28,7 @@ export type Shortcut =
   | "graph-change"
   | "balance-cue"
   | "play-graph"
+  | "pitch-scale"
   | "zero-line-sweep"
   | "stop-audio"
   | "toggle-graph-audio"
@@ -238,9 +239,13 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "d":
     case "D":
       return "graph-change";
+    // Shift+P is the pitch scale for the same sweep: P plays the curve, Shift+P
+    // first names the two (or three) pitches that curve is played between, so a
+    // single value can be read back from a pitch instead of only the shape.
     case "p":
-    case "P":
       return "play-graph";
+    case "P":
+      return event.shiftKey === true ? "pitch-scale" : "play-graph";
     case "z":
     case "Z":
       return "zero-line-sweep";
