@@ -1029,10 +1029,21 @@ legend {
  * 16.8-18.4 px and the label-plus-input rows 21.7 px high. 1.5rem at the 16 px
  * root is exactly 24 px; labels get the same floor so the hit area never
  * depends on which half of the row a pointer lands in.
+ *
+ * Pass 165: the declared 24 px was not the used width. Both radio groups are
+ * `display: inline-flex` rows, so each input is a flex item with the default
+ * `flex: 0 1 auto` and shrank to fit its text: measured in Chromium, the six
+ * settings radios came out 15.7-22.9 px wide at 1280 px, 13-17.8 px at 400 px
+ * and 13 px at 320 px — under the 24 px minimum the rule above was written for,
+ * and ragged row to row because each label shrank by a different amount. The
+ * inputs are fixed-size marks, not flexible content, so they opt out of
+ * shrinking (the `.switch-row` radios already did). Only the text beside them
+ * wraps.
  */
 .choice-list input[type="radio"] {
   width: var(--target-size);
   height: var(--target-size);
+  flex: none;
   margin: 0;
   accent-color: var(--accent);
 }
