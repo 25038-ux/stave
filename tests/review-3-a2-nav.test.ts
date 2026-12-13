@@ -5,6 +5,7 @@ import {
   focusNode,
   isCursorConsistent,
   moveCursor,
+  scanOperand,
   traversalOrder,
 } from "../src/core/cursor";
 import type { CursorCommand } from "../src/core/cursor";
@@ -34,7 +35,7 @@ const COMMANDS: CursorCommand[] = [
 ];
 
 /** Breadth-first search over real cursor transitions: minimum keystrokes per node. */
-function keystrokeCosts(tree: StaveTree): Map<string, number> {
+function keystrokeCosts(tree: StaveTree, scan = false): Map<string, number> {
   const costs = new Map<string, number>();
   const start = createCursor(tree);
   costs.set(start.nodeId, 0);
@@ -44,10 +45,13 @@ function keystrokeCosts(tree: StaveTree): Map<string, number> {
     distance += 1;
     const next: CursorState[] = [];
     for (const cursor of frontier) {
-      for (const command of COMMANDS) {
-        const moved = moveCursor(tree, cursor, command);
+      const moves = COMMANDS.map((command) => moveCursor(tree, cursor, command));
+      if (scan) {
+        moves.push(scanOperand(tree, cursor, "next"), scanOperand(tree, cursor, "previous"));
+      }
+      for (const moved of moves) {
         // A trap would be a move that leaves the tree or lands on a ghost node.
-        if (!findNode(tree, moved.nodeId)) throw new Error(`move ${command} left the tree`);
+        if (!findNode(tree, moved.nodeId)) throw new Error("move left the tree");
         if (costs.has(moved.nodeId)) continue;
         costs.set(moved.nodeId, distance);
         next.push(moved);
@@ -121,20 +125,25 @@ describe("A2 cursor cost over the documented commands", () => {
     });
   }
 
-  it("reaches the published demo fixture within the measured 6-key bound", () => {
+  it("reaches every demo node within the spec's 5-key bound via the published scan", () => {
     const tree = buildQuadratic();
-    const costs = keystrokeCosts(tree);
-    // Measured, not assumed: the literal "5 keys or fewer" holds for 12 of the
-    // 13 demo nodes; the fraction numerator needs one more key (tab order, or
-    // right/right/... into the fraction and then down twice).
+    // The structural map alone cannot beat 6 keys to the numerator; that is why
+    // the operand scan (n / Shift+N) is published in the help table and legend.
+    const structuralOnly = keystrokeCosts(tree);
+    expect(structuralOnly.get("num")).toBe(6);
+    // With the published scan, the literal "5 keys or fewer" holds everywhere.
+    const costs = keystrokeCosts(tree, true);
     expect(costs.get("quad")).toBe(0);
     expect(costs.get("lhs")).toBe(1);
+    expect(costs.get("num")).toBe(3);
+    expect(costs.get("den")).toBe(4);
     const overFive = [...costs.entries()].filter(([, cost]) => cost > 5).map(([id]) => id);
-    expect(overFive).toEqual(["num"]);
-    expect(costs.get("num")).toBeLessThanOrEqual(6);
+    expect(overFive).toEqual([]);
     for (const [id, cost] of costs) {
-      expect(cost, `${id} cost`).toBeLessThanOrEqual(id === "num" ? 6 : 5);
+      expect(cost, `${id} cost`).toBeLessThanOrEqual(5);
     }
+    // The fixture is untouched: same nodes, same depth bound.
+    expect(Object.keys(tree.nodes)).toHaveLength(13);
   });
 
   it("keeps the demo inside the published depth bound that is announced", () => {
