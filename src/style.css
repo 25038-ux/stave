@@ -946,6 +946,15 @@ td.coordinate-value {
 
 td.coordinate-speak {
   text-align: right;
+  /*
+   * Pass 161: a row can now carry two actions ("Speak row", "Trace on graph").
+   * Wrapping keeps both at their measured height instead of squeezing them, and
+   * the cell never widens the table past the panel's scroll container.
+   */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  justify-content: flex-end;
 }
 
 td.coordinate-speak button {

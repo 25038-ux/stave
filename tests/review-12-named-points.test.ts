@@ -131,6 +131,12 @@ describe("F900-1 named points: keyboard routing and shipped controls", () => {
     expect(help?.action).toContain("named point");
     // The graph caption already promises exact named points; keep the words aligned.
     expect(main).toContain("Named point ${step.index + 1} of ${step.count}");
-    expect(main).toContain("nearestSampleIndex(graphModel.points, step.row.x)");
+    // Pass 161 moved this parking step into `parkOnNamedPoint` so the
+    // exact-coordinates table could reuse it; the behaviour pinned here (the
+    // slider snaps to the nearest sample, speech keeps the exact row) is
+    // unchanged, so the assertion follows it rather than being dropped.
+    expect(main).toContain("function parkOnNamedPoint(row: CoordinateRow)");
+    expect(main).toContain("nearestSampleIndex(graphModel.points, row.x)");
+    expect(main).toContain("parkOnNamedPoint(step.row);");
   });
 });

@@ -58,6 +58,7 @@ import {
   nearestSampleIndex,
   pickGraphSample,
   stepNamedPoint,
+  traceTarget,
 } from "./ui/graph";
 import { summarizeQuadratic } from "./ui/summary";
 import { GraphChangeWatch } from "./ui/graph-change";
@@ -663,6 +664,22 @@ function bootStudentWindow(): void {
         button.setAttribute("aria-label", `Speak row: ${row.speech}`);
         button.addEventListener("click", () => announce(row.speech, null));
         speak.append(button);
+        // Pass 161: a row that really is a named point on the plotted curve can
+        // also move the graph to itself. The piecewise branch table reuses this
+        // renderer with rows that are not graph landmarks, so the trace button
+        // is offered only when the label resolves in `graphModel.coordinateRows`
+        // — a button that parked the marker on a different value would lie.
+        const named = namedPointFor(row.label);
+        if (named) {
+          const trace = document.createElement("button");
+          trace.type = "button";
+          trace.className = "button button-quiet";
+          trace.textContent = "Trace on graph";
+          trace.dataset.traceRow = named.label;
+          trace.setAttribute("aria-label", `Trace on graph: ${named.speech}`);
+          trace.addEventListener("click", () => traceNamedRow(named));
+          speak.append(trace);
+        }
         tr.append(label, x, y, speak);
         return tr;
       }),
@@ -814,6 +831,52 @@ function bootStudentWindow(): void {
     layer.append(label);
   }
 
+  /** The graph's own row for a table label, or null when it is not a landmark. */
+  function namedPointFor(label: string): CoordinateRow | null {
+    if (piecewiseMode || equationIsEmpty()) return null;
+    return traceTarget(graphModel.coordinateRows, label);
+  }
+
+  /**
+   * Parks the marker on one exact named point. Shared by named-point stepping
+   * and the exact-coordinates table (pass 161) so both paths move the same
+   * state: `namedPointLabel`, the scrub sample and the readout. The slider
+   * moves to the nearest sample for visual continuity; the spoken value and the
+   * readout stay the exact row, never the sample.
+   */
+  function parkOnNamedPoint(row: CoordinateRow): void {
+    namedPointLabel = row.label;
+    const nearest = nearestSampleIndex(graphModel.points, row.x);
+    if (nearest >= 0) scrubIndex = nearest;
+    updateMarker();
+  }
+
+  /**
+   * Pass 161 (feature discovery). The exact-coordinates table could speak a
+   * row but not show it: a keyboard user who read "Vertex, x equals 2.5" had to
+   * leave the table and press Previous/Next named point until the graph
+   * happened to agree, and the table therefore never told them where their
+   * exploration was. Tracing a row parks the shared position on that exact
+   * point, speaks it with the same landmark cue named-point stepping uses, and
+   * leaves `namedPointLabel` set so the next named-point step continues from
+   * the row they chose.
+   */
+  function traceNamedRow(row: CoordinateRow): void {
+    const parked = traceTarget(graphModel.coordinateRows, row.label);
+    if (!parked) return;
+    const index = graphModel.coordinateRows.indexOf(parked);
+    const notice = graphFallbackNotice();
+    const lead = notice ? `${notice} ` : "";
+    const cue = landmarkCue(parked, graphModel.coefficients);
+    const tail = landmarkPhrase(cue);
+    parkOnNamedPoint(parked);
+    announce(
+      `${lead}Named point ${index + 1} of ${graphModel.coordinateRows.length}: ${parked.label}, x equals ${formatExact(parked.x)}, y equals ${formatExact(parked.y)}${tail}.`,
+      cue?.haptic ?? "",
+    );
+    if (cue?.earcon) void presenter.play(compileEarcon(cue.earcon));
+  }
+
   /**
    * F900-1: step through the exact named points. The slider only moves to the
    * nearest sample for visual continuity; speech and the readout stay exact.
@@ -845,10 +908,7 @@ function bootStudentWindow(): void {
       );
       return;
     }
-    namedPointLabel = step.row.label;
-    const nearest = nearestSampleIndex(graphModel.points, step.row.x);
-    if (nearest >= 0) scrubIndex = nearest;
-    updateMarker();
+    parkOnNamedPoint(step.row);
     announce(
       `${lead}Named point ${step.index + 1} of ${step.count}: ${step.row.label}, x equals ${formatExact(step.row.x)}, y equals ${formatExact(step.row.y)}${tail}.`,
       cue?.haptic ?? "",

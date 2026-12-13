@@ -903,3 +903,44 @@ editing control. The gate needs `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` in thi
 container (the default cache path is absent); without it the browser launch
 fails and no numbers are produced. Not measured: any real screen reader, TeX
 compiler or browser MathML renderer — serialiser and plain-text evidence only.
+
+## Pass 161 — a table row can show you where it is
+
+Feature discovery (F087-2, F079-2, F077-1 reviewed and not adopted); the gap
+came from the shipped app. Measured in Chromium against the built bundle,
+before the change: the exact-coordinates table had four rows with one button
+each, "Speak row". Pressing the Vertex row's button announced the row and left
+the graph where it was (`point 31 of 61 · x equals 2.5, y equals -0.25`); after
+scrubbing to `point 11 of 61 · x equals -0.5`, pressing the Left root row's
+button still spoke the row and changed nothing on the graph. A keyboard user
+reading "Left root, x equals 2" had to leave the table and press Next named
+point until the marker happened to agree, and a traced row could not move the
+shared `namedPointLabel` that Previous/Next named point continue from.
+
+Each row whose label is a real named point on the plotted curve now also offers
+"Trace on graph" (`aria-label` starts with that visible label). It parks the
+marker through the same `parkOnNamedPoint()` the named-point stepping uses,
+speaks the same "Named point N of M: …" sentence with the landmark cue, and
+puts the same sentence on the mirror. Measured after: tracing Left root moves the
+readout to `named point 1 of 4 · Left root · x equals 2, y equals 0 · on the
+x-axis, right of the origin`, the next `]` gives Vertex (so the position is
+shared, not a second cursor), tracing Y intercept puts `Named point 4 of 4: Y
+intercept, x equals 0, y equals 6, on the y-axis.` on the mirror speech line
+with the `intersection, short tick` haptic.
+
+The piecewise branch table reuses the same renderer, and its rows are branch
+values rather than landmarks, so the trace button is gated on `traceTarget()`
+resolving the label in `graphModel.coordinateRows`; the piecewise table keeps
+"Speak row" alone (measured: 6 rows, 1 button each). "Speak row" itself is
+unchanged and still only speaks.
+
+Verified: `npm test` 149 files / 1190 tests (+8,
+`tests/review-161-trace-named-row.test.ts`; one pass-12 pin moved with the
+parking code into `parkOnNamedPoint`, same behaviour), `npm run build` clean,
+`sh /control/gate.sh` (with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`) → cold
+60 ms, 0 desktop/narrow overflow, 0 visible editing controls, nav true, 0 page
+errors, 0 external requests, 0 axe findings. New buttons measure 78.8 × 35.2 px
+at 1280 and the table adds no horizontal scroll at 320 px. Not measured: any
+real screen reader or screen-reader announcement timing, and whether the extra
+per-row button slows table traversal for real users — 4 more Tab stops in the
+default document, 2-4 in other shapes, which is the cost of this change.

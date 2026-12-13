@@ -293,6 +293,20 @@ export type NamedPointStep = {
  * ends it reports the edge instead of trapping a keyboard user in a cycle.
  * With no current point the step starts at the near edge.
  */
+/**
+ * Pass 161: the named point a coordinate-table row may trace, or null when the
+ * row is not a named point on the plotted curve.
+ *
+ * The exact-coordinates table is shared with the piecewise example, whose rows
+ * are branch values, not landmarks: tracing one of those would park the marker
+ * on a different value while announcing the row, so the lookup is what decides
+ * whether the action is offered at all. Labels are the key, so `coordinateRows`
+ * must keep them unique (pinned in the regression test).
+ */
+export function traceTarget(rows: CoordinateRow[], label: string): CoordinateRow | null {
+  return rows.find((row) => row.label === label) ?? null;
+}
+
 export function stepNamedPoint(
   rows: CoordinateRow[],
   currentLabel: string | null,
