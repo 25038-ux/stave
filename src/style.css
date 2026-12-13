@@ -659,6 +659,22 @@ select:focus {
   stroke-linejoin: round;
 }
 
+/*
+ * Pass 75: a piecewise model draws one <path class="segment"> per branch into
+ * #graph-segments so no slope is invented across a gap; the single #graph-path
+ * is emptied in that mode. Those branches matched no rule at all, so they took
+ * the SVG default `stroke: none` and the curve silently disappeared when the
+ * piecewise sample was selected (measured at 1280px: 2166 -> 240 curve-coloured
+ * pixels, the remainder being the named points). Same stroke contract, keyed by
+ * class so both models share one visual language.
+ */
+#graph .segment {
+  stroke: var(--structure);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 #graph .marker {
   fill: var(--canvas);
   stroke: var(--accent);
@@ -1181,6 +1197,11 @@ html[data-reduced-motion="true"] *::after {
   }
 
   #graph-path {
+    stroke: CanvasText;
+  }
+
+  /* Piecewise branches need the same treatment; they are not #graph-path. */
+  #graph .segment {
     stroke: CanvasText;
   }
 

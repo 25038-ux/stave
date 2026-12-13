@@ -225,3 +225,52 @@ describe("A7 piecewise: an open branch end is a limit, never a value", () => {
     expect(body).toMatch(/\$\{graphPointSpeech\(point\)\}\.\$\{tail\}/);
   });
 });
+
+/*
+ * Pass 75: the piecewise branches were styled by nothing.
+ *
+ * renderGraph() draws the piecewise model as one <path class="segment"> per
+ * branch into #graph-segments and empties #graph-path. The curve colour lived
+ * only on the `#graph-path` id selector, so those branches inherited the SVG
+ * default `stroke: none` and the plotted curve vanished the moment the
+ * piecewise sample was selected (measured in Chromium at 1280px: 2166 -> 240
+ * curve-coloured pixels, the 240 being the named points). This pins the CSS
+ * contract that makes .segment paint with the same stroke language.
+ */
+function ruleBody(source: string, selector: string): string {
+  const start = source.indexOf(`${selector} {`);
+  expect(start, `missing rule for ${selector}`).toBeGreaterThanOrEqual(0);
+  const open = source.indexOf("{", start);
+  const close = source.indexOf("}", open);
+  return source.slice(open + 1, close);
+}
+
+function ruleDeclarations(body: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const chunk of body.split(";")) {
+    const colon = chunk.indexOf(":");
+    if (colon < 0) continue;
+    map.set(chunk.slice(0, colon).trim(), chunk.slice(colon + 1).trim());
+  }
+  return map;
+}
+
+describe("A7 piecewise: the branches are actually painted", () => {
+  it("gives .segment the same stroke contract as the continuous curve", () => {
+    const segment = ruleDeclarations(ruleBody(css, "#graph .segment"));
+    const curve = ruleDeclarations(ruleBody(css, "#graph-path"));
+
+    expect(segment.get("stroke")).toBe(curve.get("stroke"));
+    expect(segment.get("stroke")).toBe("var(--structure)");
+    expect(segment.get("stroke")).not.toBe("none");
+    expect(segment.get("stroke-width")).toBe(curve.get("stroke-width"));
+    expect(segment.get("stroke-linecap")).toBe(curve.get("stroke-linecap"));
+    expect(segment.get("stroke-linejoin")).toBe(curve.get("stroke-linejoin"));
+  });
+
+  it("keeps the branches visible under OS forced colours", () => {
+    const forced = css.slice(css.indexOf("@media (forced-colors: active)"));
+    const segment = ruleDeclarations(ruleBody(forced, "#graph .segment"));
+    expect(segment.get("stroke")).toBe("CanvasText");
+  });
+});
