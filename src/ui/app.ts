@@ -21,6 +21,7 @@ import { describeCursor, nodeLabel, operandSlot } from "./describe";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
 import { undoGuidance } from "./value-draft";
+import { validationChange } from "./validation-change";
 import type { EditSnapshot } from "./history";
 
 /**
@@ -302,8 +303,30 @@ function remember(
   };
 }
 
-/** Applies one action. Never throws for user input; errors become announcements. */
+/**
+ * Applies one action and appends a one-line notice when that action changes
+ * validation status. The notice rides on the same announcement as the edit, so
+ * it cannot cancel the node speech it follows; a move that leaves validation
+ * untouched adds nothing. See `validationChange`.
+ */
 export function reduce(state: AppState, action: AppAction): AppTransition {
+  const before = validateDocument(state.tree);
+  const result = reduceAction(state, action);
+  const change = validationChange(before, validateDocument(result.state.tree));
+  if (!change || !result.announcement) return result;
+  const text = `${result.announcement.text} ${change.text}`;
+  return {
+    state: { ...result.state, speechLine: text },
+    announcement: {
+      ...result.announcement,
+      text,
+      hapticClass: change.severity === "error" ? "error" : result.announcement.hapticClass,
+    },
+  };
+}
+
+/** Applies one action. Never throws for user input; errors become announcements. */
+function reduceAction(state: AppState, action: AppAction): AppTransition {
   switch (action.type) {
     case "move": {
       const cursor = moveCursor(state.tree, state.cursor, action.command);
