@@ -167,6 +167,57 @@ export function positionChain(tree: StaveTree, cursor: CursorState): string {
   return `Position: ${head}${bridge}${rootClause}`;
 }
 
+export type Surroundings = { status: string; speech: string };
+
+export function describeSurroundings(tree: StaveTree, cursor: CursorState): Surroundings {
+  const node = findNode(tree, cursor.nodeId);
+  if (!node) {
+    return {
+      status: "No part selected",
+      speech:
+        "No part is selected, so there is nothing around it. Press Home or Tab to return to the document.",
+    };
+  }
+  const label = nodeLabelInPlace(tree, node);
+  const firstChild = node.children.length > 0 ? findNode(tree, node.children[0]) : null;
+  const inside =
+    node.children.length === 0
+      ? "It has nothing inside."
+      : `${node.children.length} part${node.children.length === 1 ? "" : "s"} inside; Down enters ${
+          firstChild ? nodeLabelInPlace(tree, firstChild) : "the first part"
+        }.`;
+
+  const parent = node.parent ? findNode(tree, node.parent) : null;
+  if (!parent) {
+    return {
+      status: `around ${label}: root, no parent or siblings`,
+      speech: `Around the whole equation: ${label} is the root, so it has no parent and no siblings. ${inside} Cursor stayed on ${label}.`,
+    };
+  }
+
+  const index = parent.children.indexOf(node.id);
+  const total = parent.children.length;
+  if (index < 0) {
+    // A stale parent link: name the parent and admit the position is unknown
+    // rather than inventing a sibling index that the tree does not have.
+    return {
+      status: `around ${label}: place unknown in ${nodeLabel(parent)}`,
+      speech: `Around ${label}: its parent is ${nodeLabel(parent)}, but its place among that parent's parts is unknown. Cursor stayed on ${label}.`,
+    };
+  }
+  const previous = index > 0 ? findNode(tree, parent.children[index - 1]) : null;
+  const next = index < total - 1 ? findNode(tree, parent.children[index + 1]) : null;
+  const before = previous ? nodeLabelInPlace(tree, previous) : null;
+  const after = next ? nodeLabelInPlace(tree, next) : null;
+  const place = `part ${index + 1} of ${total} in ${nodeLabel(parent)}`;
+  const beforeSpeech = before ? `Before it, ${before}.` : "Nothing before it: it is the first part there.";
+  const afterSpeech = after ? `After it, ${after}.` : "Nothing after it: it is the last part there.";
+  return {
+    status: `around ${label}: ${place} · before ${before ?? "nothing"} · after ${after ?? "nothing"}`,
+    speech: `Around ${label}: ${place}. ${beforeSpeech} ${afterSpeech} Parent ${nodeLabel(parent)}. ${inside} Cursor stayed on ${label}.`,
+  };
+}
+
 export function severityCounts(report: ValidationReport): { errors: number; warnings: number } {
   let errors = 0;
   let warnings = 0;
@@ -247,6 +298,7 @@ export function helpRows(): HelpRow[] {
     { keys: "W", action: "Read the whole equation once in reading order, exactly as the alt-text export reads it, then say which node has focus and its depth" },
     { keys: "L", action: "Read just the selected part once, as the alt-text export words that subtree, with explicit boundaries (for example fraction numerator ... over denominator ... end fraction), then name its depth and, for a fraction operand, whether it is the numerator or denominator: one key isolates a nested denominator without replaying the whole document" },
     { keys: "I", action: "Say where the selected node sits: its child number and how many siblings share that parent, repeated at every level up to the root, so two same-kind operands (for example two terms) can be told apart without walking the tree" },
+    { keys: "A", action: "Say what surrounds the selected part without moving the cursor: its place among its siblings, the part before it and the part after it, its parent, and what Down would enter (for example \"Around numerator term 5: part 1 of 2 in fraction. Nothing before it: it is the first part there. After it, denominator term 6. Parent fraction.\")" },
     { keys: "E", action: "Go to the next validation issue: move the cursor to that node and hear the problem and its path; after the last one it wraps to the first" },
     { keys: "F", action: "Move focus into the Selected node value field for the part under the cursor, with whatever it holds preselected, and hear which part and which value you are about to edit. One press from any depth: the field sits after the whole expression, so walking there itself cost 6 presses from the demo numerator and 13 from the root; Enter commits, Escape returns to the equation" },
     { keys: "U", action: "Undo the last edit that changed the document (remove, insert, value, reset) and return the cursor to where it was; says so plainly when no earlier edit is left. Y redoes the edit U just took back" },

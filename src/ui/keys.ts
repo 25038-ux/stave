@@ -31,6 +31,7 @@ export type Shortcut =
   | "read-equation"
   | "read-part"
   | "position"
+  | "surroundings"
   | "next-issue"
   | "edit-value"
   | "remove-part"
@@ -279,6 +280,13 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "i":
     case "I":
       return "position";
+    // A names what is *around* the selected part — its place among siblings,
+    // the part before and after it, its parent and what Down would enter —
+    // without moving the cursor. Hearing the neighbour on the other side used
+    // to cost a cursor move and a move back (measured: 2 moves, 2 speeches).
+    case "a":
+    case "A":
+      return "surroundings";
     // Jumps the structural cursor to the next node validation complained about.
     case "e":
     case "E":

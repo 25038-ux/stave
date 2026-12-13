@@ -9,6 +9,7 @@ import {
   registerCycleAnnouncement,
   nodeLabel,
   positionChain,
+  describeSurroundings,
   severityCounts,
   validationState,
   validationSummary,
@@ -1997,6 +1998,12 @@ function bootStudentWindow(): void {
         // Position counts come from the tree itself, so a repaired or stale
         // cursor path cannot report a sibling that is no longer there.
         announce(positionChain(state.tree, state.cursor));
+        return;
+      }
+      case "surroundings": {
+        // Names the neighbours without moving the cursor, so hearing the part
+        // on the other side no longer costs a move out and a move back.
+        announce(describeSurroundings(state.tree, state.cursor).speech);
         return;
       }
       case "toggle-mirror":
