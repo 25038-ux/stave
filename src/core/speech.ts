@@ -21,6 +21,34 @@ export const REGISTER_RATE: Record<Register, number> = {
   verbose: 0.9,
 };
 
+/**
+ * User speech-speed multiplier.
+ *
+ * `REGISTER_RATE` is a per-register engineering default, not a reading speed
+ * every listener wants: an experienced screen-reader user typically runs much
+ * faster, and a first-time listener often wants slower. Web Speech `rate` is a
+ * dimensionless ratio (1 = the voice default) and the browser accepts roughly
+ * 0.1-10, so the author can scale the register rate instead of being stuck with
+ * one fixed speed. The bounds are deliberately narrow enough that the scaled
+ * rate stays inside that documented range for all three registers.
+ */
+export const SPEECH_SPEED = { min: 0.6, max: 1.8, step: 0.1, default: 1 } as const;
+
+/** Clamps a speed multiplier; non-finite input falls back to the default. */
+export function clampSpeechSpeed(value: number | null | undefined): number {
+  const speed =
+    typeof value === "number" && Number.isFinite(value) ? value : SPEECH_SPEED.default;
+  const bounded = Math.min(SPEECH_SPEED.max, Math.max(SPEECH_SPEED.min, speed));
+  // One decimal of resolution is what the control offers; rounding here keeps
+  // e.g. 0.9 * 1.1 from leaking 0.9900000000000001 into a stored utterance.
+  return Math.round(bounded * 10) / 10;
+}
+
+/** The `rate` sent to the voice: register default times the author's speed. */
+export function scaledRate(register: Register, speed?: number | null): number {
+  return Math.round(REGISTER_RATE[register] * clampSpeechSpeed(speed) * 100) / 100;
+}
+
 /** Web Speech pitch is a 0-2 ratio; the spec's +/-8 Hz cannot be sent directly. */
 export const SPEECH_PITCH = {
   min: 0,

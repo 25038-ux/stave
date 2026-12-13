@@ -60,6 +60,7 @@ import { symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import type { PaletteSymbol } from "./ui/lexicon";
 import { renderMath } from "./ui/math";
 import { Presenter } from "./ui/present";
+import { SPEECH_SPEED } from "./core/speech";
 import {
   expressionExit,
   isFormControlTarget,
@@ -291,6 +292,7 @@ function bootStudentWindow(): void {
   const presenter = new Presenter({
     mode: state.settings.announcementMode,
     register: state.settings.register,
+    speechSpeed: state.settings.speechSpeed,
     haptics: state.settings.haptics,
     announcer,
     status,
@@ -749,8 +751,19 @@ function bootStudentWindow(): void {
     for (const input of document.querySelectorAll<HTMLInputElement>('input[name="register"]')) {
       input.checked = input.value === state.settings.register;
     }
+    const speed = el<HTMLInputElement>("speech-speed");
+    speed.value = String(state.settings.speechSpeed);
+    speed.setAttribute("aria-valuetext", speedLabel(state.settings.speechSpeed));
+    el<HTMLOutputElement>("speech-speed-value").textContent = speedLabel(
+      state.settings.speechSpeed,
+    );
     el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
     el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
+  }
+
+  /** The visible and spoken label for one speed multiplier. */
+  function speedLabel(speed: number): string {
+    return speed === SPEECH_SPEED.default ? "normal" : `${speed.toFixed(1)} times`;
   }
 
   type ExportKind = "mathml" | "latex" | "altText";
@@ -931,6 +944,7 @@ function bootStudentWindow(): void {
     state = result.state;
     presenter.setMode(state.settings.announcementMode);
     presenter.setRegister(state.settings.register);
+    presenter.setSpeechSpeed(state.settings.speechSpeed);
     presenter.setHaptics(state.settings.haptics);
     if (result.announcement) {
       // BUILD-SPEC-v1 §10: the mirror shows the haptic class of the node the
@@ -1566,6 +1580,20 @@ function bootStudentWindow(): void {
   el("redo-button").addEventListener("click", () => apply({ type: "redo" }));
   packSelect.addEventListener("change", () => {
     apply({ type: "set-pack", pack: packSelect.value as AppState["pack"] });
+  });
+  const speedInput = el<HTMLInputElement>("speech-speed");
+  // `input` previews while dragging or arrow-stepping without a spoken line per
+  // step; `change` commits the chosen speed and announces it at that speed, so
+  // the confirmation is itself the audible sample.
+  speedInput.addEventListener("input", () => {
+    const value = Number(speedInput.value);
+    presenter.setSpeechSpeed(value);
+    const label = speedLabel(Number.isFinite(value) ? value : SPEECH_SPEED.default);
+    speedInput.setAttribute("aria-valuetext", label);
+    el<HTMLOutputElement>("speech-speed-value").textContent = label;
+  });
+  speedInput.addEventListener("change", () => {
+    apply({ type: "settings", patch: { speechSpeed: Number(speedInput.value) } });
   });
   el<HTMLInputElement>("haptics-toggle").addEventListener("change", (event) => {
     apply({ type: "settings", patch: { haptics: (event.target as HTMLInputElement).checked } });

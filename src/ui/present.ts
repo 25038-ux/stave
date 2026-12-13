@@ -1,8 +1,9 @@
 import {
-  REGISTER_RATE,
   SpeechPlayer,
+  clampSpeechSpeed,
   createBrowserSpeechAdapter,
   routeAnnouncement,
+  scaledRate,
 } from "../core/speech";
 import type { AnnouncementMode, Register } from "../core/speech";
 import { detectHapticSupport, hapticForClass, triggerHaptic } from "../core/haptic";
@@ -21,6 +22,8 @@ import type { TonePlayerHandle } from "./audio";
 export type PresenterOptions = {
   mode: AnnouncementMode;
   register: Register;
+  /** Speed multiplier applied to every spoken line; 1 keeps register defaults. */
+  speechSpeed?: number;
   haptics: boolean;
   announcer: HTMLElement;
   status: HTMLElement;
@@ -37,12 +40,14 @@ export class Presenter {
   private readonly navigatorLike: { vibrate?: unknown } | null;
   mode: AnnouncementMode;
   register: Register;
+  speechSpeed: number;
   haptics: boolean;
   vibrationSupported: boolean;
 
   constructor(private readonly options: PresenterOptions) {
     this.mode = options.mode;
     this.register = options.register;
+    this.speechSpeed = clampSpeechSpeed(options.speechSpeed);
     this.haptics = options.haptics;
     this.navigatorLike =
       options.navigatorLike !== undefined
@@ -65,7 +70,7 @@ export class Presenter {
       this.speech.enqueue({
         text: route.browserSpeechText,
         pitch: 1,
-        rate: REGISTER_RATE[this.register],
+        rate: scaledRate(this.register, this.speechSpeed),
         gapAfterMs: 0,
       });
     }
@@ -104,6 +109,11 @@ export class Presenter {
 
   setRegister(register: Register): void {
     this.register = register;
+  }
+
+  /** Applies the author's speed multiplier to every subsequent spoken line. */
+  setSpeechSpeed(speed: number): void {
+    this.speechSpeed = clampSpeechSpeed(speed);
   }
 
   setHaptics(enabled: boolean): void {

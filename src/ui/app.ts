@@ -14,6 +14,7 @@ import { validateDocument } from "../core/validate";
 import type { HapticClass } from "../core/haptic";
 import { hapticForNode } from "../core/haptic";
 import type { AnnouncementMode, Register } from "../core/speech";
+import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, validateSettings } from "./state";
 import { describeCursor, nodeLabel, operandSlot } from "./describe";
@@ -215,6 +216,11 @@ function patchSettings(current: Settings, patch: Partial<Settings>): Settings {
   if (patch.register !== undefined) {
     const register: Register = validateSettings({ register: patch.register }).register;
     next.register = register;
+  }
+  if (patch.speechSpeed !== undefined) {
+    // The clamp lives in one place (core/speech), so a persisted or patched
+    // speed can never leave the range the control offers.
+    next.speechSpeed = validateSettings({ speechSpeed: patch.speechSpeed }).speechSpeed;
   }
   if (patch.haptics !== undefined) {
     next.haptics = validateSettings({ haptics: patch.haptics }).haptics;
@@ -453,9 +459,18 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
     }
     case "settings": {
       const settings = patchSettings(state.settings, action.patch);
-      const text = `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Haptics ${
-        settings.haptics ? "on" : "off"
-      }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`;
+      const speed =
+        settings.speechSpeed === SPEECH_SPEED.default
+          ? "normal"
+          : `${settings.speechSpeed.toFixed(1)} times`;
+      // A speed tweak speaks only the new speed, so the author hears the rate
+      // change immediately instead of a six-fact readout on every arrow step.
+      const onlySpeed = Object.keys(action.patch).every((key) => key === "speechSpeed");
+      const text = onlySpeed
+        ? `Speech speed ${speed}.`
+        : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
+            settings.haptics ? "on" : "off"
+          }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`;
       return transition({ ...state, settings }, text, state.cursor.nodeId, null);
     }
     case "replace-tree": {

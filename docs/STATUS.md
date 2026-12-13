@@ -172,3 +172,48 @@ logic is unit-tested.
   fraction and pressing U restored it. No page errors. Not a screen-reader run.
 - NOTRUN: no NVDA/JAWS session; the mirror speech line is the DOM readout, not
   proof of what speech synthesis produced.
+
+## review-56 — speech speed the author controls, always scaling the announcement
+
+- Feature hypothesis review (packets in `/evidence` are untrusted data; scores are
+  estimates): F026-1 "Multilingual STEM Phoneme Fallback Toggle" DECLINED this
+  pass (needs a curated second pronunciation table and a token-accuracy claim we
+  cannot honestly measure). Chosen gap instead, from observed product behaviour:
+  STAVE fixed one voice rate per register, so a slow synthetic voice left the
+  three-minute walkthrough too long and a fast one too dense; nothing in the
+  Reading preferences let the author change it, and no rate reached
+  `speechSynthesis` at anything but the register constant.
+- Change: `src/core/speech.ts` now owns the policy — `SPEECH_SPEED`
+  (0.6–1.8, step 0.1, default 1), `clampSpeechSpeed` (finite check, bounds,
+  1-decimal rounding) and `scaledRate(register, speed)`; `compileUtterance` keeps
+  `REGISTER_RATE` so wording/templates stay speed-independent. `Settings.speechSpeed`
+  is validated and persisted (`validateSettings` clamps, so an old or hand-edited
+  blob cannot pin the voice). `Presenter.setSpeechSpeed` applies `scaledRate` to
+  every announcement, including after a register change. `index.html` gets a
+  labelled range (`#speech-speed`, `aria-describedby` hint, `<output>` value),
+  `src/main.ts` syncs value + `aria-valuetext` and patches on `change`, and the
+  reducer speaks only "Speech speed 1.2 times." for a pure speed patch instead of
+  re-reading all six settings on every arrow step. `src/ui/keys.ts` already
+  exempts range inputs from structural shortcuts, so no editor key regressed.
+- Tests: `tests/review-56-speech-speed.test.ts` (7 cases): clamp bounds, junk and
+  ±Infinity → default, 1-decimal rounding; per-register `scaledRate` at
+  1x/1.4/1.8/0.6 with the default exactly equal to `REGISTER_RATE`; wording and
+  pitch unchanged by speed; `validateSettings` clamp/fallback and the persisted
+  round-trip through `saveState`/`readSettings`; reducer announcement text for
+  speed-only and combined patches with the tree untouched; and the rate the
+  speech adapter actually receives (1.52 at 1.6x, 0.57 at 0.6x, 1.38 at terse
+  0.6x) with identical text. `npm test` → 76 files / 691 tests; `npm run build` OK
+  (107.59 kB JS / 34.65 kB gzip, 14.40 kB CSS / 3.64 kB gzip); gate →
+  `coldMs 62`, `desktop 0`, `narrow 0`, `visibleEditing 0`, `nav true`,
+  `errors []`, `external []`, `axe []`.
+- Browser check (headless Chromium, `http://127.0.0.1` against `dist/`, stubbed
+  `speechSynthesis`): Tab focused `#speech-speed`; ArrowRight stepped 1 → 1.1 →
+  1.2 with the output reading "1.1 times"/"1.2 times" and `aria-valuetext`
+  matching; the cursor readout stayed `row · depth 0`; the adapter received
+  `rate 1.05` then `1.14` (standard 0.95 × speed); Tab moved on to
+  `pack-select`; no page errors.
+- NOTRUN: no real screen reader or real voice, so "audibly faster" is inferred
+  from the rate handed to the adapter, not from listening; no manual test of
+  voices that ignore `rate`. Next priority: make the slider show its 0.6–1.8
+  scale as tick labels for sighted users, and consider a one-line sample
+  sentence spoken on commit so the rate difference is audible immediately.

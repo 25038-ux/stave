@@ -714,6 +714,29 @@ select:focus {
   font-size: var(--text-base);
 }
 
+/* Speech speed (pass 56): the same native slider geometry as the scrub, so the
+   40px hit area and keyboard stepping are inherited rather than re-derived. */
+.speed-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.speed-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  accent-color: var(--accent);
+}
+
+.speed-row output {
+  color: var(--structure);
+  font-size: var(--text-base);
+  /* Reserve room for "1.8 times" so the label does not jostle the slider. */
+  min-width: 5.5ch;
+}
+
 /* Read the curve at a typed x (pass 44, F020-1): a reading tool, not an editor. */
 
 .probe-row {

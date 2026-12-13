@@ -1,6 +1,7 @@
 import type { Node, PackId, StaveTree } from "../core/types";
 import { NODE_KINDS } from "../core/types";
 import type { AnnouncementMode, Register } from "../core/speech";
+import { SPEECH_SPEED, clampSpeechSpeed } from "../core/speech";
 import { validateTreeInvariants } from "../core/tree";
 import { buildQuadratic } from "../core/tree";
 
@@ -26,6 +27,12 @@ export type Settings = {
   /** Kept for backwards compatibility with the persisted shape. */
   speechMode: AnnouncementMode;
   register: Register;
+  /**
+   * Speed multiplier applied to every spoken line (see SPEECH_SPEED). 1 keeps
+   * the register defaults; the author owns the rate because a fixed speed fits
+   * neither an experienced nor a first-time listener.
+   */
+  speechSpeed: number;
   haptics: boolean;
   reducedMotion: boolean;
 };
@@ -34,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   announcementMode: "instrument",
   speechMode: "instrument",
   register: "standard",
+  speechSpeed: SPEECH_SPEED.default,
   haptics: true,
   reducedMotion: false,
 });
@@ -67,6 +75,10 @@ export function validateSettings(raw: unknown): Settings {
     register: REGISTERS.includes(raw.register as Register)
       ? (raw.register as Register)
       : DEFAULT_SETTINGS.register,
+    speechSpeed:
+      typeof raw.speechSpeed === "number" && Number.isFinite(raw.speechSpeed)
+        ? clampSpeechSpeed(raw.speechSpeed)
+        : DEFAULT_SETTINGS.speechSpeed,
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : DEFAULT_SETTINGS.haptics,
     reducedMotion:
       typeof raw.reducedMotion === "boolean" ? raw.reducedMotion : DEFAULT_SETTINGS.reducedMotion,
