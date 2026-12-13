@@ -102,6 +102,7 @@ import type { Shortcut } from "./ui/keys";
 import {
   MIRROR_HEARTBEAT_MS,
   MIRROR_LIVE_TEXT,
+  MIRROR_UNREADABLE_TEXT,
   MirrorBridge,
   MirrorLivenessClock,
   hideStudentSurface,
@@ -200,13 +201,50 @@ let lastMirrorTreeKey: string | null = null;
 
 /** Renders one received mirror message into the read-only second window. */
 function renderMirrorWindow(message: MirrorMessage): void {
-  const snapshot: MirrorSnapshot = mirrorSnapshotModel(message);
+  const wait = el("mirror-wait");
+  // Pass 181: draw before writing the facts and the status line, and treat a
+  // throw as "received but unreadable". Before this guard a peer snapshot the
+  // renderer could not draw (measured: a `version: 1` message whose tree had no
+  // `nodes` map) threw out of the handler *after* the status line already said
+  // "Live", leaving that claim over the previous document with no page error
+  // the reader could act on. `isMirrorMessage` now rejects those snapshots at
+  // the channel, and this is the in-window backstop for anything a future
+  // payload shape might still defeat.
+  let snapshot: MirrorSnapshot;
+  try {
+    snapshot = mirrorSnapshotModel(message);
+    const surface = el<HTMLElement>("mirror-w-surface");
+    const treeKey = mirrorTreeKey(message.tree);
+    if (treeKey !== lastMirrorTreeKey) {
+      surface.replaceChildren(renderMath(message.tree, { readOnly: true }));
+      // Set only after a successful draw, so a throw cannot mark an unrendered
+      // body as current.
+      lastMirrorTreeKey = treeKey;
+    }
+    // BUILD-SPEC-v1 §10 and the demo narration ("my instructor can follow the
+    // cursor"): the tree is rebuilt only when the document body changes, so the
+    // student's current node is marked in place on every message. The node stays
+    // a plain descriptive span — no tabindex, no handler — so the mirror remains
+    // read-only for keyboard and pointer users. `readOnly` also keeps
+    // `aria-activedescendant` off this plain wrapper: it is not focusable and has
+    // no widget role, so the attribute was both meaningless and an axe
+    // `aria-allowed-attr` (critical) violation on the instructor window.
+    markSelection(surface, message.cursorId, { readOnly: true });
+  } catch {
+    // A message did arrive, so the student window is alive: refresh the clock so
+    // the stale watchdog cannot replace this wording with a disconnection claim
+    // that would be false. The status must not say "Live" while the panel shows
+    // an older document.
+    mirrorLiveness.noteMessage(Date.now());
+    setTextIfChanged(wait, MIRROR_UNREADABLE_TEXT);
+    if (wait.dataset.state !== "unreadable") wait.dataset.state = "unreadable";
+    return;
+  }
   // Keep the status line in the accessibility tree: it is the live region that
   // tells a screen-reader user the mirror is now receiving updates. A message
   // also clears a previous "stale" claim, so reopening or focusing the student
   // window restores the live wording without a reload.
   mirrorLiveness.noteMessage(Date.now());
-  const wait = el("mirror-wait");
   if (wait.textContent !== MIRROR_LIVE_TEXT) wait.textContent = MIRROR_LIVE_TEXT;
   if (wait.dataset.state !== "live") wait.dataset.state = "live";
   // Every heartbeat republishes an unchanged snapshot. Writing identical text
@@ -221,21 +259,6 @@ function renderMirrorWindow(message: MirrorMessage): void {
   setTextIfChanged(el("mirror-w-register"), snapshot.registerLabel);
   setTextIfChanged(el("mirror-w-nodes"), `${snapshot.nodeCount} nodes`);
   setTextIfChanged(el("mirror-w-speech"), snapshot.speechLine || "No announcement yet.");
-  const treeKey = mirrorTreeKey(message.tree);
-  const surface = el<HTMLElement>("mirror-w-surface");
-  if (treeKey !== lastMirrorTreeKey) {
-    lastMirrorTreeKey = treeKey;
-    surface.replaceChildren(renderMath(message.tree, { readOnly: true }));
-  }
-  // BUILD-SPEC-v1 §10 and the demo narration ("my instructor can follow the
-  // cursor"): the tree is rebuilt only when the document body changes, so the
-  // student's current node is marked in place on every message. The node stays
-  // a plain descriptive span — no tabindex, no handler — so the mirror remains
-  // read-only for keyboard and pointer users. `readOnly` also keeps
-  // `aria-activedescendant` off this plain wrapper: it is not focusable and has
-  // no widget role, so the attribute was both meaningless and an axe
-  // `aria-allowed-attr` (critical) violation on the instructor window.
-  markSelection(surface, message.cursorId, { readOnly: true });
 }
 
 function bootMirrorWindow(): void {
