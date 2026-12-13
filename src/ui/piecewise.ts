@@ -209,6 +209,15 @@ function breakpointSentence(entry: PiecewiseBreakpoint): string {
   )} and the right branch is ${formatExact(entry.right)}, a jump of ${jump}.`;
 }
 
+/**
+ * Spoken refusal for the Vertex cue button while the piecewise example is on
+ * screen. The cue is a rising "minimum" earcon compiled from quadratic
+ * coefficients, so in piecewise mode it would name a vertex the drawing does
+ * not have and sound a tone the panel calls withheld.
+ */
+export const PIECEWISE_VERTEX_REFUSAL =
+  "The piecewise example has no single quadratic vertex, so there is no vertex cue. Press T for its exact branch values.";
+
 /** The mandatory fallback: withhold the sweep, speak exact structure instead. */
 export function piecewiseFallback(spec: PiecewiseSpec = PIECEWISE_DEMO): PiecewiseFallback {
   const sampled = samplePiecewise(spec, { perBranch: 2 });

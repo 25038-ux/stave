@@ -36,6 +36,7 @@ import {
   PIECEWISE_DEMO,
   piecewiseFallback,
   piecewiseGraphModel,
+  PIECEWISE_VERTEX_REFUSAL,
   piecewiseTableRows,
 } from "./ui/piecewise";
 import {
@@ -1074,6 +1075,14 @@ function bootStudentWindow(): void {
   }
 
   function vertexCue(): void {
+    // A7: the piecewise panel says "sound withheld" and has no quadratic
+    // vertex, so the cue refuses instead of firing a minimum earcon.
+    if (piecewiseMode) {
+      cancelSweep();
+      status.textContent = "No vertex cue: piecewise example.";
+      announce(PIECEWISE_VERTEX_REFUSAL);
+      return;
+    }
     if (equationIsEmpty()) {
       announce("The equation is empty, so there is no vertex to cue yet.");
       return;
