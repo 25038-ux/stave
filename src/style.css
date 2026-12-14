@@ -2672,8 +2672,16 @@ html:not([data-mirror="1"]) .workspace .button-accent{background:#cbb9ff;color:#
  .masthead{flex-wrap:wrap;justify-content:space-between;padding-block:.6rem .2rem}
  .nova-nav{order:4;width:100%;justify-content:space-between}
  .motion{margin-left:auto}
- .compose{width:100%;padding-top:.65rem;min-height:0}
- #earth{position:relative;display:block;width:100%;height:clamp(11.5rem,50vw,16rem);right:auto;margin:.3rem auto -.5rem}
+ /* Pass 219: on a phone the decorative atlas used to render before the
+    equation and pushed the hero to y=436 at 320x640, so a first-time reader
+    met artwork and chrome before the notation. Keep the same canvas, but put
+    the equation first, then the reading footer, then the atlas. Only visual
+    order changes: #earth is aria-hidden and not focusable, and the DOM order
+    of every reading and editing control is untouched. */
+ .equation-sheet{display:flex;flex-direction:column}
+ .compose{order:1;width:100%;padding-top:.65rem;min-height:0}
+ .equation-footer{order:2}
+ #earth{order:3;position:relative;display:block;width:100%;height:clamp(11.5rem,50vw,16rem);right:auto;margin:.75rem auto 0}
  .equation-sheet .panel-head,.quick-row,#expression{justify-content:center}
  #expression{min-height:5rem}#expression .math-surface{line-height:1.1}
  #voice-form{width:100%;max-width:none;margin-top:1.2rem;padding:.45rem}
