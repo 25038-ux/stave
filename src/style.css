@@ -3348,3 +3348,45 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) #graph-expres
     box-shadow: inset 0 0 0 1px #c6b6ff, 0 0.3rem 1rem #c6b6ff1f;
   }
 }
+
+/* Visual pass 261: Night Chemistry — retire the last maths verdict from the
+   reaction workspace.
+   Measured before this pass (Chemistry loaded through the top subject selector,
+   1280x820): the equation footer still printed "Reads as not a quadratic: the
+   graph shows the demo y = x² - 5x + 6, not this equation" as the widest,
+   largest line in the footer (#expression-summary, 481x25 at y=1070), while at
+   390px the footer was 119px tall with that sentence stacked above the caret
+   status. The sentence is a verdict about quadratic roots, not about the
+   reaction being edited, so in this view it reads as a result of the reaction.
+   The demo curve is already named truthfully in the plot-scope note beside the
+   graph, so the footer sentence is kept in the accessibility tree as text but
+   visually removed here, exactly as #graph-caption and #table-caption already
+   are. #cursor-line stays visible: it is live editing status, not maths.
+   Nothing is hidden with display:none, so no content is removed from the
+   accessible name/description graph, and Math and Physics are unchanged. */
+html:has(#subject-chem[aria-pressed="true"]) .equation-sheet .expression-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+html:has(#subject-chem[aria-pressed="true"]) .equation-sheet .equation-footer {
+  padding-top: 0;
+  border-top-color: #2c5a45;
+}
+html:has(#subject-chem[aria-pressed="true"]) .equation-sheet .equation-footer #cursor-line {
+  margin: 0;
+  color: #cfe6d9;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-sheet .equation-footer {
+  border-top-color: #ffffff;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-sheet .cursor-line {
+  color: #f0f0f0;
+}
