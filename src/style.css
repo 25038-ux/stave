@@ -3390,3 +3390,50 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
 html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-sheet .cursor-line {
   color: #f0f0f0;
 }
+
+/* Visual pass 262 — one learner sequence in the first view.
+   Evidence before: at 1280 the equation stage consumed the full width of row 1
+   and the graph began below it, so the working expression and its plot could
+   not be read together; the second grid column stayed empty beside the plot.
+   This changes composition only: equation on the left, its live graph on the
+   right, then secondary tools and the sidebar below. DOM order, native
+   controls, names, focus order and every existing responsive/forced-color rule
+   are untouched. */
+.workspace > .panel-equation,
+.workspace > .panel-graph,
+.workspace > .document-tools,
+.workspace > .sidebar { min-width: 0; }
+
+@media (min-width: 70rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1.42fr) minmax(21rem, 0.9fr);
+    align-items: start;
+  }
+  .workspace > .panel-equation {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .workspace > .panel-graph {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .workspace > .document-tools {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .workspace > .sidebar {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .workspace .panel-graph .graph-control-rail {
+    border-top: 1px solid #353444;
+    padding-top: .35rem;
+  }
+}
+
+/* Narrow widths keep the same sequence without adding another card or inset:
+   trim only the gap between stages so equation, voice and plot stay close. */
+@media (max-width: 40rem) {
+  .workspace { gap: 0.85rem; }
+  .workspace > .panel-graph { margin-top: 0; }
+}
