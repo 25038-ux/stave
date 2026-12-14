@@ -43,8 +43,14 @@ function scalarText(tree: StaveTree, node: Node): string | null {
   return child === "" ? null : child;
 }
 
-/** A Term's formula unit: its base text plus an optional subscript count. */
-function formulaUnit(tree: StaveTree, term: Node): string | null {
+/**
+ * A Term's formula unit: its base text plus an optional subscript count.
+ *
+ * Pass 213: exported for the chemistry studio panel, which names each species
+ * in the reaction from the same reader the atom counter uses, so the panel can
+ * never describe a species the counter did not read.
+ */
+export function formulaUnit(tree: StaveTree, term: Node): string | null {
   const base = (term.value ?? "").trim();
   if (base === "") return null;
   let subText = "";
@@ -66,7 +72,12 @@ function formulaUnit(tree: StaveTree, term: Node): string | null {
   return base + subText;
 }
 
-function parseSpeciesCounts(raw: string): ElementCounts | null {
+/**
+ * Atom tally for one species text ("2H2" -> {H: 4}). Pass 213: exported so the
+ * chemistry studio shows exactly the per-species numbers the balance check
+ * summed; a second parser would let the panel and the warning disagree.
+ */
+export function parseSpeciesCounts(raw: string): ElementCounts | null {
   const text = raw.replace(/\s+/g, "");
   if (text === "") return null;
   let rest = text;
@@ -95,8 +106,12 @@ function parseSpeciesCounts(raw: string): ElementCounts | null {
   return Object.keys(atoms).length > 0 ? atoms : null;
 }
 
-/** Flatten a row into visible node order, descending into plain grouping rows. */
-function walkRow(tree: StaveTree, rowId: string, emit: (node: Node) => void): void {
+/**
+ * Flatten a row into visible node order, descending into plain grouping rows.
+ * Pass 213: shared with the chemistry studio so a species run is grouped by the
+ * same rule that splits it for the atom counter.
+ */
+export function walkRow(tree: StaveTree, rowId: string, emit: (node: Node) => void): void {
   const row = findNode(tree, rowId);
   if (!row) return;
   for (const childId of row.children) {
