@@ -173,6 +173,7 @@ import {
   CHEMISTRY_STUDIO_REFUSAL_VERDICT,
   chemistryStudioFor,
   coefficientRefusal,
+  moleculeMap,
   speciesPhrase,
   stepCoefficient,
 } from "./core/chemistry-studio";
@@ -1209,6 +1210,12 @@ function bootStudentWindow(): void {
   const chemProducts = el<HTMLElement>("chem-products");
   const chemAtomBody = el<HTMLElement>("chem-atoms-body");
   const chemGuidance = el<HTMLElement>("chem-guidance");
+  const chemMap = el<HTMLElement>("chem-map");
+  const chemMapSummary = el<HTMLElement>("chem-map-summary");
+  const chemMapGrid = el<HTMLElement>("chem-map-grid");
+  // Which species' atom map is open, or null for none. Held outside the model
+  // so it survives the rebuild every coefficient edit performs.
+  let chemMapNode: string | null = null;
 
   /** One species row: its written label, its per-molecule atoms, and a stepper. */
   function chemRow(species: ChemistrySpecies): HTMLLIElement {
@@ -1246,7 +1253,31 @@ function bootStudentWindow(): void {
       button.addEventListener("click", () => stepSpecies(species.nodeId, delta));
       stepper.append(button);
     }
-    row.append(label, atoms, stepper);
+    // Pass 241: the map toggle is the first control in the panel that shows a
+    // species' atoms rather than its coefficient. It opens one map at a time so
+    // a three-species reaction cannot outgrow the column.
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "chem-map-toggle";
+    toggle.dataset.chemMapNode = species.nodeId;
+    toggle.textContent = "Map";
+    const open = chemMapNode === species.nodeId;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-controls", "chem-map");
+    toggle.setAttribute(
+      "aria-label",
+      `Map atoms of ${speciesPhrase(species)}, ${open ? "shown" : "hidden"}`,
+    );
+    toggle.addEventListener("click", () => {
+      chemMapNode = open ? null : species.nodeId;
+      renderChemStudio();
+      // The rebuild replaces this very button, so focus is put back on the same
+      // species or one press would drop the keyboard user to <body>.
+      chemStudio
+        .querySelector<HTMLButtonElement>(`[data-chem-map-node="${species.nodeId}"]`)
+        ?.focus({ preventScroll: true });
+    });
+    row.append(label, atoms, stepper, toggle);
     return row;
   }
 
@@ -1271,7 +1302,9 @@ function bootStudentWindow(): void {
     apply({ type: "set-value", nodeId, value: step.value });
     const edit = state.speechLine !== before ? `${state.speechLine} ` : "";
     const next = chemistryStudioFor(state.tree);
-    if (next) announceVisible(`${edit}${next.verdict}. ${next.guidance[0] ?? ""}`.trim());
+    const openSpecies = next?.species.find((entry) => entry.nodeId === chemMapNode);
+    const mapLine = openSpecies ? ` Atom map: ${moleculeMap(openSpecies).summary}` : "";
+    if (next) announceVisible(`${edit}${next.verdict}. ${next.guidance[0] ?? ""}${mapLine}`.trim());
     // render() replaced the button that was just activated, so Chromium drops
     // focus to <body> unless it is put back on the same species and direction.
     // Without this the second press of + needed a fresh Tab through the page.
@@ -1292,6 +1325,10 @@ function bootStudentWindow(): void {
       chemProducts.replaceChildren();
       chemAtomBody.replaceChildren();
       chemGuidance.replaceChildren();
+      chemMapNode = null;
+      chemMap.hidden = true;
+      chemMapSummary.textContent = "";
+      chemMapGrid.replaceChildren();
       return;
     }
     chemVerdict.textContent = model.verdict;
@@ -1325,6 +1362,34 @@ function bootStudentWindow(): void {
         const item = document.createElement("li");
         item.textContent = line;
         return item;
+      }),
+    );
+    const mapped = chemMapNode
+      ? model.species.find((entry) => entry.nodeId === chemMapNode)
+      : undefined;
+    if (!mapped) {
+      chemMapNode = null;
+      chemMap.hidden = true;
+      chemMapSummary.textContent = "";
+      chemMapGrid.replaceChildren();
+      return;
+    }
+    const map = moleculeMap(mapped);
+    chemMap.hidden = false;
+    chemMapSummary.textContent = map.summary;
+    chemMapGrid.style.setProperty("--chem-map-cols", String(map.columns));
+    chemMapGrid.replaceChildren(
+      ...map.atoms.map((atom) => {
+        const cell = document.createElement("span");
+        cell.className = "chem-map-cell";
+        cell.dataset.symbol = atom.symbol;
+        cell.dataset.column = String(atom.column);
+        cell.dataset.row = String(atom.row);
+        // The symbols are visible text; the grid carries one spoken summary, so
+        // a screen reader hears "4 hydrogen, 2 oxygen" once, not 48 letters.
+        cell.setAttribute("aria-hidden", "true");
+        cell.textContent = atom.symbol;
+        return cell;
       }),
     );
   }

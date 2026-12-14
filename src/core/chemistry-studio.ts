@@ -2,6 +2,7 @@ import type { Node, StaveTree } from "./types";
 import { findNode } from "./tree";
 import type { ReactionBalance } from "./reaction";
 import { balanceReaction, formulaUnit, parseSpeciesCounts, walkRow } from "./reaction";
+import { elementNameFor } from "./elements";
 
 /**
  * Pass 213: the data behind the chemistry studio panel on the main Chemistry
@@ -362,4 +363,114 @@ export function coefficientRefusal(species: ChemistrySpecies, reason: "min" | "m
     return `${label} is at the largest coefficient this panel steps, ${CHEMISTRY_STUDIO.maxCoefficient}. Press F to type a value.`;
   }
   return `${label} has no coefficient this panel can step. Press F to type a value.`;
+}
+
+/**
+ * Pass 241: a per-species atom map, the geometry the studio was missing.
+ *
+ * The panel could already say "H 6, 4, differs by 2"; a reader who was counting
+ * atoms still had to hold the coefficient multiplication in their head, and a
+ * sighted reader had no picture of how many atoms a species actually brings.
+ * This draws one small square per atom, in written element order, inside a
+ * deterministic grid, so raising a coefficient visibly grows the map and the
+ * change is countable without arithmetic.
+ *
+ * Honest limits: the flat tree records species text, not bonds or 3D
+ * structure, so no bond is ever drawn and no geometry is invented. The squares
+ * are a composition map. The spoken text says so, and every cell carries the
+ * element symbol so the map never depends on colour.
+ */
+export const CHEMISTRY_MAP = {
+  /** Most cells drawn for one species; a bigger count is summarised, not clipped silently. */
+  maxCells: 48,
+  /** Cells per row, so a full map stays countable in a narrow column. */
+  maxColumns: 8,
+} as const;
+
+export type MoleculeMapAtom = {
+  /** 1-based position among the drawn atoms, in written element order. */
+  index: number;
+  symbol: string;
+  /** Spoken element name from the frozen lexicon, or the symbol when absent. */
+  name: string;
+  /** 1-based column in the drawn grid. */
+  column: number;
+  /** 1-based row in the drawn grid. */
+  row: number;
+};
+
+export type MoleculeMap = {
+  label: string;
+  /** Cells to draw, at most `CHEMISTRY_MAP.maxCells`. */
+  atoms: MoleculeMapAtom[];
+  /** "4 hydrogen, 2 oxygen": atoms this species brings, coefficient applied. */
+  composition: string;
+  /** Atoms in one molecule, before the coefficient. */
+  perMolecule: string;
+  groups: { symbol: string; name: string; count: number }[];
+  /** Atoms the reaction holds; larger than `atoms.length` when the map is capped. */
+  total: number;
+  columns: number;
+  /** One sentence naming the counts and stating that nothing shows bonds. */
+  summary: string;
+};
+
+function countText(groups: readonly { count: number; name: string }[]): string {
+  if (groups.length === 0) return "no atoms";
+  return groups.map((group) => `${group.count} ${group.name}`).join(", ");
+}
+
+/**
+ * Builds the atom map for one species. Pure: the same species always yields the
+ * same cells, so the map can be diffed in tests and cannot drift from the row
+ * it belongs to.
+ */
+export function moleculeMap(species: ChemistrySpecies): MoleculeMap {
+  const groups = species.atoms.map((atom) => ({
+    symbol: atom.symbol,
+    name: elementNameFor(atom.symbol) ?? atom.symbol,
+    count: atom.count * species.coefficient,
+  }));
+  const perMoleculeGroups = species.atoms.map((atom) => ({
+    symbol: atom.symbol,
+    name: elementNameFor(atom.symbol) ?? atom.symbol,
+    count: atom.count,
+  }));
+  const total = groups.reduce((sum, group) => sum + group.count, 0);
+  const drawn = Math.min(total, CHEMISTRY_MAP.maxCells);
+  const columns = Math.max(1, Math.min(CHEMISTRY_MAP.maxColumns, drawn));
+
+  const atoms: MoleculeMapAtom[] = [];
+  for (const group of groups) {
+    for (let taken = 0; taken < group.count && atoms.length < drawn; taken += 1) {
+      const index = atoms.length;
+      atoms.push({
+        index: index + 1,
+        symbol: group.symbol,
+        name: group.name,
+        column: (index % columns) + 1,
+        row: Math.floor(index / columns) + 1,
+      });
+    }
+  }
+
+  const composition = countText(groups);
+  const perMolecule = countText(perMoleculeGroups);
+  const opening =
+    species.coefficient === 1
+      ? `${species.label} is one molecule: ${perMolecule}.`
+      : `${species.label} in this reaction is ${species.coefficient} molecules of ${subscriptText(
+          species.formula,
+        )}: ${composition}.`;
+  const capped = total > drawn ? ` The map draws the first ${drawn} of ${total} atoms.` : "";
+  return {
+    label: species.label,
+    atoms,
+    composition,
+    perMolecule,
+    groups,
+    total,
+    columns,
+    summary: `${opening}${capped} Squares mark atoms; no bonds are drawn.`,
+  };
 }

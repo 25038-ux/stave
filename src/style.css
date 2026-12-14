@@ -2745,6 +2745,15 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 .chem-atoms thead th{font-size:.72rem;color:#a9a2c8}
 .chem-atoms tbody th{color:#f2edff}
 .chem-atoms tbody tr[data-mismatch="true"] td:last-child{color:#ffc98a}
+.chem-map{margin-top:.95rem;padding:.7rem .75rem;border:1px solid #3a3350;border-radius:.6rem;background:#1c1828}
+.chem-map h4{margin:0 0 .35rem;font:600 .7rem var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#a9a2c8}
+.chem-map-summary{margin:0 0 .55rem;font-size:.8rem;line-height:1.5;color:#ddd6f5}
+.chem-map-grid{display:grid;grid-template-columns:repeat(var(--chem-map-cols,8),minmax(0,1fr));gap:.25rem;max-width:20rem}
+.chem-map-cell{display:grid;place-items:center;aspect-ratio:1;border:1px solid #4a3f68;border-radius:.35rem;background:#292138;font:700 .7rem/1 var(--sans);color:#efe9ff}
+.chem-map-toggle{min-height:2.2rem;padding:0 .6rem;font:600 .72rem var(--sans);color:#e6dfff;background:#292138;border:1px solid #4a3f68;border-radius:.5rem;cursor:pointer}
+.chem-map-toggle:hover{background:#3a3054}
+.chem-map-toggle:focus-visible{outline:2px solid #c8b2ff;outline-offset:2px}
+.chem-map-toggle[aria-expanded="true"]{background:#3a3054;border-color:#c8b2ff}
 .chem-guidance{margin-top:.95rem}
 .chem-guidance ul{margin:0;padding-left:1.1rem;display:grid;gap:.3rem;font-size:.82rem;line-height:1.5;color:#c9c4dd}
 .chem-help{margin:.85rem 0 0;font-size:.75rem;line-height:1.5;color:#9993b6}
@@ -2908,6 +2917,19 @@ html:has(#subject-chem[aria-pressed="true"]) .chem-step:focus-visible {
 }
 html:has(#subject-chem[aria-pressed="true"]) .chem-atoms tbody th {
   color: #d9f6e5;
+}
+html:has(#subject-chem[aria-pressed="true"]) #chem-map {
+  border-color: #2c5a45;
+  background: #17241e;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-map-cell {
+  background: #203a2d;
+  border-color: #417a5c;
+  color: #d9f6e5;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-map-toggle {
+  background: #203a2d;
+  border-color: #417a5c;
 }
 html:has(#subject-chem[aria-pressed="true"]) .chem-atoms th,
 html:has(#subject-chem[aria-pressed="true"]) .chem-atoms td {
