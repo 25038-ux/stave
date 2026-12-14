@@ -106,7 +106,10 @@ describe("review-29: text entry means text, not every form control", () => {
   it("keeps browser chords and non-shortcut letters untouched on a slider", () => {
     expect(shortcutForEvent(key("s", slider(), { ctrlKey: true }))).toBeNull();
     expect(shortcutForEvent(key("ArrowLeft", slider(), { altKey: true }))).toBeNull();
-    expect(shortcutForEvent(key("q", slider()))).toBeNull();
+    // Pass 206 bound q to the height field, so a slider press now jumps there
+    // (a named jump, like T or J); the chords above must still pass through.
+    expect(shortcutForEvent(key("q", slider()))).toBe("solve-height");
+    expect(shortcutForEvent(key("End", slider()))).toBeNull();
     expect(isSliderTarget(slider())).toBe(true);
     expect(isSliderTarget(checkbox())).toBe(false);
     expect(isSliderTarget(null)).toBe(false);

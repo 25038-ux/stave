@@ -72,6 +72,14 @@ import {
   probeQuadratic,
 } from "./ui/evaluate";
 import type { ProbeResult } from "./ui/evaluate";
+import {
+  HEIGHT_EMPTY,
+  HEIGHT_HINT,
+  HEIGHT_PIECEWISE,
+  parseHeight,
+  solveForHeight,
+} from "./ui/inverse";
+import type { HeightSolution } from "./ui/inverse";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase, vertexCueLine } from "./ui/landmark";
 import { paletteShortcut, symbolAtSlot, symbolsFor } from "./ui/lexicon";
@@ -451,6 +459,13 @@ function bootStudentWindow(): void {
   /** The last answered probe, so render() can keep the visible value honest. */
   let lastProbe: ProbeResult | null = null;
   const PROBE_HINT = "Enter any x to hear y from this same curve.";
+  const heightForm = el<HTMLFormElement>("height-form");
+  const heightInput = el<HTMLInputElement>("height-y");
+  const heightOutput = el("height-output");
+  /** The last answered height, so render() can re-solve it against the curve. */
+  let lastHeight: number | null = null;
+  const HEIGHT_PROMPT =
+    "Find x at a height. Type a y and press Enter to hear every x where this curve reaches it. Escape returns to the equation.";
   const helpDialog = el<HTMLDialogElement>("help-dialog");
   // The help dialog is modal, so closing it must hand focus back to the reader's
   // last control instead of a fixed footer button (F900-3).
@@ -1250,6 +1265,9 @@ function bootStudentWindow(): void {
     // never outlive the text it belongs to.
     refreshProbeReadout();
     updateProbeMarker();
+    // Same rule for the inverse readout: an edit re-solves silently, so the
+    // two lines can never describe two different curves.
+    refreshHeightReadout();
 
     document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);
     const support = detectHapticSupport(
@@ -2617,6 +2635,15 @@ function bootStudentWindow(): void {
         announce(prompt);
         return;
       }
+      case "solve-height": {
+        // Q: the inverse of F. The height field sits below the plot and the
+        // probe, so reaching it by Tab crosses the whole graph panel.
+        heightInput.focus({ preventScroll: true });
+        heightInput.select();
+        status.textContent = HEIGHT_PROMPT;
+        announce(HEIGHT_PROMPT);
+        return;
+      }
       case "remove-part":
         // Delete on the equation surface: the same reducer as the Remove
         // button, so the required-operand refusal, the announcement and the
@@ -3275,6 +3302,66 @@ function bootStudentWindow(): void {
     // The dot answers the same question as the text, so it appears with it.
     updateProbeMarker();
     announce(notice ? `${notice} ${result.speech}` : result.speech);
+  });
+
+  /**
+   * Pass 206: the inverse of the probe. Homework almost always hands over a
+   * height ("when is it 30 feet up?") and asks for x, while every control took
+   * an x. A sighted reader draws a horizontal line and reads the crossings;
+   * speech had no route to those numbers short of guessing along the table.
+   */
+  function solveHeightAt(height: number): HeightSolution {
+    return solveForHeight(
+      // The coefficients the curve is drawn from, so text, table and plot agree.
+      graphModel.coefficients ?? QUADRATIC_DEMO.coefficients,
+      height,
+    );
+  }
+
+  function refreshHeightReadout(): void {
+    if (lastHeight === null) return;
+    if (piecewiseMode || equationIsEmpty()) {
+      // The stored height belongs to a curve that is no longer plotted.
+      lastHeight = null;
+      heightInput.removeAttribute("aria-invalid");
+      heightOutput.textContent = HEIGHT_HINT;
+      return;
+    }
+    // Silent refresh: an edit must not speak an answer nobody asked for.
+    const solution = solveHeightAt(lastHeight);
+    const notice = graphFallbackNotice();
+    heightOutput.textContent = notice ? `${notice} ${solution.readout}` : solution.readout;
+  }
+
+  heightForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (sweepPlaying) cancelSweep();
+    const refuse = (message: string): void => {
+      lastHeight = null;
+      heightInput.removeAttribute("aria-invalid");
+      heightOutput.textContent = message;
+      announce(message);
+    };
+    if (piecewiseMode) {
+      refuse(HEIGHT_PIECEWISE);
+      return;
+    }
+    if (equationIsEmpty()) {
+      refuse(HEIGHT_EMPTY);
+      return;
+    }
+    const parsed = parseHeight(heightInput.value);
+    if (!parsed.ok) {
+      refuse(parsed.message);
+      heightInput.setAttribute("aria-invalid", "true");
+      return;
+    }
+    heightInput.removeAttribute("aria-invalid");
+    const solution = solveHeightAt(parsed.height);
+    lastHeight = parsed.height;
+    const notice = graphFallbackNotice();
+    heightOutput.textContent = notice ? `${notice} ${solution.readout}` : solution.readout;
+    announce(notice ? `${notice} ${solution.speech}` : solution.speech);
   });
 
   scrub.addEventListener("input", () => {

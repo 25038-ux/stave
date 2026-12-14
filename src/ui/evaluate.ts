@@ -41,14 +41,20 @@ function clip(text: string): string {
 }
 
 /**
- * Parses the typed x. Empty input is an instruction, not an error, so the
- * message names an example instead of only refusing. Text is echoed clipped:
- * it reaches a live region, and a 500-character paste must not be spoken back.
+ * Parses a typed decimal for one graph axis. The x probe and the height field
+ * ask the same question of the same reader, so they share one grammar, one
+ * bound and one refusal wording; only the axis letter changes. Empty input is an
+ * instruction, not an error, so the message names an example instead of only
+ * refusing. Text is echoed clipped: it reaches a live region, and a
+ * 500-character paste must not be spoken back.
  */
-export function parseProbeX(raw: string): ProbeParse {
+export function parseDecimalValue(
+  raw: string,
+  axis: "x" | "y",
+): { ok: true; value: number } | { ok: false; message: string } {
   const text = raw.trim();
   if (text === "") {
-    return { ok: false, message: "Enter a number for x, for example 2.5." };
+    return { ok: false, message: `Enter a number for ${axis}, for example 2.5.` };
   }
   if (!DECIMAL.test(text)) {
     return {
@@ -56,17 +62,23 @@ export function parseProbeX(raw: string): ProbeParse {
       message: `"${clip(text)}" is not a decimal number. Enter digits such as -1.5 or 2.`,
     };
   }
-  const x = Number(text);
-  if (!Number.isFinite(x)) {
+  const value = Number(text);
+  if (!Number.isFinite(value)) {
     return { ok: false, message: "That number is too large to evaluate." };
   }
-  if (Math.abs(x) > PROBE_LIMIT) {
+  if (Math.abs(value) > PROBE_LIMIT) {
     return {
       ok: false,
-      message: `Keep x between -${PROBE_LIMIT} and ${PROBE_LIMIT}.`,
+      message: `Keep ${axis} between -${PROBE_LIMIT} and ${PROBE_LIMIT}.`,
     };
   }
-  return { ok: true, x: Object.is(x, -0) ? 0 : x };
+  return { ok: true, value: Object.is(value, -0) ? 0 : value };
+}
+
+/** The typed x for "Value at x". */
+export function parseProbeX(raw: string): ProbeParse {
+  const parsed = parseDecimalValue(raw, "x");
+  return parsed.ok ? { ok: true, x: parsed.value } : parsed;
 }
 
 /**

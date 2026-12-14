@@ -48,7 +48,12 @@ describe("C keyboard routing", () => {
   });
 
   it("leaves unrelated typing alone", () => {
-    expect(shouldHandleShortcut(key({ key: "q" }))).toBe(false);
-    expect(shortcutForEvent(key({ key: "q" }))).toBeNull();
+    // Pass 206 gave q a meaning (find x at a height), so the "unrelated typing"
+    // proof now uses keys no shortcut claims and checks the text-entry rule that
+    // keeps q typeable while the reader is writing.
+    expect(shortcutForEvent(key({ key: "F5" }))).toBeNull();
+    expect(shortcutForEvent(key({ key: "End" }))).toBeNull();
+    const input = { tagName: "INPUT", isContentEditable: false } as unknown as EventTarget;
+    expect(shortcutForEvent(key({ key: "q", target: input }))).toBeNull();
   });
 });

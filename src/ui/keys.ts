@@ -42,6 +42,7 @@ export type Shortcut =
   | "surroundings"
   | "next-issue"
   | "edit-value"
+  | "solve-height"
   | "remove-part"
   | "move-earlier"
   | "move-later"
@@ -283,6 +284,12 @@ export function shortcutForEvent(event: KeyLike): Shortcut | null {
     case "f":
     case "F":
       return "edit-value";
+    // Q is the reverse of Value at x: it moves focus to the height field, so
+    // "solve f(x) = 3" is one press from the equation, not a tab walk past the
+    // plot, the transport and the probe.
+    case "q":
+    case "Q":
+      return "solve-height";
     case "o":
     case "O":
       return "outline-document";

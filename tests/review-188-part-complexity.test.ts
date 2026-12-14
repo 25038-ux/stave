@@ -206,9 +206,9 @@ describe("review-188: H summarises the selected part", () => {
     expect(shortcutForEvent({ key: "h", target: input })).toBeNull();
     const textarea = { tagName: "TEXTAREA", isContentEditable: false } as unknown as EventTarget;
     expect(shortcutForEvent({ key: "H", shiftKey: true, target: textarea })).toBeNull();
-    // The key was free before this pass: q is still unused, so H did not
-    // displace an existing shortcut.
-    expect(shortcutForEvent({ key: "q" })).toBeNull();
+    // H displaced nothing: q was free when H was added and is now claimed by a
+    // later pass (pass 206, find x at a height), so assert that instead.
+    expect(shortcutForEvent({ key: "q" })).toBe("solve-height");
   });
 
   it("documents H once and the help filter finds it by the hypothesis word", () => {

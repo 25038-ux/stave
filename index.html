@@ -337,6 +337,32 @@
                 Enter any x to hear y from this same curve.
               </p>
             </form>
+            <!--
+              Pass 206: Value at x answers "what is y here". The task that sends
+              a student to the plot is usually the reverse — solve f(x) = 3 —
+              and no control could produce those x values. Same row shape and
+              same decimal rules as Value at x, one field lower on the page.
+            -->
+            <form id="height-form" class="probe-row" autocomplete="off">
+              <label for="height-y">Value at y</label>
+              <input
+                id="height-y"
+                name="height-y"
+                type="text"
+                inputmode="decimal"
+                size="8"
+                aria-describedby="height-hint"
+              />
+              <button type="submit" class="button">Find x</button>
+              <p id="height-output" class="probe-output" aria-live="off">
+                Enter a y to hear every x where this curve reaches it.
+              </p>
+            </form>
+            <p class="hint" id="height-hint">
+              The reverse of Value at x: type a height and press Enter to hear every x where the plotted
+              curve reaches it, left to right, or the turning point that puts it out of reach. Press Q to jump
+              here from the equation.
+            </p>
             <p class="hint" id="probe-hint">
               Type an x and press Enter. This reads the plotted curve only: it never edits the
               equation, and it names the x-axis side or quadrant so the answer has a place.
