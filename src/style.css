@@ -3312,3 +3312,31 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .chem-graph-d
 html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) #graph-expression::before {
   background: #ffe45c;
 }
+
+/*
+ * Pass 260 — desktop composition: let the equation column size to its content
+ * instead of reserving a fixed 26–33rem stage, and tighten the graph rail.
+ * This lifts the whole reading sequence (equation -> graph -> playback) so the
+ * accent Play sweep control is present in the first 1280x820 and 1440x900 view.
+ * No DOM, focus order, names, or control behavior changes.
+ */
+@media (min-width: 70rem) {
+  .workspace .compose {
+    width: 56%;
+    min-height: 0;
+    padding-block: 1.25rem 0.55rem;
+  }
+  .workspace .compose .panel-head { margin-bottom: 0.55rem; }
+  .workspace .compose #expression { margin-block: 0.15rem; }
+  .workspace #voice-form { margin-top: 0.95rem; }
+  .workspace .equation-footer { padding-top: 0.55rem; }
+  .workspace .graph-control-rail .scrub-row { margin-top: 0.35rem; }
+  .workspace .graph-control-rail .transport { gap: 0.55rem; }
+  .workspace .graph-control-rail .group-label { margin-top: 0.35rem; }
+  .workspace .graph-control-rail .playback { margin-top: 0.3rem; gap: 0.4rem; }
+  .workspace .graph-control-rail .transport-sound > .playback { position: relative; padding-top: 0.15rem; }
+  .workspace .graph-control-rail #play-button {
+    min-height: 2.9rem;
+    box-shadow: inset 0 0 0 1px #c6b6ff, 0 0.3rem 1rem #c6b6ff1f;
+  }
+}
