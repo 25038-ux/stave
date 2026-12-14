@@ -108,6 +108,7 @@ export type AppAction =
   | { type: "load-example"; example: "chemistry" | "mechanics" }
   | { type: "undo" }
   | { type: "redo" }
+  | { type: "dictate"; tree: StaveTree }
   | { type: "reset" };
 
 export type Announcement = {
@@ -1166,6 +1167,14 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         text,
         cursor.nodeId,
         null,
+      );
+    }
+    case "dictate": {
+      const tree = action.tree;
+      const cursor = createCursor(tree);
+      return transition(
+        { ...state, tree, cursor, pack: "algebra", ...remember(state, "enter an equation", {}, cursor.nodeId) },
+        "Quadratic entered. Press U to undo.", cursor.nodeId, null
       );
     }
     case "reset": {

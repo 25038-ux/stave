@@ -1,4 +1,5 @@
 import "./style.css";
+import { setupVoice } from "./ui/voice";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
 import {
@@ -3433,6 +3434,11 @@ function bootStudentWindow(): void {
     scrubIndex = best;
   }
   render();
+  if (document.querySelector("#earth")) setupVoice(tree => {
+    cancelSweep();
+    piecewiseMode = false;
+    apply({ type: "dictate", tree });
+  });
   status.textContent = loaded
     ? "Saved document restored from this browser."
     : (unreadableNotice ?? "Quadratic demo loaded. Arrow keys move the structural cursor.");
