@@ -2538,3 +2538,62 @@ html:not([data-mirror="1"]) #play-button:hover {
   }
 }
 
+
+/*
+ * Pass 124: phone workspace flow (320/390 px).
+ * Measured before this block at 320x640: equation sheet ended at y=312, but the
+ * graph panel did not start until y=1404 because the inspector stacks a 103 px
+ * 3-button navigation row, a 149 px value form, a 123 px insert row and a 166 px
+ * 17-item key legend between them. Every control, hint and key hint is kept; the
+ * navigation row and the palette use the extra width instead of one long column,
+ * and the equation gets its horizontal padding back so the formula keeps clear
+ * of the sheet edge at 390 px (ink 257.3 px in a 266.9 px box before).
+ */
+@media (max-width: 30rem) {
+  .equation-tools {
+    gap: 0.55rem;
+  }
+
+  .equation-tools .inspector-heading {
+    margin-block: 0;
+  }
+
+  .editor-navigation {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  /* 2.9rem keeps every navigation target above the 44 px touch row. */
+  .editor-navigation .button {
+    min-height: 2.9rem;
+    padding: 0.3rem 0.25rem;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  .equation-tools .field-row {
+    gap: 0.4rem;
+  }
+
+  .equation-tools .value-form,
+  .equation-tools .insert-row {
+    gap: 0.4rem;
+  }
+
+  #key-legend {
+    row-gap: 0.3rem;
+    column-gap: 0.55rem;
+  }
+
+  /* Phone thumb spacing between adjacent palette targets: 5.1 px before. */
+  .palette {
+    gap: 0.5rem;
+  }
+
+  /* Recover the sheet's inner width for the formula itself. */
+  #expression {
+    padding-inline: 0.4rem;
+  }
+}
