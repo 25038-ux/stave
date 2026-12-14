@@ -85,7 +85,7 @@ import {
 import type { HeightSolution } from "./ui/inverse";
 import type { CoordinateRow, GraphPoint } from "./ui/graph";
 import { landmarkCue, landmarkPhrase, vertexCueLine } from "./ui/landmark";
-import { paletteShortcut, symbolAtSlot, symbolsFor } from "./ui/lexicon";
+import { paletteShortcut, searchableSymbolsFor, symbolAtSlot, symbolsFor } from "./ui/lexicon";
 import {
   SYMBOL_RESULT_LIMIT,
   searchSymbols,
@@ -1114,7 +1114,7 @@ function bootStudentWindow(): void {
     return {
       packs: {
         id: state.pack,
-        symbols: symbolsFor(state.pack).map((symbol) => ({
+        symbols: searchableSymbolsFor(state.pack).map((symbol) => ({
           token: symbol.token,
           speech: symbol.speech,
           kind: symbol.kind,
@@ -2481,8 +2481,9 @@ function bootStudentWindow(): void {
       }
       summary = partSearchSummary(query, all.length, INSERT_PARTS.length);
     } else {
-      const all = searchSymbols(symbolsFor(state.pack), query);
-      symbolMatches = visibleSymbols(symbolsFor(state.pack), query);
+      const symbols = searchableSymbolsFor(state.pack);
+      const all = searchSymbols(symbols, query);
+      symbolMatches = visibleSymbols(symbols, query);
       for (const symbol of symbolMatches) {
         rows.push({
           label: symbol.token,
@@ -2490,7 +2491,7 @@ function bootStudentWindow(): void {
           pick: () => insertPaletteSymbol(symbol),
         });
       }
-      summary = symbolSearchSummary(query, all.length, symbolsFor(state.pack).length);
+      summary = symbolSearchSummary(query, all.length, symbols.length);
     }
     symbolActive = 0;
     symbolList.replaceChildren(

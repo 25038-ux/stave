@@ -1,4 +1,5 @@
 import type { NodeKind, PackId } from "../core/types";
+import { ELEMENT_ENTRIES } from "../core/elements";
 
 /**
  * UI palette mirrored from src/packs/*.json. Stream A owns those files; the UI
@@ -88,6 +89,30 @@ export const PALETTE_ORDER: PackId[] = ["algebra", "chem", "mech"];
 
 export function symbolsFor(pack: PackId): PaletteSymbol[] {
   return PALETTES[pack].symbols;
+}
+
+/**
+ * Symbols the chemistry picker can search and export can name.
+ *
+ * F137-1: the pinned chemistry palette stays at 18 entries so the digit slots,
+ * the Tab run and the printed count do not change. The picker and the spoken
+ * export name use this wider list, which adds the remaining element symbols
+ * with their names. Pinned entries win, so H, O, C, Na and Cl keep the exact
+ * speech labels the pack already declares; OH is not an element and stays
+ * palette-only. Other packs are unchanged.
+ */
+export function searchableSymbolsFor(pack: PackId): PaletteSymbol[] {
+  const pinned = symbolsFor(pack);
+  if (pack !== "chem") return pinned;
+  const seen = new Set(pinned.map((symbol) => symbol.token));
+  const elements = ELEMENT_ENTRIES.filter((entry) => !seen.has(entry.symbol)).map(
+    (entry): PaletteSymbol => ({
+      token: entry.symbol,
+      speech: entry.name,
+      kind: "Term",
+    }),
+  );
+  return [...pinned, ...elements];
 }
 
 /**

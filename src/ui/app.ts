@@ -23,6 +23,7 @@ import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, equationScaleLabel, validateSettings } from "./state";
 import { withArticle } from "../core/labels";
+import { elementNameFor } from "../core/elements";
 import {
   GLYPH_CONTAINERS,
   describeCursor,
@@ -904,8 +905,17 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         trimmed && scripts.length
           ? ` ${capitalised(scriptPhrase(scripts))} ${scripts.length === 1 ? "stays" : "stay"} attached.`
           : "";
+      // F137-1: a chemistry term that is exactly one element symbol speaks the
+      // element name on commit, so typing `Fe` and pressing Enter says "iron"
+      // rather than only echoing the glyph. Exact case matters: `Co` is cobalt,
+      // while `CO` is a formula and gets no element name here.
+      const element =
+        updated.pack === "chem" && updated.kind === "Term" && trimmed
+          ? elementNameFor(trimmed)
+          : null;
+      const valueSpeech = `${echoValue(trimmed)}${element ? `, ${element}` : ""}`;
       const text = trimmed
-        ? `${nodeLabel(updated)}. Value set to ${echoValue(trimmed)}.${kept} ${undoGuidance()}`
+        ? `${nodeLabel(updated)}. Value set to ${valueSpeech}.${kept} ${undoGuidance()}`
         : `${nodeLabel(updated)}. Value cleared. ${undoGuidance()}`;
       return transition(
         {

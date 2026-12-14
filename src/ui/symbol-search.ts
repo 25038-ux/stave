@@ -14,7 +14,10 @@ import { echoValue } from "../core/labels";
  * term must appear in the symbol's glyph or its spoken name, case-insensitively,
  * so "sod" finds sodium and "hyd" finds hydrogen and hydroxide. Results keep
  * palette order, because that order is what the digit hints print and what the
- * reader has learned; the picker never re-ranks by match quality.
+ * reader has learned. The one exception is a query that exactly matches a
+ * glyph: that symbol is hoisted to the first row, because Enter inserts the
+ * highlighted row and a query like "Fe" must not silently insert "F" (the
+ * first substring match in atomic order).
  *
  * A query of only spaces is no query at all, so the full lexicon comes back
  * (the same rule as the help filter), and an empty result is reported as such
@@ -36,10 +39,14 @@ export function searchSymbols(
 ): PaletteSymbol[] {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [...symbols];
-  return symbols.filter((symbol) => {
+  const matches = symbols.filter((symbol) => {
     const text = haystack(symbol);
     return terms.every((term) => text.includes(term));
   });
+  const exact = query.trim().toLowerCase();
+  const exactRows = matches.filter((symbol) => symbol.token.toLowerCase() === exact);
+  if (exactRows.length === 0) return matches;
+  return [...exactRows, ...matches.filter((symbol) => !exactRows.includes(symbol))];
 }
 
 /** Rows the picker actually renders for one query. */
