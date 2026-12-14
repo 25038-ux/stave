@@ -47,14 +47,20 @@ describe("review 241: atom map markup", () => {
     expect(html.indexOf('id="chem-map"')).toBeGreaterThan(html.indexOf('id="chem-studio"'));
   });
 
-  it("gives the grid one spoken label instead of naming every cell", () => {
+  it("mounts a named grid with one keyboard entry and a spoken cell name", () => {
     const start = html.indexOf('id="chem-map-grid"');
     const tag = html.slice(html.lastIndexOf("<", start), html.indexOf(">", start));
-    expect(tag).toContain('role="img"');
-    // Named by the counts sentence, which is the text the grid stands for.
+    // Pass 249: the map is a real grid, not an image. The counts stay as its
+    // name; the help text explains the arrow keys before a reader enters it.
+    expect(tag).toContain('role="grid"');
     expect(tag).toContain('aria-labelledby="chem-map-summary"');
-    // The cells are aria-hidden in the renderer, so the summary carries the text.
-    expect(main).toContain('cell.setAttribute("aria-hidden", "true")');
+    expect(tag).toContain('aria-describedby="chem-map-help"');
+    expect(html).toContain('id="chem-map-help"');
+    expect(html).toContain("arrow keys");
+    expect(main).toContain('row.setAttribute("role", "row")');
+    expect(main).toContain('cell.setAttribute("role", "gridcell")');
+    expect(main).toContain('cell.setAttribute("aria-label", moleculeMapAtomLabel(map, atom))');
+    expect(main).toContain("cell.tabIndex = atom.index === chemMapFocus ? 0 : -1");
     expect(main).toContain("chemMapSummary.textContent = map.summary");
   });
 
@@ -63,6 +69,8 @@ describe("review 241: atom map markup", () => {
     expect(css).toContain(".chem-map-grid{");
     expect(css).toContain("repeat(var(--chem-map-cols,8)");
     expect(css).toContain(".chem-map-cell{");
+    expect(css).toContain(".chem-map-row{display:contents}");
+    expect(css).toContain(".chem-map-cell:focus-visible{outline:2px solid #f0e8ff");
     expect(css).toContain('html:has(#subject-chem[aria-pressed="true"]) #chem-map');
   });
 });
@@ -191,7 +199,9 @@ describe("review 241: the renderer binding", () => {
   });
 
   it("hides the map when the panel refuses or the species disappears", () => {
-    expect(main).toContain("chemMapNode = null;\n      chemMap.hidden = true;");
+    expect(main).toContain(
+      "chemMapNode = null;\n      chemMapFocus = 1;\n      chemMap.hidden = true;",
+    );
     expect(main).toContain("if (!mapped) {");
     expect(main).toContain('chemMapGrid.style.setProperty("--chem-map-cols", String(map.columns))');
   });

@@ -476,6 +476,52 @@ export function moleculeMap(species: ChemistrySpecies): MoleculeMap {
 }
 
 /**
+ * Pass 249: the drawn atom map is a spatial surface, not an image. These two
+ * helpers keep its keyboard model and spoken cell names out of the DOM layer,
+ * so the geometry a reader hears cannot drift from the grid the renderer draws.
+ *
+ * `target` is a 1-based atom index, or null when the key would leave the grid.
+ * Arrows do not wrap: moving right on the last cell of a row stays there, and
+ * moving down from the last row stays there, so a reader can build a stable
+ * row/column picture. Home/End go to the first/last atom named in the help text.
+ */
+export function moleculeMapFocusTarget(
+  count: number,
+  columns: number,
+  index: number,
+  key: string,
+): number | null {
+  if (count <= 0 || index < 1 || index > count) return null;
+  if (key === "Home") return 1;
+  if (key === "End") return count;
+  if (key === "ArrowRight") {
+    if (index >= count || index % Math.max(1, columns) === 0) return null;
+    return index + 1;
+  }
+  if (key === "ArrowLeft") {
+    if (index <= 1 || (index - 1) % Math.max(1, columns) === 0) return null;
+    return index - 1;
+  }
+  if (key === "ArrowUp") {
+    return index - columns >= 1 ? index - columns : null;
+  }
+  if (key === "ArrowDown") {
+    return index + columns <= count ? index + columns : null;
+  }
+  return null;
+}
+
+/** One spoken name per atom, including position but never an invented bond. */
+export function moleculeMapAtomLabel(
+  map: Pick<MoleculeMap, "atoms" | "total" | "columns">,
+  atom: MoleculeMapAtom,
+): string {
+  const scope =
+    map.total > map.atoms.length ? `${map.atoms.length} drawn of ${map.total}` : String(map.atoms.length);
+  return `Atom ${atom.index} of ${scope}: ${atom.name}, ${atom.symbol}. Row ${atom.row}, column ${atom.column} of ${map.columns}. Composition only; no bond is shown.`;
+}
+
+/**
  * Pass 245: the panel could show that a reaction was unbalanced and which
  * coefficient to raise, but the student still had to find the whole-number set
  * by hand. This solver reads the same parsed species the table reads and

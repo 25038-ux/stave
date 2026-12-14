@@ -175,10 +175,12 @@ import {
   chemistryStudioFor,
   coefficientRefusal,
   moleculeMap,
+  moleculeMapAtomLabel,
+  moleculeMapFocusTarget,
   speciesPhrase,
   stepCoefficient,
 } from "./core/chemistry-studio";
-import type { ChemistrySpecies } from "./core/chemistry-studio";
+import type { ChemistrySpecies, MoleculeMapAtom } from "./core/chemistry-studio";
 import { formatNumber, physicsStudioFor } from "./core/physics-studio";
 import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
@@ -1221,8 +1223,10 @@ function bootStudentWindow(): void {
   const CHEM_BALANCE_HELP =
     "Finds the smallest whole-number coefficients when the reaction has exactly one balance.";
   // Which species' atom map is open, or null for none. Held outside the model
-  // so it survives the rebuild every coefficient edit performs.
+  // so it survives the rebuild every coefficient edit performs. The atom index
+  // is the map's single roving tab stop: Tab enters on it and arrows move it.
   let chemMapNode: string | null = null;
+  let chemMapFocus = 1;
 
   /** One species row: its written label, its per-molecule atoms, and a stepper. */
   function chemRow(species: ChemistrySpecies): HTMLLIElement {
@@ -1277,6 +1281,7 @@ function bootStudentWindow(): void {
     );
     toggle.addEventListener("click", () => {
       chemMapNode = open ? null : species.nodeId;
+      if (!open) chemMapFocus = 1;
       renderChemStudio();
       // The rebuild replaces this very button, so focus is put back on the same
       // species or one press would drop the keyboard user to <body>.
@@ -1371,6 +1376,7 @@ function bootStudentWindow(): void {
       chemAtomBody.replaceChildren();
       chemGuidance.replaceChildren();
       chemMapNode = null;
+      chemMapFocus = 1;
       chemMap.hidden = true;
       chemMapSummary.textContent = "";
       chemMapGrid.replaceChildren();
@@ -1414,6 +1420,7 @@ function bootStudentWindow(): void {
       : undefined;
     if (!mapped) {
       chemMapNode = null;
+      chemMapFocus = 1;
       chemMap.hidden = true;
       chemMapSummary.textContent = "";
       chemMapGrid.replaceChildren();
@@ -1422,19 +1429,59 @@ function bootStudentWindow(): void {
     const map = moleculeMap(mapped);
     chemMap.hidden = false;
     chemMapSummary.textContent = map.summary;
+    chemMapFocus = Math.min(Math.max(1, chemMapFocus), map.atoms.length);
     chemMapGrid.style.setProperty("--chem-map-cols", String(map.columns));
+    chemMapGrid.setAttribute("aria-colcount", String(map.columns));
+    chemMapGrid.setAttribute("aria-rowcount", String(map.atoms[map.atoms.length - 1]?.row ?? 0));
+
+    const cellFor = (atom: MoleculeMapAtom): HTMLElement => {
+      const cell = document.createElement("span");
+      cell.className = "chem-map-cell";
+      // A grid cell, not a letter image: each atom is one roving tab stop and
+      // its name carries the row and column, so the spatial picture is audible
+      // without claiming a bond or a 3D shape the tree does not hold.
+      cell.setAttribute("role", "gridcell");
+      cell.dataset.chemAtom = String(atom.index);
+      cell.dataset.symbol = atom.symbol;
+      cell.dataset.column = String(atom.column);
+      cell.dataset.row = String(atom.row);
+      cell.setAttribute("aria-colindex", String(atom.column));
+      cell.setAttribute("aria-label", moleculeMapAtomLabel(map, atom));
+      cell.tabIndex = atom.index === chemMapFocus ? 0 : -1;
+      cell.textContent = atom.symbol;
+      cell.addEventListener("focus", () => {
+        chemMapFocus = atom.index;
+      });
+      cell.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+          return;
+        }
+        event.preventDefault();
+        const target = moleculeMapFocusTarget(map.atoms.length, map.columns, atom.index, event.key);
+        if (target === null || target === atom.index) return;
+        const next = chemMapGrid.querySelector<HTMLElement>(`[data-chem-atom="${target}"]`);
+        if (!next) return;
+        cell.tabIndex = -1;
+        next.tabIndex = 0;
+        chemMapFocus = target;
+        next.focus();
+      });
+      return cell;
+    };
+
+    // Rows are real ARIA rows; `display: contents` keeps the CSS grid layout.
+    const rows: MoleculeMapAtom[][] = [];
+    for (const atom of map.atoms) {
+      (rows[atom.row - 1] ??= []).push(atom);
+    }
     chemMapGrid.replaceChildren(
-      ...map.atoms.map((atom) => {
-        const cell = document.createElement("span");
-        cell.className = "chem-map-cell";
-        cell.dataset.symbol = atom.symbol;
-        cell.dataset.column = String(atom.column);
-        cell.dataset.row = String(atom.row);
-        // The symbols are visible text; the grid carries one spoken summary, so
-        // a screen reader hears "4 hydrogen, 2 oxygen" once, not 48 letters.
-        cell.setAttribute("aria-hidden", "true");
-        cell.textContent = atom.symbol;
-        return cell;
+      ...rows.map((atoms, index) => {
+        const row = document.createElement("div");
+        row.className = "chem-map-row";
+        row.setAttribute("role", "row");
+        row.setAttribute("aria-rowindex", String(index + 1));
+        row.append(...atoms.map(cellFor));
+        return row;
       }),
     );
   }
