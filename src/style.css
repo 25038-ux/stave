@@ -2473,13 +2473,14 @@ html:not([data-mirror="1"]) #play-button:hover {
 /*
  * Phone editing pass: keep the equation legible in one column and make the
  * controls that sit between the equation and the graph comfortably touchable.
- * The notation keeps its pale selected fill; the focused field gains a dark
- * structural outline that also reaches the 3:1 non-text contrast floor.
+ * The notation keeps its pale selected fill. The focused surface deliberately
+ * has no rule of its own here: an `#expression:focus-visible` block used to
+ * paint a 2px #214842 ring, which measured 2.01:1 on the #050508 sheet and,
+ * because an ID selector outranks `html[data-contrast="high"] :focus-visible`,
+ * also replaced the high-contrast ring. `#expression` now takes the shared
+ * `:focus-visible` outline (3px #c5b4ff, 9.71:1; 3px #ffe45c in high contrast;
+ * `Highlight` in forced colours).
  */
-#expression:focus-visible {
-  outline: 2px solid #214842;
-  outline-offset: 2px;
-}
 
 @media (max-width: 30rem) {
   .equation-sheet,
