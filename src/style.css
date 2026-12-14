@@ -2795,6 +2795,47 @@ html:has(#subject-phys[aria-pressed="true"]) #science-guide {
   border-left-color: #4f9fbb;
 }
 
+/* Visual pass 30: Physics, second pass. The first Physics pass removed the
+   maths key, named-point transport and quadratic-only graph tools, but the
+   plot still carried two long read-outs (74 px + 56 px on desktop, 130 px +
+   93 px at 320 px) that named roots, a vertex and a window for a document
+   that is only `m = 2 kg`. Those sentences are true of the published demo
+   fallback, not of the mechanics statement, and repeating them in the view
+   makes the fallback read like a result of the mass. Remove those two
+   duplicated prose blocks here and state the demo provenance once, next to
+   the plot, as a compact instrument note. The plot, scrub, playback, speech,
+   row controls and the exact-coordinate route stay in place; Math and
+   Chemistry are unchanged. */
+.physics-graph-note {
+  display: none;
+}
+html:has(#subject-phys[aria-pressed="true"]) .physics-graph-note {
+  display: block;
+  grid-column: 1 / -1;
+  max-width: 46rem;
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.8rem 0.7rem;
+  border: 1px solid #24485a;
+  border-left: 3px solid var(--sci-accent);
+  border-radius: 0.3rem 0.55rem 0.55rem 0.3rem;
+  background: linear-gradient(90deg, rgba(127, 220, 255, 0.09), rgba(127, 220, 255, 0.015) 74%);
+  color: #d7edf4;
+  font: 500 var(--text-xs)/1.55 var(--sans);
+}
+html:has(#subject-phys[aria-pressed="true"]) .physics-graph-note-label {
+  display: inline-block;
+  margin-right: 0.45rem;
+  color: var(--sci-accent);
+  font: 700 var(--text-2xs)/1.55 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html:has(#subject-phys[aria-pressed="true"]) #graph-summary,
+html:has(#subject-phys[aria-pressed="true"]) #graph-caption {
+  display: none;
+}
+
+
 /* Visual pass 19: Chemistry is its own scientific workspace.
    Measured before, Chemistry loaded through the subject selector: at 320px the
    reaction studio sat below the equation but the page still carried the maths
