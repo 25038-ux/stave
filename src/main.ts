@@ -9,7 +9,9 @@ import {
   helpRows,
   registerCycleAnnouncement,
   nodeLabel,
+  operandSlot,
   positionChain,
+  requiredSlotRecovery,
   describeSurroundings,
   severityCounts,
   validationState,
@@ -3066,17 +3068,27 @@ function bootStudentWindow(): void {
                 selected ? nodeLabel(selected) : "the selected node",
               )
             : null;
+        // Pass 223: the refusal for a required operand says to select the
+        // whole fraction, but the first Escape out of the field only leaves the
+        // field. Measured before this change: after that Escape the active
+        // descendant was still the numerator and the status was the generic
+        // "Left the value field..." line, so the recovery route vanished at
+        // the step where it was needed. Keep prompting for the second Escape
+        // (and repeat it after a refused Remove, where focus sits on a button).
+        const stillRequired = operandSlot(state.tree, state.cursor.nodeId);
+        const recovery = stillRequired
+          ? ` ${requiredSlotRecovery(stillRequired, "left-field")}`
+          : "";
         if (field === valueInput) {
           if (leaving) valueInput.value = leaving.field;
-          if (leaving?.message) announce(leaving.message);
           status.textContent = leaving?.message
-            ? `${leaving.message} Left the value field and returned to the equation.`
-            : "Left the value field and returned to the equation.";
+            ? `${leaving.message} Left the value field and returned to the equation.${recovery}`
+            : `Left the value field and returned to the equation.${recovery}`;
         } else {
           // A slider or checkbox is not a value field: say what actually happened.
-          status.textContent = "Left the control and returned to the equation.";
-          announce(status.textContent);
+          status.textContent = `Left the control and returned to the equation.${recovery}`;
         }
+        announce(status.textContent);
       }
       return;
     }

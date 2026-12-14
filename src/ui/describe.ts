@@ -49,6 +49,33 @@ export function operandSlot(tree: StaveTree, nodeId: string): OperandSlot | null
 }
 
 /**
+ * The route out of a required-operand refusal, at the two moments it is needed.
+ *
+ * Measured in Chromium before pass 223: click the quadratic's numerator, press
+ * F, clear the value field and press Enter. The refusal ended "press Escape to
+ * select the whole fraction and remove that", but focus stays in the value
+ * field. The first Escape only leaves the field (the active descendant was
+ * still `expr-n7`, the numerator); the fraction is selected only by a second
+ * Escape. That first Escape also replaced the status with the generic "Left the
+ * value field and returned to the equation." line, so the recovery route
+ * disappeared at exactly the step where it was needed.
+ *
+ * `refusal` therefore names returning to the equation as its own step, and
+ * `left-field` can be appended after that first Escape so the second press is
+ * still prompted. Both refusals and the post-Escape status read from this one
+ * function, so the route cannot drift between them.
+ */
+export function requiredSlotRecovery(
+  slot: OperandSlot,
+  stage: "refusal" | "left-field",
+): string {
+  const whole = `the whole ${slot.parentLabel}`;
+  return stage === "left-field"
+    ? `Press Escape again to select ${whole}, then remove that.`
+    : `To remove ${whole} instead, return to the equation and press Escape to select ${whole}, then remove that.`;
+}
+
+/**
  * Structural containers that draw their own glyph: a group draws the pair of
  * brackets around its children and a root draws the radical sign in front of
  * its radicand. Their `value` is therefore *not* content.

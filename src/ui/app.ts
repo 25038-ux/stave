@@ -23,7 +23,15 @@ import { SPEECH_SPEED } from "../core/speech";
 import type { Settings } from "./state";
 import { DEFAULT_SETTINGS, equationScaleLabel, validateSettings } from "./state";
 import { withArticle } from "../core/labels";
-import { GLYPH_CONTAINERS, describeCursor, kindLabel, nodeLabel, nodeLabelInPlace, operandSlot } from "./describe";
+import {
+  GLYPH_CONTAINERS,
+  describeCursor,
+  kindLabel,
+  nodeLabel,
+  nodeLabelInPlace,
+  operandSlot,
+  requiredSlotRecovery,
+} from "./describe";
 import { echoValue } from "../core/labels";
 import { containerExitCue } from "../core/boundary";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
@@ -694,7 +702,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       if (required) {
         return transition(
           state,
-          `The ${required.slot} is required in a ${required.parentLabel}. Nothing was removed. Change its value in the value field, or press Escape to select the whole ${required.parentLabel} and remove that.`,
+          `The ${required.slot} is required in a ${required.parentLabel}. Nothing was removed. ${requiredSlotRecovery(required, "refusal")}`,
           node.id,
           "error",
         );
@@ -836,7 +844,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       if (requiredSlot) {
         return transition(
           state,
-          `The ${requiredSlot.slot} is required in a ${requiredSlot.parentLabel}, so its value was not cleared. It is still ${previous}. Type a new value, or press Escape to select the whole ${requiredSlot.parentLabel} and remove that.`,
+          `The ${requiredSlot.slot} is required in a ${requiredSlot.parentLabel}, so its value was not cleared. It is still ${previous}. Type a new value. ${requiredSlotRecovery(requiredSlot, "refusal")}`,
           targetId,
           "error",
         );
