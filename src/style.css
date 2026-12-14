@@ -2700,6 +2700,39 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 #subjects button[aria-pressed=true]{background:#363047;color:#f5efff}
 #subjects button:hover{color:white;background:#42395a}
 #science-guide{max-width:34rem;margin-top:1.4rem;color:#c9c7df;line-height:1.65;border-left:2px solid #bda6ff;padding-left:1rem}
+/* Pass 217: the reaction studio sits directly under the equation on the
+   Chemistry view. Every row it shows is read from the document by
+   core/chemistry-studio, so the counts, the verdict and the stepper labels are
+   as live as the equation above them. Kept off Math and Physics via the
+   `hidden` attribute set in render(). */
+#chem-studio{max-width:40rem;margin-top:1.1rem;padding:.95rem 1rem 1rem;border:1px solid #33304a;border-radius:.9rem;background:#14121d}
+#chem-studio h3{margin:0;font:600 .95rem var(--sans);color:#f1ecff}
+#chem-studio h4{margin:0 0 .4rem;font:600 .72rem var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#a9a2c8}
+.chem-studio-head{display:flex;flex-wrap:wrap;gap:.3rem .7rem;align-items:baseline;justify-content:space-between}
+.chem-verdict{margin:0;font:600 .78rem var(--sans);color:#ffc98a}
+.chem-verdict[data-balanced="true"]{color:#8fe0b0}
+.chem-equation{margin:.55rem 0 .85rem;font:600 1.05rem var(--sans);color:#e9e4ff;line-height:1.4}
+.chem-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.9rem}
+.chem-species{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.chem-species-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.05rem .6rem;padding:.4rem .55rem;border:1px solid #33304a;border-radius:.6rem;background:#191624}
+.chem-species-row[data-current="true"]{border-color:#8d76d6;box-shadow:inset 0 0 0 1px #8d76d6}
+.chem-species-label{font:600 .95rem/1.25 var(--sans);color:#f4f0ff}
+.chem-species-atoms{font:600 .68rem/1.35 var(--sans);color:#a7a1c4}
+.chem-stepper{display:flex;align-items:center;gap:.3rem;grid-column:2;grid-row:1 / span 2}
+.chem-coefficient{min-width:1.7em;text-align:right;font:600 .8rem var(--sans);color:#cfc4f5}
+.chem-step{min-width:2.2rem;min-height:2.2rem;padding:0;font:700 1rem/1 var(--sans);color:#efe9ff;background:#292138;border:1px solid #4a3f68;border-radius:.5rem;cursor:pointer}
+.chem-step:hover{background:#3a3054}
+.chem-step:focus-visible{outline:2px solid #c8b2ff;outline-offset:2px}
+.chem-atoms{width:100%;margin:.95rem 0 0;border-collapse:collapse;font:600 .78rem var(--sans);color:#ddd6f5}
+.chem-atoms caption{text-align:left;padding-bottom:.3rem;font:600 .7rem var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#a9a2c8}
+.chem-atoms th,.chem-atoms td{padding:.32rem .4rem;text-align:left;border-bottom:1px solid #2b2639}
+.chem-atoms thead th{font-size:.72rem;color:#a9a2c8}
+.chem-atoms tbody th{color:#f2edff}
+.chem-atoms tbody tr[data-mismatch="true"] td:last-child{color:#ffc98a}
+.chem-guidance{margin-top:.95rem}
+.chem-guidance ul{margin:0;padding-left:1.1rem;display:grid;gap:.3rem;font-size:.82rem;line-height:1.5;color:#c9c4dd}
+.chem-help{margin:.85rem 0 0;font-size:.75rem;line-height:1.5;color:#9993b6}
+html:has(#subject-phys[aria-pressed="true"]) #chem-studio{display:none}
 .compose [hidden]{display:none!important}
 @media(max-width:52rem){#subjects{align-self:center}}
 

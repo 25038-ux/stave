@@ -112,6 +112,35 @@
               <button type="button" data-go="edit-tools"><svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55"><path d="m2 16 1-4 10-10q1-1 3 1.5l-10 11Z M11 4l3 3"/></svg>Edit equation</button>
             </div>
             <div id="science-guide" hidden></div>
+            <section id="chem-studio" class="chem-studio" hidden aria-labelledby="chem-studio-heading">
+              <div class="chem-studio-head">
+                <h3 id="chem-studio-heading">Reaction studio</h3>
+                <p id="chem-verdict" class="chem-verdict">Not a readable reaction</p>
+              </div>
+              <p id="chem-equation" class="chem-equation"></p>
+              <div class="chem-sides">
+                <div class="chem-side">
+                  <h4 id="chem-reactant-heading">Reactants</h4>
+                  <ul id="chem-reactants" class="chem-species" aria-labelledby="chem-reactant-heading"></ul>
+                </div>
+                <div class="chem-side">
+                  <h4 id="chem-product-heading">Products</h4>
+                  <ul id="chem-products" class="chem-species" aria-labelledby="chem-product-heading"></ul>
+                </div>
+              </div>
+              <table id="chem-atoms" class="chem-atoms">
+                <caption>Atoms on each side</caption>
+                <thead>
+                  <tr><th scope="col">Element</th><th scope="col">Left</th><th scope="col">Right</th><th scope="col">Status</th></tr>
+                </thead>
+                <tbody id="chem-atoms-body"></tbody>
+              </table>
+              <div class="chem-guidance">
+                <h4 id="chem-guidance-heading">What to try next</h4>
+                <ul id="chem-guidance" aria-labelledby="chem-guidance-heading"></ul>
+              </div>
+              <p class="chem-help">Each coefficient button is one undoable edit: <kbd>U</kbd> puts the count back. The table and the sentences below follow the document as you change it.</p>
+            </section>
             <form id="voice-form" autocomplete="off">
               <button id="speak-equation" type="button" title="Speak an equation" aria-label="Speak an equation" aria-pressed="false" aria-describedby="speech-info">
                 <canvas id="orb" width="240" height="240" aria-hidden="true"></canvas>

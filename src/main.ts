@@ -166,6 +166,15 @@ import {
   balanceCueFor,
   balanceReadoutFor,
 } from "./core/balance-cue";
+import {
+  CHEMISTRY_STUDIO_REFUSAL,
+  CHEMISTRY_STUDIO_REFUSAL_VERDICT,
+  chemistryStudioFor,
+  coefficientRefusal,
+  speciesPhrase,
+  stepCoefficient,
+} from "./core/chemistry-studio";
+import type { ChemistrySpecies } from "./core/chemistry-studio";
 
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
@@ -1174,6 +1183,138 @@ function bootStudentWindow(): void {
     }
   }
 
+  // Pass 217: the studio panel is a view of core/chemistry-studio, which reads
+  // its rows from the same balanceReaction/formulaUnit readers the validator
+  // uses. Nothing here recomputes chemistry; the panel only binds the model to
+  // buttons that write through the shipped `set-value` reducer, so every
+  // coefficient change stays undoable, announced and re-validated.
+  const chemStudio = el<HTMLElement>("chem-studio");
+  const chemVerdict = el<HTMLElement>("chem-verdict");
+  const chemEquation = el<HTMLElement>("chem-equation");
+  const chemReactants = el<HTMLElement>("chem-reactants");
+  const chemProducts = el<HTMLElement>("chem-products");
+  const chemAtomBody = el<HTMLElement>("chem-atoms-body");
+  const chemGuidance = el<HTMLElement>("chem-guidance");
+
+  /** One species row: its written label, its per-molecule atoms, and a stepper. */
+  function chemRow(species: ChemistrySpecies): HTMLLIElement {
+    const row = document.createElement("li");
+    row.className = "chem-species-row";
+    if (species.nodeId === state.cursor.nodeId) row.dataset.current = "true";
+    const label = document.createElement("span");
+    label.className = "chem-species-label";
+    label.textContent = species.label;
+    const atoms = document.createElement("span");
+    atoms.className = "chem-species-atoms";
+    atoms.textContent = species.atoms.map((atom) => `${atom.count}${atom.symbol}`).join(" ");
+    const coefficient = document.createElement("span");
+    coefficient.className = "chem-coefficient";
+    coefficient.textContent = `×${species.coefficient}`;
+    const stepper = document.createElement("span");
+    stepper.className = "chem-stepper";
+    stepper.append(coefficient);
+    for (const [delta, glyph, verb] of [
+      [-1, "−", "Lower"],
+      [1, "+", "Raise"],
+    ] as const) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chem-step";
+      button.dataset.chemStep = String(delta);
+      button.dataset.chemNode = species.nodeId;
+      button.textContent = glyph;
+      // Visible glyph first, so the accessible name contains the words on the
+      // button (WCAG 2.5.3 Label in Name); the rest names the species it acts on.
+      button.setAttribute(
+        "aria-label",
+        `${glyph} ${verb} coefficient of ${speciesPhrase(species)}, now ${species.coefficient}`,
+      );
+      button.addEventListener("click", () => stepSpecies(species.nodeId, delta));
+      stepper.append(button);
+    }
+    row.append(label, atoms, stepper);
+    return row;
+  }
+
+  /**
+   * Steps one coefficient and speaks the resulting balance, not just the edit.
+   * A refusal names the limit and points at F, the typed-value field, so the
+   * panel never silently ignores a press.
+   */
+  function stepSpecies(nodeId: string, delta: 1 | -1): void {
+    const model = chemistryStudioFor(state.tree);
+    const species = model?.species.find((entry) => entry.nodeId === nodeId);
+    if (!species) {
+      announceVisible(CHEMISTRY_STUDIO_REFUSAL);
+      return;
+    }
+    const step = stepCoefficient(species, delta);
+    if (!step.ok) {
+      announceVisible(coefficientRefusal(species, step.reason));
+      return;
+    }
+    const before = state.speechLine;
+    apply({ type: "set-value", nodeId, value: step.value });
+    const edit = state.speechLine !== before ? `${state.speechLine} ` : "";
+    const next = chemistryStudioFor(state.tree);
+    if (next) announceVisible(`${edit}${next.verdict}. ${next.guidance[0] ?? ""}`.trim());
+    // render() replaced the button that was just activated, so Chromium drops
+    // focus to <body> unless it is put back on the same species and direction.
+    // Without this the second press of + needed a fresh Tab through the page.
+    const again = chemStudio.querySelector<HTMLButtonElement>(
+      `[data-chem-node="${nodeId}"][data-chem-step="${delta}"]`,
+    );
+    again?.focus({ preventScroll: true });
+  }
+
+  /** Rebuilds the studio from the current document; called from render(). */
+  function renderChemStudio(): void {
+    const model = chemistryStudioFor(state.tree);
+    if (!model) {
+      chemVerdict.textContent = CHEMISTRY_STUDIO_REFUSAL_VERDICT;
+      chemVerdict.dataset.balanced = "false";
+      chemEquation.textContent = CHEMISTRY_STUDIO_REFUSAL;
+      chemReactants.replaceChildren();
+      chemProducts.replaceChildren();
+      chemAtomBody.replaceChildren();
+      chemGuidance.replaceChildren();
+      return;
+    }
+    chemVerdict.textContent = model.verdict;
+    chemVerdict.dataset.balanced = String(model.balanced);
+    chemEquation.textContent = model.equation;
+    chemReactants.replaceChildren(
+      ...model.species.filter((entry) => entry.side === "reactant").map(chemRow),
+    );
+    chemProducts.replaceChildren(
+      ...model.species.filter((entry) => entry.side === "product").map(chemRow),
+    );
+    chemAtomBody.replaceChildren(
+      ...model.atoms.map((atom) => {
+        const row = document.createElement("tr");
+        if (!atom.balanced) row.dataset.mismatch = "true";
+        const symbol = document.createElement("th");
+        symbol.scope = "row";
+        symbol.textContent = atom.symbol;
+        const left = document.createElement("td");
+        left.textContent = String(atom.left);
+        const right = document.createElement("td");
+        right.textContent = String(atom.right);
+        const status = document.createElement("td");
+        status.textContent = atom.balanced ? "equal" : `differs by ${Math.abs(atom.left - atom.right)}`;
+        row.append(symbol, left, right, status);
+        return row;
+      }),
+    );
+    chemGuidance.replaceChildren(
+      ...model.guidance.map((line) => {
+        const item = document.createElement("li");
+        item.textContent = line;
+        return item;
+      }),
+    );
+  }
+
   function render(): void {
     graphModel = piecewiseMode
       ? piecewiseGraphModel(PIECEWISE_DEMO)
@@ -1286,6 +1427,11 @@ function bootStudentWindow(): void {
     // Same rule for the inverse readout: an edit re-solves silently, so the
     // two lines can never describe two different curves.
     refreshHeightReadout();
+    // Pass 217: the chemistry studio is rendered after the readouts so its
+    // counts never describe an older document than the validator's ledger.
+    const studioPack = state.tree.nodes[state.tree.root]?.pack || state.pack;
+    chemStudio.hidden = studioPack !== "chem";
+    if (studioPack === "chem") renderChemStudio();
 
     document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);
     const support = detectHapticSupport(

@@ -150,7 +150,12 @@ function speciesFromRun(
     value: (first?.value ?? "").trim(),
     coefficient: split.coefficient,
     formula: split.rest,
-    label: subscriptText(text),
+    // Only the formula is subscripted: the coefficient is a normal digit, so
+    // "2H₂" cannot be misread as a species of subscript 2 hydrogen.
+    label:
+      split.coefficient === 1
+        ? subscriptText(split.rest)
+        : `${split.coefficient}${subscriptText(split.rest)}`,
     atoms,
   };
 }
@@ -337,6 +342,9 @@ export function stepCoefficient(species: ChemistrySpecies, delta: 1 | -1): Coeff
   const next = species.coefficient + delta;
   if (next < 1) return { ok: false, reason: "min" };
   if (next > CHEMISTRY_STUDIO.maxCoefficient) return { ok: false, reason: "max" };
+  // Rebuild from the Term's own text, not from the species: a formula can span
+  // several Terms ("2H" + "2" + "O" for 2H2O), and writing the whole formula
+  // into the first one would duplicate the digits the later Terms still hold.
   const split = coefficientSplit(species.value);
   if (!split || split.rest === "") return { ok: false, reason: "unreadable" };
   const value = next === 1 ? split.rest : `${next}${split.rest}`;
