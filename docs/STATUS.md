@@ -1107,3 +1107,28 @@ axe.
   visibleEditing 0, nav true, errors [], external [], axe [].
 - NOTRUN: no screen-reader session; `aria-invalid` and Enter are source-pinned
   and the gate reports no axe findings. Spoken scientific notation is unverified.
+
+## review-251 — walk: ordinal of the current branch ("Sibling 2 of 5.")
+
+- Evidence (hypothesis F164-1, Turn Direction Overlay): `/evidence/packet-164.json`
+  is metadata/abstract only and its source is outdoor wayfinding sonification
+  (https://doi.org/10.1016/j.ijhcs.2023.103057); no user was tested, so the
+  overlay and its "20% faster across 30 trials" criterion are not shipped.
+  Measured on the shipped quadratic through the real reducer: every stop in
+  `x² − 5x + 6`'s five-operand row spoke the same shape of sentence ("term x.
+  depth 2, inside row. Path: row, term x.") with no ordinal, so a solver had to
+  count presses from the last remembered landmark.
+- Change: `siblingPositionCue()` in `src/core/boundary.ts`, used by
+  `moveAnnouncement` in `src/ui/app.ts` ahead of the node sentence. Cues only a
+  horizontal move between two children of one parent with three or more
+  children; climbs, descents, jumps, two-branch parents and edge no-ops stay
+  silent. Wording is an engineering default, not a validated optimum.
+- Tests: new `tests/review-251-sibling-position.test.ts` (11 cases) pins the
+  quadratic (5 children) and chemistry (6 children) ordinals through both the
+  pure function and Right/Left presses, plus silence for vertical moves, jumps,
+  two-branch parents, unknown ids, no-ops and the 120-character sentence budget.
+  `npm test` → 199 files / 1573 tests; `npm run build` succeeds; gate → cold
+  90 ms, desktop 0, narrow 0, visibleEditing 0, nav true, errors [], external [],
+  axe [].
+- NOTRUN: no screen-reader session and no comprehension study of the wording;
+  the ordinal is speech/status text, so it is untested for prosody.

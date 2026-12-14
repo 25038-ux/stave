@@ -86,3 +86,39 @@ export function containerExitCue(tree: StaveTree, fromId: string, toId: string):
   if (names.length === 2) return `Left ${names[0]} and ${names[1]}. `;
   return `Left ${names[0]}, ${names[1]} and ${names.length - 2} more. `;
 }
+
+/**
+ * Position-among-siblings cue for horizontal moves (Pass 252, review of
+ * hypothesis F164-1).
+ *
+ * F164-1 proposed a turn-direction overlay inspired by outdoor-wayfinding
+ * sonification (doi:10.1016/j.ijhcs.2023.103057). That packet is an abstract
+ * only and its stimuli are co-located landmark audio, not an AST walk, so the
+ * overlay itself is not shipped. The transferable part is narrower: in a
+ * wayfinding task the listener always knows *where the current branch sits*,
+ * while a Stave walk does not say it. `describeCursor` names the node, the
+ * depth and the full path, and `containerExitCue` names a scope just left, but
+ * nothing states "this term is the second of the five operands inside this
+ * row" — the listener has to count presses from the last remembered landmark.
+ *
+ * Rules kept narrow, in the spirit of the container cue:
+ *  - only a horizontal move between two nodes of the *same* parent is cued;
+ *    climbing to the parent, descending, jumps and edits stay silent;
+ *  - a parent with fewer than three children stays silent, because with two
+ *    branches the direction of the move is already unambiguous;
+ *  - one short clause, before the node sentence.
+ *
+ * Wording ("Sibling 2 of 3.") is an engineering default; no comprehension
+ * study of it was run and no effect size is claimed.
+ */
+export function siblingPositionCue(tree: StaveTree, fromId: string, toId: string): string {
+  if (fromId === toId) return "";
+  const from: Node | undefined = findNode(tree, fromId);
+  const to: Node | undefined = findNode(tree, toId);
+  if (!from || !to || from.parent === null || from.parent !== to.parent) return "";
+  const siblings = tree.nodes[to.parent].children;
+  if (siblings.length < 3) return "";
+  const index = siblings.indexOf(toId);
+  if (index < 0) return "";
+  return `Sibling ${index + 1} of ${siblings.length}. `;
+}

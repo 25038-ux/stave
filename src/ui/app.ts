@@ -34,7 +34,7 @@ import {
   requiredSlotRecovery,
 } from "./describe";
 import { echoValue } from "../core/labels";
-import { containerExitCue } from "../core/boundary";
+import { containerExitCue, siblingPositionCue } from "../core/boundary";
 import { issueAnnouncement, stepIssue } from "./issue-nav";
 import { pushEdit, takeEdit } from "./history";
 import { undoGuidance } from "./value-draft";
@@ -471,7 +471,8 @@ export function reduce(state: AppState, action: AppAction): AppTransition {
  */
 function moveAnnouncement(state: AppState, cursor: CursorState): string {
   const cue = containerExitCue(state.tree, state.cursor.nodeId, cursor.nodeId);
-  return `${cue}${describeCursor(state.tree, cursor, state.settings.register)}`;
+  const position = siblingPositionCue(state.tree, state.cursor.nodeId, cursor.nodeId);
+  return `${cue}${position}${describeCursor(state.tree, cursor, state.settings.register)}`;
 }
 
 /** Applies one action. Never throws for user input; errors become announcements. */
