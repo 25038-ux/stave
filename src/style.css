@@ -2599,7 +2599,14 @@ html:not([data-mirror="1"]) #play-button:hover {
 }
 
 /* STAVE Night Sky • a single instrument above the full workbench */
-html:not([data-mirror="1"]) { --gap:1.15rem; --radius:1.05rem; --gutter:clamp(1rem,4.65vw,5.25rem); scroll-padding-top:1rem }
+/* Control edges on the Night sheet, measured in a real browser (pass 224):
+   #55536a gave 2.29:1 against the #1b1b29 button fill and 2.59:1 against the
+   #0e0e16 panel, i.e. under WCAG 2.1 SC 1.4.11's 3:1 for a component boundary,
+   and the icon-only Stop button sat at 1.64:1 on #12121a. These two steps of
+   the same violet-grey keep resting (3.7-4.2:1) and hovered (3.6:1) boundaries
+   above 3:1 without moving a hue. The fallbacks are the old literals, so the
+   instructor mirror keeps exactly the borders it had. */
+html:not([data-mirror="1"]) { --edge-night:#76748b; --edge-night-hover:#8b88a6; --gap:1.15rem; --radius:1.05rem; --gutter:clamp(1rem,4.65vw,5.25rem); scroll-padding-top:1rem }
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}button{transition:background-color .18s,border-color .18s,transform .18s}button:active{transform:scale(.975)}}
 html:not([data-mirror]) body {background:#050508;color:#f2f2fa}
 .site-header {background:#060609;border-bottom:1px solid #21212c}
@@ -2630,7 +2637,7 @@ html:not([data-mirror]) body {background:#050508;color:#f2f2fa}
 #expression .math-surface {color:#fcfbff}
 #expression .m-node[data-selected=true] {background:#26203755;color:#e7ddff}
 #expression:not(:focus-within) .math-surface .m-node[data-selected=true]:first-child {background:transparent}
-.quick-row button {min-height:43px;padding:.3rem 1.07rem;font-size:.875rem;border:1px solid #3a384b;border-radius:4rem;color:#e9e8fa;background:#12121a}
+.quick-row button {min-height:43px;padding:.3rem 1.07rem;font-size:.875rem;border:1px solid var(--edge-night,#3a384b);border-radius:4rem;color:#e9e8fa;background:#12121a}
 .quick-row #quick-play{background:#d6c8ff;border-color:#d6c8ff;color:#180f2c;font-weight:700}
 .quick-row #quick-stop {width:43px;padding:0}
 .quick-row button:hover,#voice-form button:hover{box-shadow:0 0 0 2px #a88cfe}
@@ -2653,8 +2660,8 @@ html:not([data-mirror]) body {background:#050508;color:#f2f2fa}
 .panel-graph{grid-column:1;grid-row:2}
 .document-tools{grid-column:1;grid-row:3}.sidebar{grid-column:2;grid-row:3}
 .workspace h2:not(#equation-heading),.workspace .inspector-heading,.sidebar h2{font:600 1.2rem/1.4 var(--sans);letter-spacing:-.025em;color:#f1effa;text-transform:none}
-.workspace .button,.sidebar .button,.workspace .palette button {border-radius:.65rem;border-color:#55536a;color:#e7e5f6;background:#1b1b29}
-.workspace .button:hover,.sidebar .button:hover,.workspace .palette button:hover{background:#38314e}
+.workspace .button,.sidebar .button,.workspace .palette button {border-radius:.65rem;border-color:var(--edge-night,#55536a);color:#e7e5f6;background:#1b1b29}
+.workspace .button:hover,.sidebar .button:hover,.workspace .palette button:hover{background:#38314e;border-color:var(--edge-night-hover,#55536a)}
 html:not([data-mirror="1"]) .workspace .button-accent{background:#cbb9ff;color:#171028;border-color:#cbb9ff}
 .workspace .graph-control-rail {border-color:#353444}
 .graph-key .graph-key-item strong,.graph-key .graph-key-item,.graph-key #graph-key-title{color:#e5e2ff}
@@ -2705,7 +2712,8 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 
 #subjects{display:flex;flex-wrap:wrap;align-self:flex-start;margin:0 0 1.15rem;gap:.2rem;padding:.22rem;border:1px solid #353044;border-radius:2rem;background:#111019}
 #subjects button{cursor:pointer;color:#c6c3da;background:none;border:0;border-radius:2rem;padding:.48rem clamp(.55rem,1.25vw,1.2rem);font:600 .84rem var(--sans);min-height:2.45rem}
-#subjects button[aria-pressed=true]{background:#363047;color:#f5efff}
+/* Pass 224: the pressed chip used to be signalled by a #363047 tint alone, which measures 1.5:1 against the #111019 tray (SC 1.4.11 asks 3:1 for the state indicator). A 1px inset ring lifts the boundary to 4.0:1 without moving the chip or its neighbours. */
+#subjects button[aria-pressed=true]{background:#363047;color:#f5efff;box-shadow:inset 0 0 0 1px #8b88a6}
 #subjects button:hover{color:white;background:#42395a}
 #science-guide{max-width:34rem;margin-top:1.4rem;color:#c9c7df;line-height:1.65;border-left:2px solid #bda6ff;padding-left:1rem}
 /* Pass 217: the reaction studio sits directly under the equation on the
