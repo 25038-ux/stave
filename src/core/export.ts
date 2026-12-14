@@ -207,6 +207,42 @@ function isTimesSign(factor: UnitFactor): boolean {
   return /^[*\u00b7\u00d7]$/.test(factor.text);
 }
 
+/** True when a factor is nothing but closing brackets, e.g. the ")" of "(m s^2)". */
+function isClosingBracket(factor: UnitFactor): boolean {
+  return /^[)\]}]+$/.test(factor.text);
+}
+
+/**
+ * Drop the closing brackets of a script that no visible opening bracket matches,
+ * e.g. the ")" left in the exponent of "(s^-1)^2". Speech must not read a
+ * grouping character as a factor.
+ */
+function dropUnmatchedClosers(text: string): string {
+  let depth = 0;
+  let out = "";
+  for (const ch of text) {
+    if ("([{".includes(ch)) {
+      depth += 1;
+      out += ch;
+    } else if (")]}".includes(ch)) {
+      if (depth === 0) continue;
+      depth -= 1;
+      out += ch;
+    } else out += ch;
+  }
+  return out;
+}
+
+/** Nesting balance of a script: negative means it closes a group opened outside it. */
+function bracketBalance(text: string): number {
+  let depth = 0;
+  for (const ch of text) {
+    if ("([{".includes(ch)) depth += 1;
+    else if (")]}".includes(ch)) depth -= 1;
+  }
+  return depth;
+}
+
 /**
  * Read the text written after a caret as an exponent.
  *
@@ -250,17 +286,33 @@ function normalizeExponent(text: string): string {
  */
 function unitFactors(side: string): UnitFactor[] {
   const factors: UnitFactor[] = [];
-  for (const token of side.trim().split(/\s+/).filter((token) => token !== "")) {
+  const push = (text: string) => {
+    if (text !== "") factors.push({ text });
+  };
+  for (const token of splitTopLevel(side.trim(), (ch) => /\s/.test(ch))
+    .map((token) => token.trim())
+    .filter((token) => token !== "")) {
     const caret = token.indexOf("^");
     const head = caret === -1 ? token : token.slice(0, caret);
-    const exponent = caret === -1 ? "" : normalizeExponent(token.slice(caret + 1));
+    let exponent = caret === -1 ? "" : normalizeExponent(token.slice(caret + 1));
     for (const piece of head.split(/([*\u00b7\u00d7])/).filter((piece) => piece !== "")) {
-      factors.push({ text: piece });
+      push(piece);
+    }
+    // A bracket written after an exponent closes the bracketed group rather
+    // than joining the exponent: "(m s^2)" used to raise the ")" as part of
+    // the power ("\mathrm{(m s}^{2)}", which TeX typesets as a superscript
+    // "2)"), and its group never closed.
+    const trailing: string[] = [];
+    while (exponent !== "" && ")]}".includes(exponent[exponent.length - 1]!) &&
+      bracketBalance(exponent) < 0) {
+      trailing.unshift(exponent[exponent.length - 1]!);
+      exponent = exponent.slice(0, -1).trimEnd();
     }
     const host = factors.length - 1;
     if (exponent !== "" && host >= 0 && factors[host]!.exponent === undefined) {
       factors[host] = { text: factors[host]!.text, exponent };
     }
+    for (const piece of trailing) push(piece);
   }
   return factors;
 }
@@ -306,8 +358,9 @@ function unitSideMathML(side: string): string {
   let out = "";
   factors.forEach((factor, index) => {
     const previous = factors[index - 1];
-    // A written-out multiplication already carries its own operator spacing.
-    if (previous && !isTimesSign(factor) && !isTimesSign(previous)) {
+    // A written-out multiplication already carries its own operator spacing,
+    // and a closing bracket hugs the group it closes.
+    if (previous && !isTimesSign(factor) && !isTimesSign(previous) && !isClosingBracket(factor)) {
       out += "<mspace width=\"0.25em\"/>";
     }
     if (isTimesSign(factor)) {
@@ -323,6 +376,35 @@ function unitSideMathML(side: string): string {
 }
 
 /**
+ * Split text on a separator that only counts outside brackets.
+ *
+ * A unit is written as one line of text, so a `/` inside a bracketed group is
+ * part of that group, not the unit's own division: the fractional exponent in
+ * "m^(1/2)" used to be cut in half, exporting `\frac{\mathrm{m}^{(1}}{\mathrm{2)}}`
+ * (an unbalanced exponent with the closing parenthesis left outside it) and
+ * MathML that read m to the (1 over 2). The same scan keeps a bracketed group
+ * whole when factors are split on whitespace, so "m^(1 / 2)" is one factor with
+ * one exponent instead of three fragments.
+ */
+function splitTopLevel(text: string, isSeparator: (ch: string) => boolean): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === "(" || ch === "[" || ch === "{") depth += 1;
+    else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
+    if (depth === 0 && isSeparator(ch)) {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts;
+}
+
+/**
  * Split an authored unit into numerator and denominator sides.
  *
  * Division is read left-associatively, the same order the spoken form already
@@ -332,7 +414,8 @@ function unitSideMathML(side: string): string {
  * "/s" is an unstated numerator, not a plain "s".
  */
 function unitSides(value: string): string[] {
-  return value.split("/").filter((side, index) => index === 0 || side.trim() !== "");
+  return splitTopLevel(value, (ch) => ch === "/")
+    .filter((side, index) => index === 0 || side.trim() !== "");
 }
 
 function unitMathML(value: string): string {
@@ -645,7 +728,7 @@ function unitSideLatex(side: string): string {
   let out = "";
   factors.forEach((factor, index) => {
     const previous = factors[index - 1];
-    if (previous && !isTimesSign(factor) && !isTimesSign(previous)) out += "\\,";
+    if (previous && !isTimesSign(factor) && !isTimesSign(previous) && !isClosingBracket(factor)) out += "\\,";
     if (isTimesSign(factor)) {
       out += escapeLatex(factor.text);
       return;
@@ -801,6 +884,10 @@ function speakScripts(value: string): string {
   return value
     .replace(/\\([A-Za-z]+)/g, " $1 ")
     // The number is kept together: "m^0.5" read as "0 .5" splits one value.
+    // A bracketed exponent is grouped only to keep its own division together,
+    // so its brackets are not spoken: "m^(1/2)" is "m to the power of 1 over 2".
+    .replace(/\^\s*\(([^()]*)\)/g, (_m, inner: string) =>
+      ` to the power of ${inner.replace(/\//g, " over ").trim()} `)
     .replace(/\^\s*\{?\s*([+-])?\s*([0-9]+(?:[.,][0-9]+)?)\s*\}?/g, (_m, sign: string | undefined, n: string) =>
       powerWords(n, sign))
     .replace(/\^\s*\{?\s*([A-Za-z]+)\s*\}?/g, " to the power of $1 ")
@@ -852,10 +939,15 @@ function unitWords(value: string): string {
         // spoken form is identical either way and never says it twice. Each
         // exponent is spoken with the factor it belongs to, never with the
         // whole side, so "s^-1" is not read as a build script.
-        if (isTimesSign(factor) || factor.text === "") continue;
-        const exponent = factor.exponent === undefined ? "" : `^${factor.exponent}`;
+        if (isTimesSign(factor)) continue;
+        // Brackets group the unit, they are not factors: "kg/(m s^2)" is
+        // "kg per m s squared", not "kg per (m s squared times )".
+        const text = factor.text.replace(/^[([{]+/, "").replace(/[)\]}]$/, "");
+        if (text.trim() === "") continue;
+        const exponent =
+          factor.exponent === undefined ? "" : `^${dropUnmatchedClosers(factor.exponent)}`;
         if (words.length > 0) words.push("times");
-        words.push(speakScripts(`${factor.text}${exponent}`).trim());
+        words.push(speakScripts(`${text}${exponent}`).trim());
       }
       return words.join(" ");
     })
