@@ -150,6 +150,42 @@
               </div>
               <p class="chem-help">Each coefficient button is one undoable edit: <kbd>U</kbd> puts the count back. The table and the sentences below follow the document as you change it.</p>
             </section>
+            <section id="phys-studio" class="phys-studio" hidden aria-labelledby="phys-studio-heading">
+              <div class="phys-studio-head">
+                <h3 id="phys-studio-heading">Force studio</h3>
+                <p id="phys-mass" class="phys-mass">Document mass: none yet</p>
+              </div>
+              <p class="phys-lede">
+                <span class="phys-formula">F = m a</span> The mass comes from this document;
+                you supply the other quantity. Units are SI throughout: kilograms (kg),
+                metres per second squared (m/s²), newtons (N = kg·m/s²).
+              </p>
+              <fieldset class="phys-controls">
+                <legend>Solve for</legend>
+                <div class="switch-row">
+                  <label class="phys-mode"><input type="radio" name="phys-mode" value="force" id="phys-mode-force" checked /> Force <span class="phys-mode-formula">F = m a</span></label>
+                  <label class="phys-mode"><input type="radio" name="phys-mode" value="acceleration" id="phys-mode-acceleration" /> Acceleration <span class="phys-mode-formula">a = F ÷ m</span></label>
+                </div>
+                <div class="phys-input-row">
+                  <label id="phys-input-label" for="phys-input">Acceleration (m/s²)</label>
+                  <span class="phys-input-shell">
+                    <input id="phys-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="3" aria-describedby="phys-input-note phys-message" />
+                    <span id="phys-input-unit" class="phys-unit" aria-hidden="true">m/s²</span>
+                  </span>
+                </div>
+                <p id="phys-input-note" class="phys-note">A negative value reverses the arrow. Try 3, then 0, then −4.</p>
+                <p id="phys-message" class="phys-message" data-state="ok"></p>
+              </fieldset>
+              <p id="phys-result" class="phys-result" aria-live="off"></p>
+              <figure class="phys-figure">
+                <svg id="phys-diagram" viewBox="0 0 320 150" role="img" aria-labelledby="phys-diagram-title phys-diagram-desc">
+                  <title id="phys-diagram-title">Force diagram</title>
+                  <desc id="phys-diagram-desc">The diagram waits for a readable mass and value.</desc>
+                  <g id="phys-diagram-art" aria-hidden="true"></g>
+                </svg>
+                <figcaption id="phys-diagram-caption">Sketch of one force on the document's mass. Not to scale.</figcaption>
+              </figure>
+            </section>
             <form id="voice-form" autocomplete="off">
               <button id="speak-equation" type="button" title="Speak an equation" aria-label="Speak an equation" aria-pressed="false" aria-describedby="speech-info">
                 <canvas id="orb" width="240" height="240" aria-hidden="true"></canvas>

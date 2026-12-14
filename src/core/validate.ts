@@ -72,7 +72,7 @@ const KG_UNIT = /^kg$/i;
  * be exactly `kg`, and a further unit in the same row (`kg m/s^2`) makes the
  * pair part of a composite quantity such as a force, not a lone mass.
  */
-type AuthoredMass = { nodeId: string; mass: number; text: string };
+export type AuthoredMass = { nodeId: string; mass: number; text: string };
 
 /** `<number> kg` as one text token, the shape a Term takes when it is edited. */
 const KG_QUANTITY = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*kg$/i;
@@ -111,6 +111,15 @@ function signedText(raw: string, negative: boolean): string {
   const text = raw.trim();
   if (!negative) return text;
   return `-${text.replace(/^[+\-\u2212\uff0d]/, "")}`;
+}
+
+/**
+ * Pass 246: exported so the physics studio reads exactly the mass the
+ * mechanics validator guards. Sorted by node id, so both agree on which
+ * mass comes first in a document that authors more than one.
+ */
+export function authoredMassQuantities(tree: StaveTree): AuthoredMass[] {
+  return authoredMasses(tree);
 }
 
 function authoredMasses(tree: StaveTree): AuthoredMass[] {

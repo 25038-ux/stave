@@ -179,6 +179,8 @@ import {
   stepCoefficient,
 } from "./core/chemistry-studio";
 import type { ChemistrySpecies } from "./core/chemistry-studio";
+import { formatNumber, physicsStudioFor } from "./core/physics-studio";
+import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
 import { exportTree } from "./core/export";
 import type { ExportOptions } from "./core/export";
@@ -1437,6 +1439,136 @@ function bootStudentWindow(): void {
     );
   }
 
+  // Pass 246: the physics studio. core/physics-studio owns the arithmetic and
+  // the refusals; this binds its model to a mode switch, one text field and one
+  // labelled diagram. The mass is never typed here: it is whatever
+  // validateMechanics() reads from the document, so an edit to `2 kg` moves the
+  // force with it. Nothing here touches the graph panel, which still refuses to
+  // plot a mechanics statement (see #physics-graph-note).
+  const physStudio = el<HTMLElement>("phys-studio");
+  const physMass = el<HTMLElement>("phys-mass");
+  const physInput = el<HTMLInputElement>("phys-input");
+  const physInputLabel = el<HTMLElement>("phys-input-label");
+  const physInputUnit = el<HTMLElement>("phys-input-unit");
+  const physMessage = el<HTMLElement>("phys-message");
+  const physResult = el<HTMLElement>("phys-result");
+  const physModeForce = el<HTMLInputElement>("phys-mode-force");
+  const physDiagramDesc = document.getElementById("phys-diagram-desc") as unknown as SVGElement;
+  const physDiagramArt = document.getElementById("phys-diagram-art") as unknown as SVGGElement;
+  let physMode: PhysicsMode = "force";
+
+  /** Appends one SVG element with attributes; keeps the drawing code compact. */
+  function physPart<K extends keyof SVGElementTagNameMap>(
+    tag: K,
+    attrs: Record<string, string | number>,
+    text?: string,
+  ): SVGElementTagNameMap[K] {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  /**
+   * One block, the ground, and at most one arrow. It is a sketch of direction
+   * and relative size (the caption says "not to scale"), never a measurement;
+   * the spoken version is the <desc>, so the art itself is aria-hidden.
+   */
+  function renderPhysDiagram(model: PhysicsSolution | null): void {
+    const parts: SVGElement[] = [
+      physPart("line", { x1: 18, y1: 128, x2: 302, y2: 128, class: "phys-ground" }),
+      physPart("rect", { x: 130, y: 78, width: 60, height: 50, rx: 5, class: "phys-block" }),
+      physPart(
+        "text",
+        { x: 160, y: 108, "text-anchor": "middle", class: "phys-label phys-label-mass" },
+        model ? `m = ${formatNumber(model.mass.value)} kg` : "m = ?",
+      ),
+    ];
+    if (model && model.diagram.direction !== "none") {
+      const sign = model.diagram.direction === "right" ? 1 : -1;
+      const length = 26 + model.diagram.fraction * 74;
+      const startX = sign > 0 ? 192 : 128;
+      const tipX = startX + sign * length;
+      const tailX = tipX - sign * 11;
+      const y = 103;
+      parts.push(
+        physPart("line", { x1: startX, y1: y, x2: tailX, y2: y, class: "phys-arrow" }),
+        physPart("polygon", {
+          points: `${tipX},${y} ${tailX},${y - 7} ${tailX},${y + 7}`,
+          class: "phys-arrow-head",
+        }),
+        physPart(
+          "text",
+          {
+            x: (startX + tipX) / 2,
+            y: y - 12,
+            "text-anchor": "middle",
+            class: "phys-label",
+          },
+          `F = ${formatNumber(Math.abs(model.force))} N`,
+        ),
+      );
+    }
+    physDiagramArt.replaceChildren(...parts);
+  }
+
+  /** Rebuilds the studio from the current document; called from render(). */
+  function renderPhysStudio(): void {
+    const model = physicsStudioFor(state.tree, physMode, physInput.value);
+    const mass = model.mass;
+    physMass.textContent = mass
+      ? `Document mass: ${formatNumber(mass.value)} kg${mass.count > 1 ? ` (the first of ${mass.count})` : ""}`
+      : "Document mass: none yet";
+    physMass.dataset.state = mass && mass.value > 0 ? "ok" : "warn";
+    const solveForForce = physMode === "force";
+    physInputLabel.textContent = solveForForce ? "Acceleration (m/s²)" : "Force (N)";
+    physInputUnit.textContent = solveForForce ? "m/s²" : "N";
+    if (!model.ok) {
+      physMessage.dataset.state = "error";
+      physMessage.textContent = model.message;
+      physResult.replaceChildren();
+      physDiagramDesc.textContent = `Nothing is drawn yet. ${model.message}`;
+      renderPhysDiagram(null);
+      return;
+    }
+    physMessage.dataset.state = "ok";
+    physMessage.textContent = "Read from this document's mass. Every unit is SI.";
+    const result = document.createElement("strong");
+    result.className = "phys-result-value";
+    // A full stop after the value keeps the copied/announced text unambiguous:
+    // the two lines are block-level, so without it "6 N" and "F = m a" run
+    // together as "6 NF = m a".
+    result.textContent = `${model.result.label}: ${model.result.text} ${model.result.unit}.`;
+    const work = document.createElement("span");
+    work.className = "phys-work";
+    work.textContent = ` ${model.work}`;
+    physResult.replaceChildren(result, work);
+    physDiagramDesc.textContent = model.description;
+    renderPhysDiagram(model);
+  }
+
+  physModeForce.addEventListener("change", () => {
+    physMode = "force";
+    renderPhysStudio();
+    const model = physicsStudioFor(state.tree, physMode, physInput.value);
+    announce(model.ok ? model.summary : model.message);
+  });
+  el<HTMLInputElement>("phys-mode-acceleration").addEventListener("change", () => {
+    physMode = "acceleration";
+    renderPhysStudio();
+    const model = physicsStudioFor(state.tree, physMode, physInput.value);
+    announce(model.ok ? model.summary : model.message);
+  });
+  physInput.addEventListener("input", () => {
+    // Live, silent: the readout keeps up with the typing without interrupting
+    // the student mid-word. The committed value speaks once.
+    renderPhysStudio();
+  });
+  physInput.addEventListener("change", () => {
+    const model = physicsStudioFor(state.tree, physMode, physInput.value);
+    announce(model.ok ? model.summary : model.message);
+  });
+
   function render(): void {
     graphModel = piecewiseMode
       ? piecewiseGraphModel(PIECEWISE_DEMO)
@@ -1554,6 +1686,11 @@ function bootStudentWindow(): void {
     const studioPack = state.tree.nodes[state.tree.root]?.pack || state.pack;
     chemStudio.hidden = studioPack !== "chem";
     if (studioPack === "chem") renderChemStudio();
+    // Pass 246: the force studio is a mechanics view only. It reads the same
+    // document as the validator, so hiding it for chemistry/maths keeps one
+    // source of truth for the mass.
+    physStudio.hidden = studioPack !== "mech";
+    if (studioPack === "mech") renderPhysStudio();
 
     document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);
     const support = detectHapticSupport(
