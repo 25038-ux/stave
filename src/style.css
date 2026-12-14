@@ -2702,3 +2702,46 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 #science-guide{max-width:34rem;margin-top:1.4rem;color:#c9c7df;line-height:1.65;border-left:2px solid #bda6ff;padding-left:1rem}
 .compose [hidden]{display:none!important}
 @media(max-width:52rem){#subjects{align-self:center}}
+
+/* Visual pass: Physics is its own scientific workspace.
+   Measured before, Physics loaded via the subject selector: at 320x640 the plot
+   sat at y=2219 and Play sweep at y=3237, 1018 px apart, because the maths key
+   ("Reading the plot", 267 px) and the quadratic-only tools (Piecewise loader,
+   Named points, Vertex cue, Value at x, Value at y) sat between them. With
+   Physics loaded the equation is a mass-and-units statement, so those cues name
+   roots, a vertex and an x you never typed: they describe the demo quadratic the
+   app falls back to, not this document. They are kept untouched in Math (and
+   Chemistry) and scoped out of this view only, and the physics panels take an
+   ice-blue scientific accent so the view reads as its own workspace rather than
+   the maths stage with a different equation in it. No markup, handler, id,
+   accessible name or focus target is removed from the app. */
+html:has(#subject-phys[aria-pressed="true"]) {
+  --sci-accent: #7fdcff;
+  --sci-glow: rgba(127, 220, 255, 0.2);
+}
+html:has(#subject-phys[aria-pressed="true"]) .graph-key,
+html:has(#subject-phys[aria-pressed="true"]) .transport-points,
+html:has(#subject-phys[aria-pressed="true"]) #vertex-cue-button,
+html:has(#subject-phys[aria-pressed="true"]) .graph-tools {
+  display: none;
+}
+html:has(#subject-phys[aria-pressed="true"]) #graph-panel {
+  border-color: #24485a;
+  box-shadow: inset 0 1px 0 var(--sci-glow);
+}
+html:has(#subject-phys[aria-pressed="true"]) #graph-heading,
+html:has(#subject-phys[aria-pressed="true"]) #graph-expression,
+html:has(#subject-phys[aria-pressed="true"]) .equation-sheet .panel-head h2,
+html:has(#subject-phys[aria-pressed="true"]) .equation-sheet #equation-status {
+  color: var(--sci-accent);
+}
+html:has(#subject-phys[aria-pressed="true"]) #graph-path {
+  stroke: var(--sci-accent);
+}
+html:has(#subject-phys[aria-pressed="true"]) .graph-figure {
+  border-left: 2px solid #2f637a;
+  padding-left: clamp(0rem, 1vw, .6rem);
+}
+html:has(#subject-phys[aria-pressed="true"]) #science-guide {
+  border-left-color: #4f9fbb;
+}
