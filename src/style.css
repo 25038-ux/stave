@@ -1990,7 +1990,19 @@ html:not([data-mirror="1"]) .button[aria-expanded="true"] {
 }
 
 #graph {
-  height: clamp(15rem, 24vw, 20rem);
+  /* Pass 243: the plot box must keep the viewBox's 4:3 shape. A height clamp
+     sized independently of the fluid width, and the SVG fills that box with
+     preserveAspectRatio="none", so the marks were drawn by two different
+     scales: at 1280px a named point rendered 5.4x7.1 CSS px, at 768px 8.8x5.6.
+     Every dot was an ellipse whose orientation flipped with the viewport, one
+     x unit was worth a different distance than one y unit, and the curve's
+     slope disagreed with the exact root and vertex numbers printed beside it.
+     Width now drives the box, and the inline cap holds the previous 20rem
+     maximum plot height (20rem x 4/3) without adding a second dimension. */
+  aspect-ratio: 4 / 3;
+  height: auto;
+  max-inline-size: 26.667rem;
+  margin-inline: auto;
   background: var(--plot);
   border-color: #242538;
   border-radius: 0.35rem;
@@ -2237,10 +2249,6 @@ html:not([data-mirror="1"]) #play-button:hover {
     border-left: 1px solid var(--hairline);
   }
 
-  #graph {
-    height: clamp(15rem, 24vw, 19rem);
-  }
-
   .graph-control-rail .scrub-row {
     grid-template-columns: minmax(0, 1fr);
     margin: 0;
@@ -2347,10 +2355,6 @@ html:not([data-mirror="1"]) #play-button:hover {
 
   .value-form .field-row input[type="text"] {
     flex: 1 1 4rem;
-  }
-
-  #graph {
-    height: clamp(12rem, 56vw, 16rem);
   }
 
   .scrub-row {

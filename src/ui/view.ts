@@ -338,7 +338,7 @@ export type GraphModel = {
  */
 export function buildGraphModel(
   tree: StaveTree,
-  size: Size = { width: 600, height: 340, padding: 30 },
+  size: Size = { width: 600, height: 450, padding: 30 },
 ): GraphModel {
   const authored = readAuthoredQuadratic(tree);
   const coefficients = authored ?? QUADRATIC_DEMO.coefficients;

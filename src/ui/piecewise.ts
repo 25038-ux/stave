@@ -295,7 +295,7 @@ export function piecewiseFallback(spec: PiecewiseSpec = PIECEWISE_DEMO): Piecewi
 /** Graph model for a piecewise document: separate segments, exact rows, no tones. */
 export function piecewiseGraphModel(
   spec: PiecewiseSpec = PIECEWISE_DEMO,
-  size: Size = { width: 600, height: 340, padding: 30 },
+  size: Size = { width: 600, height: 450, padding: 30 },
 ): PiecewiseGraphModel {
   const sampled = samplePiecewise(spec, { perBranch: 41 });
   const rows = piecewiseCoordinateRows(spec);
