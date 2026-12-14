@@ -99,15 +99,55 @@ export type PhysicsRefusal = {
 
 export type PhysicsStudio = PhysicsSolution | PhysicsRefusal;
 
+const SUPERSCRIPT_DIGITS: Record<string, string> = {
+  "0": "⁰",
+  "1": "¹",
+  "2": "²",
+  "3": "³",
+  "4": "⁴",
+  "5": "⁵",
+  "6": "⁶",
+  "7": "⁷",
+  "8": "⁸",
+  "9": "⁹",
+};
+
+/** `1e-10` as `1 × 10⁻¹⁰`; used only when a fixed decimal would still read 0. */
+function scientific(value: number): string {
+  const [rawCoefficient, rawExponent] = value.toExponential(2).split("e");
+  const coefficient = rawCoefficient.replace(/\.?0+$/, "");
+  const exponent = Number(rawExponent);
+  const sign = exponent < 0 ? "⁻" : "";
+  const digits = String(Math.abs(exponent))
+    .split("")
+    .map((digit) => SUPERSCRIPT_DIGITS[digit])
+    .join("");
+  return `${coefficient} × 10${sign}${digits}`;
+}
+
 /**
- * Three decimals, trailing zeros dropped, and `-0` is written as `0`. Fixed
- * rather than significant digits so `2 kg × 3 m/s²` reads back as exactly "6"
- * and `7 N ÷ 2 kg` as "3.5", which is what a student can check by hand.
+ * Three decimals for ordinary classroom values, trailing zeros dropped, and
+ * `-0` written as `0`. Fixed rather than significant digits so `2 kg × 3 m/s²`
+ * reads back as exactly "6" and `7 N ÷ 2 kg` as "3.5", which is what a student
+ * can check by hand.
+ *
+ * Pass 250: three decimals alone rendered a real small force as "0 N" — with
+ * a right-pointing arrow beside it. Values below 0.001 now keep enough decimal
+ * places for three significant figures (`0.0002`), and below 1e-12 fall back to
+ * scientific notation rather than a zero the model never computed.
  */
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return "—";
-  const rounded = Number(value.toFixed(3));
-  return String(Object.is(rounded, -0) ? 0 : rounded);
+  if (value === 0) return "0";
+  const magnitude = Math.abs(value);
+  if (magnitude >= 1e-3) {
+    const rounded = Number(value.toFixed(3));
+    return String(Object.is(rounded, -0) ? 0 : rounded);
+  }
+  const decimals = Math.min(12, 2 - Math.floor(Math.log10(magnitude)));
+  const fixed = value.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
+  if (fixed !== "0" && fixed !== "-0") return fixed;
+  return scientific(value);
 }
 
 function readMass(tree: StaveTree): { mass: PhysicsMass; text: string } | PhysicsRefusal {

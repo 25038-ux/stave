@@ -1089,3 +1089,21 @@ gate browser check started failing only because the browsers live under
 `/ms-playwright`; with `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` it reports cold
 70 ms, desktop 0, narrow 0, visibleEditing 0, nav true, 0 errors, 0 external, 0
 axe.
+
+## review-250 — physics studio: no false "0 N" for small forces
+
+- Evidence: `formatNumber()` used `toFixed(3)`, so the model's 0.0002 N from
+  `2 kg × 0.0001 m/s²` was rendered "0 N" beside a right-pointing arrow. The
+  diagram `<desc>` also said "0 newtons points right".
+- Change: `src/core/physics-studio.ts` keeps three decimals for ordinary values
+  and uses three significant figures below 0.001, with a `× 10ⁿ` fallback below
+  1e-12. `src/main.ts` sets/removes `aria-invalid` for student-input refusals and
+  commits the field on Enter; `index.html` documents the Enter route. The maths
+  graph, shared mass reader, validator and SI units are untouched.
+- Tests: new `tests/review-250-physics-small-values.test.ts` (10 cases) pins
+  0.0002 N, exponent input, negative direction, true zero, formatting boundaries,
+  scientific fallback and the field wiring. `npm test` → 198 files / 1562 tests
+  passing; `npm run build` succeeds; gate → cold 86 ms, desktop 0, narrow 0,
+  visibleEditing 0, nav true, errors [], external [], axe [].
+- NOTRUN: no screen-reader session; `aria-invalid` and Enter are source-pinned
+  and the gate reports no axe findings. Spoken scientific notation is unverified.

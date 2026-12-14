@@ -1562,6 +1562,13 @@ function bootStudentWindow(): void {
   /** Rebuilds the studio from the current document; called from render(). */
   function renderPhysStudio(): void {
     const model = physicsStudioFor(state.tree, physMode, physInput.value);
+    const inputProblem =
+      !model.ok &&
+      (model.code === "no-input" ||
+        model.code === "input-unreadable" ||
+        model.code === "input-out-of-range");
+    if (inputProblem) physInput.setAttribute("aria-invalid", "true");
+    else physInput.removeAttribute("aria-invalid");
     const mass = model.mass;
     physMass.textContent = mass
       ? `Document mass: ${formatNumber(mass.value)} kg${mass.count > 1 ? ` (the first of ${mass.count})` : ""}`
@@ -1612,6 +1619,15 @@ function bootStudentWindow(): void {
     renderPhysStudio();
   });
   physInput.addEventListener("change", () => {
+    const model = physicsStudioFor(state.tree, physMode, physInput.value);
+    announce(model.ok ? model.summary : model.message);
+  });
+  // The field is not inside a form, so Enter would otherwise do nothing. Commit
+  // and speak the current value here: keyboard and screen-reader users can hear
+  // the result without leaving the field.
+  physInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
     const model = physicsStudioFor(state.tree, physMode, physInput.value);
     announce(model.ok ? model.summary : model.message);
   });
