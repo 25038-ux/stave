@@ -474,3 +474,317 @@ export function moleculeMap(species: ChemistrySpecies): MoleculeMap {
     summary: `${opening}${capped} Squares mark atoms; no bonds are drawn.`,
   };
 }
+
+/**
+ * Pass 245: the panel could show that a reaction was unbalanced and which
+ * coefficient to raise, but the student still had to find the whole-number set
+ * by hand. This solver reads the same parsed species the table reads and
+ * returns the smallest positive integer coefficients when the atom equations
+ * have exactly one independent solution.
+ *
+ * Limits are deliberate. A reaction with more than one independent balance
+ * (for example two products that can trade atoms) is refused as ambiguous
+ * rather than picking a set that happens to fit. No solution, a zero
+ * coefficient, a fraction that cannot scale into the panel's range, or a
+ * result above `CHEMISTRY_STUDIO.maxCoefficient` is likewise refused with a
+ * sentence. The returned values rewrite only the coefficient prefix of the
+ * species' first Term, through the same `set-values` path as the steppers, so
+ * the edit is one undo step and is validated again after it lands.
+ */
+export type BalancedCoefficient = {
+  nodeId: string;
+  /** Whole-number coefficient the solver chose. */
+  coefficient: number;
+  /** Exact Term value to commit ("2H", or "H" for coefficient one). */
+  value: string;
+};
+
+export type BalanceProposal =
+  | {
+      ok: true;
+      coefficients: BalancedCoefficient[];
+      /** Coefficient-bearing equation, e.g. "2H₂ + O₂ → 2H₂O". */
+      equation: string;
+      /** True when the tree already carried these coefficients. */
+      unchanged: boolean;
+    }
+  | {
+      ok: false;
+      reason: "ambiguous" | "no-solution" | "too-large" | "unreadable";
+      message: string;
+    };
+
+type Fraction = { n: bigint; d: bigint };
+
+function bigAbs(value: bigint): bigint {
+  return value < 0n ? -value : value;
+}
+
+function bigGcd(a: bigint, b: bigint): bigint {
+  let left = bigAbs(a);
+  let right = bigAbs(b);
+  while (right !== 0n) {
+    const next = left % right;
+    left = right;
+    right = next;
+  }
+  return left;
+}
+
+function bigLcm(a: bigint, b: bigint): bigint {
+  if (a === 0n || b === 0n) return 0n;
+  return bigAbs((a / bigGcd(a, b)) * b);
+}
+
+function fraction(n: bigint, d = 1n): Fraction {
+  if (d === 0n) throw new Error("zero denominator");
+  const sign = d < 0n ? -1n : 1n;
+  const divisor = bigGcd(n, d);
+  return { n: (sign * n) / divisor, d: (sign * d) / divisor };
+}
+
+const ZERO: Fraction = { n: 0n, d: 1n };
+
+function add(a: Fraction, b: Fraction): Fraction {
+  return fraction(a.n * b.d + b.n * a.d, a.d * b.d);
+}
+
+function sub(a: Fraction, b: Fraction): Fraction {
+  return fraction(a.n * b.d - b.n * a.d, a.d * b.d);
+}
+
+function mul(a: Fraction, b: Fraction): Fraction {
+  return fraction(a.n * b.n, a.d * b.d);
+}
+
+function div(a: Fraction, b: Fraction): Fraction {
+  return fraction(a.n * b.d, a.d * b.n);
+}
+
+function isZero(a: Fraction): boolean {
+  return a.n === 0n;
+}
+
+/**
+ * Reduced row echelon form and the one free column, for a homogeneous system.
+ * Only the nullspace dimension matters here: one free column is a unique
+ * balance ray, none is the trivial solution, and two or more is ambiguous.
+ */
+function nullspaceShape(matrix: Fraction[][], columns: number):
+  | { kind: "none" }
+  | { kind: "ambiguous"; freeColumns: number[] }
+  | { kind: "unique"; freeColumn: number; rref: Fraction[][] } {
+  const rows = matrix.length;
+  const rref = matrix.map((row) => [...row]);
+  const pivotColumns: number[] = [];
+  let pivotRow = 0;
+  for (let column = 0; column < columns && pivotRow < rows; column += 1) {
+    let found = -1;
+    for (let row = pivotRow; row < rows; row += 1) {
+      if (!isZero(rref[row]![column]!)) {
+        found = row;
+        break;
+      }
+    }
+    if (found < 0) continue;
+    if (found !== pivotRow) {
+      const swap = rref[pivotRow]!;
+      rref[pivotRow] = rref[found]!;
+      rref[found] = swap;
+    }
+    const pivot = rref[pivotRow]![column]!;
+    for (let col = 0; col < columns; col += 1) {
+      rref[pivotRow]![col] = div(rref[pivotRow]![col]!, pivot);
+    }
+    for (let row = 0; row < rows; row += 1) {
+      if (row === pivotRow) continue;
+      const factor = rref[row]![column]!;
+      if (isZero(factor)) continue;
+      for (let col = 0; col < columns; col += 1) {
+        rref[row]![col] = sub(rref[row]![col]!, mul(factor, rref[pivotRow]![col]!));
+      }
+    }
+    pivotColumns.push(column);
+    pivotRow += 1;
+  }
+  const freeColumns: number[] = [];
+  for (let column = 0; column < columns; column += 1) {
+    if (!pivotColumns.includes(column)) freeColumns.push(column);
+  }
+  if (freeColumns.length === 0) return { kind: "none" };
+  if (freeColumns.length > 1) return { kind: "ambiguous", freeColumns };
+  return { kind: "unique", freeColumn: freeColumns[0]!, rref };
+}
+
+function proposalEquation(
+  species: readonly ChemistrySpecies[],
+  coefficients: readonly number[],
+): string {
+  const rendered = species.map((entry, index) => {
+    const coefficient = coefficients[index] ?? 1;
+    return coefficient === 1
+      ? subscriptText(entry.formula)
+      : `${coefficient}${subscriptText(entry.formula)}`;
+  });
+  const reactants: string[] = [];
+  const products: string[] = [];
+  species.forEach((entry, index) => {
+    (entry.side === "reactant" ? reactants : products).push(rendered[index]!);
+  });
+  return `${reactants.join(" + ")} ${ARROW_GLYPH} ${products.join(" + ")}`;
+}
+
+/**
+ * Finds the smallest positive whole-number coefficients for a parsed reaction,
+ * or explains why it will not guess. Pure and deterministic.
+ */
+export function balanceProposal(species: readonly ChemistrySpecies[]): BalanceProposal {
+  if (species.length < 2) {
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: "A reaction needs at least one reactant and one product before it can be balanced.",
+    };
+  }
+  const symbols = [...new Set(species.flatMap((entry) => entry.atoms.map((atom) => atom.symbol)))].sort();
+  if (symbols.length === 0) {
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: "No element symbols were read, so there is nothing to balance.",
+    };
+  }
+  // A row with reactants and products is already guaranteed by the panel's
+  // reader, but the solver stays honest when called directly.
+  if (!species.some((entry) => entry.side === "reactant") || !species.some((entry) => entry.side === "product")) {
+    return {
+      ok: false,
+      reason: "unreadable",
+      message: "A reaction needs both a reactant and a product before it can be balanced.",
+    };
+  }
+
+  const matrix: Fraction[][] = symbols.map((symbol) =>
+    species.map((entry) => {
+      const atom = entry.atoms.find((candidate) => candidate.symbol === symbol);
+      const count = atom?.count ?? 0;
+      return fraction(BigInt(entry.side === "reactant" ? count : -count));
+    }),
+  );
+  const shape = nullspaceShape(matrix, species.length);
+  if (shape.kind === "none") {
+    return {
+      ok: false,
+      reason: "no-solution",
+      message:
+        "These species cannot balance with positive whole-number coefficients: the atom equations have only the zero solution. Check that every product's elements appear on the reactant side.",
+    };
+  }
+  if (shape.kind === "ambiguous") {
+    return {
+      ok: false,
+      reason: "ambiguous",
+      message:
+        "This reaction has more than one independent way to balance, so no single coefficient set was chosen. Adjust one coefficient by hand to choose the reaction you mean.",
+    };
+  }
+
+  const vector: Fraction[] = Array.from({ length: species.length }, () => ZERO);
+  vector[shape.freeColumn] = fraction(1n);
+  shape.rref.forEach((row) => {
+    const pivotColumn = row.findIndex((value, column) => column !== shape.freeColumn && !isZero(value));
+    // RREF rows after the pivot rows are all zero; findIndex finds the pivot.
+    if (pivotColumn < 0) return;
+    let sum = ZERO;
+    for (let column = 0; column < species.length; column += 1) {
+      if (column === pivotColumn) continue;
+      sum = add(sum, mul(row[column]!, vector[column]!));
+    }
+    vector[pivotColumn] = fraction(-sum.n, sum.d);
+  });
+
+  const nonzero = vector.filter((value) => !isZero(value));
+  if (nonzero.length !== species.length) {
+    return {
+      ok: false,
+      reason: "no-solution",
+      message:
+        "At least one species drops out of every solution, so this is not a reaction that can be balanced with every species present.",
+    };
+  }
+  const positive = nonzero.every((value) => value.n > 0n);
+  const negative = nonzero.every((value) => value.n < 0n);
+  if (!positive && !negative) {
+    return {
+      ok: false,
+      reason: "no-solution",
+      message:
+        "The atom equations point in opposite directions, so no positive whole-number coefficients balance them. Check the reactants and products.",
+    };
+  }
+  if (negative) {
+    for (let index = 0; index < vector.length; index += 1) vector[index] = fraction(-vector[index]!.n, vector[index]!.d);
+  }
+
+  let denominator = 1n;
+  for (const value of vector) denominator = bigLcm(denominator, value.d);
+  const integers = vector.map((value) => (value.n * denominator) / value.d);
+  let divisor = 0n;
+  for (const value of integers) divisor = bigGcd(divisor, value);
+  if (divisor === 0n) {
+    return {
+      ok: false,
+      reason: "no-solution",
+      message: "The solver produced no positive coefficients, so the document was not changed.",
+    };
+  }
+  const normalised = integers.map((value) => value / divisor);
+  if (normalised.some((value) => value > BigInt(CHEMISTRY_STUDIO.maxCoefficient))) {
+    return {
+      ok: false,
+      reason: "too-large",
+      message: `The smallest whole-number solution has a coefficient above ${CHEMISTRY_STUDIO.maxCoefficient}, so it was not written. Simplify the reaction or use smaller coefficients.`,
+    };
+  }
+
+  // Verify against the same parsed per-molecule counts. The algebra above is
+  // already exact, but this check keeps a future parser change from letting a
+  // silent mismatch reach the document.
+  for (const symbol of symbols) {
+    let left = 0n;
+    let right = 0n;
+    species.forEach((entry, index) => {
+      const count = BigInt(entry.atoms.find((atom) => atom.symbol === symbol)?.count ?? 0);
+      const total = count * normalised[index]!;
+      if (entry.side === "reactant") left += total;
+      else right += total;
+    });
+    if (left !== right) {
+      return {
+        ok: false,
+        reason: "no-solution",
+        message: `The proposed coefficients leave ${symbol} unequal, so they were not written.`,
+      };
+    }
+  }
+
+  const coefficients: BalancedCoefficient[] = species.map((entry, index) => {
+    const coefficient = Number(normalised[index]!);
+    const split = coefficientSplit(entry.value);
+    if (!split || split.rest === "") {
+      throw new Error("unreadable species reached the balance proposal");
+    }
+    return {
+      nodeId: entry.nodeId,
+      coefficient,
+      value: coefficient === 1 ? split.rest : `${coefficient}${split.rest}`,
+    };
+  });
+  const unchanged = species.every((entry, index) => entry.coefficient === coefficients[index]!.coefficient);
+  return {
+    ok: true,
+    coefficients,
+    equation: proposalEquation(species, coefficients.map((entry) => entry.coefficient)),
+    unchanged,
+  };
+}

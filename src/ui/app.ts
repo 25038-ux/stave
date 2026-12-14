@@ -83,6 +83,17 @@ export type AppAction =
    */
   | { type: "reorder"; direction: "earlier" | "later" }
   | { type: "set-value"; value: string; nodeId?: string }
+  /**
+   * Pass 245: a solver-found balance is one author action, so its several
+   * coefficient edits must share one undo step. Values are validated as a
+   * batch before any is stored; a bad id refuses the whole set.
+   */
+  | {
+      type: "set-values";
+      edits: { nodeId: string; value: string }[];
+      /** Caller sentence describing the batch, spoken with undo guidance. */
+      notice?: string;
+    }
   | { type: "set-pack"; pack: PackId }
   | {
       type: "settings";
@@ -940,6 +951,68 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
         text,
         targetId,
         hapticClassFor(tree, targetId),
+      );
+    }
+    case "set-values": {
+      const seen = new Set<string>();
+      const updates: { id: string; node: Node; trimmed: string }[] = [];
+      for (const edit of action.edits) {
+        if (seen.has(edit.nodeId)) {
+          return transition(state, "A coefficient was repeated in one balance edit, so nothing was changed.", state.cursor.nodeId, "error");
+        }
+        seen.add(edit.nodeId);
+        const node = findNode(state.tree, edit.nodeId);
+        if (!node) {
+          return transition(state, "A coefficient in this balance no longer exists, so nothing was changed.", state.cursor.nodeId, "error");
+        }
+        const trimmed = edit.value.trim();
+        if (trimmed === "") {
+          return transition(
+            state,
+            `${nodeLabel(node)} cannot be cleared by a balanced set, so nothing was changed.`,
+            edit.nodeId,
+            "error",
+          );
+        }
+        const containerGlyph = GLYPH_CONTAINERS[node.kind];
+        if (containerGlyph) {
+          return transition(
+            state,
+            `The ${kindLabel(node.kind)} cannot hold a coefficient, so nothing was changed.`,
+            edit.nodeId,
+            "error",
+          );
+        }
+        if ((node.value ?? "").trim() === trimmed) continue;
+        updates.push({ id: edit.nodeId, node, trimmed });
+      }
+      if (updates.length === 0) {
+        return transition(
+          state,
+          action.notice?.trim()
+            ? `${action.notice.trim()} Nothing was changed.`
+            : "Those coefficient values were already set. Nothing was changed.",
+          state.cursor.nodeId,
+          hapticClassFor(state.tree, state.cursor.nodeId),
+        );
+      }
+      const nodes = { ...state.tree.nodes };
+      for (const update of updates) nodes[update.id] = { ...update.node, value: update.trimmed };
+      const tree = { ...state.tree, nodes };
+      const cursor = focusNode(tree, updates[0]!.id);
+      const label =
+        action.notice?.trim() ||
+        `changed ${updates.length} coefficient${updates.length === 1 ? "" : "s"}`;
+      return transition(
+        {
+          ...state,
+          tree,
+          cursor,
+          ...remember(state, label, {}, cursor.nodeId),
+        },
+        `${label} ${undoGuidance()}`,
+        cursor.nodeId,
+        hapticClassFor(tree, cursor.nodeId),
       );
     }
     case "set-pack": {

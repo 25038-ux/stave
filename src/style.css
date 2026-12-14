@@ -2733,6 +2733,11 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 .chem-verdict{margin:0;font:600 .78rem var(--sans);color:#ffc98a}
 .chem-verdict[data-balanced="true"]{color:#8fe0b0}
 .chem-equation{margin:.55rem 0 .85rem;font:600 1.05rem var(--sans);color:#e9e4ff;line-height:1.4}
+.chem-balance-row{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem;margin:0 0 .9rem}
+.chem-balance-button{min-height:2.35rem;padding:0 .8rem;font:600 .78rem var(--sans);color:#18121f;background:#c8b2ff;border:1px solid #d9c9ff;border-radius:.55rem;cursor:pointer}
+.chem-balance-button:hover{background:#d9c9ff}
+.chem-balance-button:focus-visible{outline:2px solid #f0e8ff;outline-offset:2px}
+.chem-balance-note{flex:1 1 14rem;font-size:.75rem;line-height:1.45;color:#b9b2d2}
 .chem-sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.9rem}
 .chem-species{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
 .chem-species-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.05rem .6rem;padding:.4rem .55rem;border:1px solid #33304a;border-radius:.6rem;background:#191624}
@@ -2906,6 +2911,17 @@ html:has(#subject-chem[aria-pressed="true"]) .chem-species-row {
 html:has(#subject-chem[aria-pressed="true"]) .chem-species-row[data-current="true"] {
   border-color: #6fcf9d;
   box-shadow: inset 0 0 0 1px #6fcf9d;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-balance-button {
+  color: #102119;
+  background: #8fe0b0;
+  border-color: #b9f0cf;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-balance-button:hover {
+  background: #b9f0cf;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-balance-button:focus-visible {
+  outline-color: #eafff2;
 }
 html:has(#subject-chem[aria-pressed="true"]) .chem-coefficient {
   color: #b7ead0;

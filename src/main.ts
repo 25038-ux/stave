@@ -171,6 +171,7 @@ import {
 import {
   CHEMISTRY_STUDIO_REFUSAL,
   CHEMISTRY_STUDIO_REFUSAL_VERDICT,
+  balanceProposal,
   chemistryStudioFor,
   coefficientRefusal,
   moleculeMap,
@@ -1213,6 +1214,10 @@ function bootStudentWindow(): void {
   const chemMap = el<HTMLElement>("chem-map");
   const chemMapSummary = el<HTMLElement>("chem-map-summary");
   const chemMapGrid = el<HTMLElement>("chem-map-grid");
+  const chemBalance = el<HTMLButtonElement>("chem-balance");
+  const chemBalanceNote = el<HTMLElement>("chem-balance-note");
+  const CHEM_BALANCE_HELP =
+    "Finds the smallest whole-number coefficients when the reaction has exactly one balance.";
   // Which species' atom map is open, or null for none. Held outside the model
   // so it survives the rebuild every coefficient edit performs.
   let chemMapNode: string | null = null;
@@ -1280,6 +1285,44 @@ function bootStudentWindow(): void {
     row.append(label, atoms, stepper, toggle);
     return row;
   }
+
+  /**
+   * Pass 245: one button applies the solver's whole coefficient set. The
+   * values travel through `set-values`, so the edit is atomic and one undo
+   * step. A refusal stays visible in the note beside the button instead of
+   * being spoken once and lost, and never alters the equation.
+   */
+  function balanceReaction(): void {
+    const model = chemistryStudioFor(state.tree);
+    if (!model) {
+      chemBalanceNote.textContent = CHEMISTRY_STUDIO_REFUSAL;
+      announceVisible(CHEMISTRY_STUDIO_REFUSAL);
+      return;
+    }
+    const proposal = balanceProposal(model.species);
+    if (!proposal.ok) {
+      chemBalanceNote.textContent = proposal.message;
+      announceVisible(proposal.message);
+      return;
+    }
+    if (proposal.unchanged) {
+      chemBalanceNote.textContent = `Already balanced as ${proposal.equation}; no coefficient changed.`;
+      announceVisible(`${model.verdict}. Already balanced, so no coefficient changed.`);
+      return;
+    }
+    apply({
+      type: "set-values",
+      edits: proposal.coefficients.map((entry) => ({ nodeId: entry.nodeId, value: entry.value })),
+      notice: `Balanced as ${proposal.equation}.`,
+    });
+    // render() keeps this button in the document, so focus is still here. The
+    // note returns to its standing explanation; the status line now carries
+    // the balanced equation and the undo guidance from the reducer.
+    chemBalanceNote.textContent = CHEM_BALANCE_HELP;
+    chemBalance.focus({ preventScroll: true });
+  }
+
+  chemBalance.addEventListener("click", balanceReaction);
 
   /**
    * Steps one coefficient and speaks the resulting balance, not just the edit.
