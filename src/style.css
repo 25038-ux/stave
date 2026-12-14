@@ -3195,3 +3195,120 @@ html[data-contrast="high"]:has(#subject-phys[aria-pressed="true"]) .physics-grap
   border: 1px solid #ffffff;
   color: #f0f0f0;
 }
+
+
+/* Visual pass 46: Night Chemistry, second pass — one plot scope, no maths
+   verdict in the chemistry sheet.
+   Measured before (Chemistry loaded through the subject selector, 1280x820):
+   `#equation-status` still printed "Not a quadratic · demo graph" in the
+   equation head, and the plot repeated that maths verdict in two stacked
+   paragraphs — `#graph-summary` 74 px plus `#graph-caption` 56 px on desktop
+   and 93 px plus 74 px at 390 px — before the reader reached the scrub row.
+   Those sentences describe a quadratic's roots, vertex and opening direction,
+   so in a water-formation document they read as results of the reaction.
+   Here the verdict is removed from this view and the duplicated prose is
+   replaced by one truthful plot-scope line beside the plot, the same pattern
+   Physics already uses. The demo expression is quieted and carries the same
+   emerald swatch as the drawn trace so it cannot be mistaken for the reaction
+   equation. The plot, scrub, playback, sound, speech, table, palette and every
+   id, handler, accessible name and focus target stay in place; Math and
+   Physics are unchanged. */
+.chem-graph-note {
+  display: none;
+}
+html:has(#subject-chem[aria-pressed="true"]) .equation-sheet #equation-status {
+  display: none;
+}
+html:has(#subject-chem[aria-pressed="true"]) #graph-summary {
+  display: none;
+}
+html:has(#subject-chem[aria-pressed="true"]) #graph-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-graph-note {
+  display: block;
+  grid-column: 1 / -1;
+  max-width: 46rem;
+  margin: 0.15rem 0 0.9rem;
+  padding: 0.5rem 0 0;
+  border: 0;
+  border-top: 1px solid #2c5a45;
+  border-radius: 0;
+  background: none;
+  color: #cfe6d9;
+  font: 500 var(--text-xs)/1.5 var(--sans);
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-graph-note-label {
+  display: inline-block;
+  margin-right: 0.45rem;
+  color: var(--sci-accent);
+  font: 700 var(--text-2xs)/1.55 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html:has(#subject-chem[aria-pressed="true"]) .chem-graph-demo {
+  color: #eafff2;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+html:has(#subject-chem[aria-pressed="true"]) #graph-expression {
+  color: #b9c9c0;
+  font-weight: 500;
+}
+html:has(#subject-chem[aria-pressed="true"]) #graph-expression::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border: 1px solid var(--sci-accent);
+  border-radius: 0.1em;
+  background: var(--sci-accent);
+}
+/* The coordinate table is still the demo curve's table. Its caption carries
+   the same "not a quadratic" maths verdict, so hide it visually while leaving
+   it in the accessibility tree as the table's caption. The note above already
+   states the demo provenance in this view. */
+html:has(#subject-chem[aria-pressed="true"]) #table-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) {
+  --sci-accent: #ffe45c;
+  --sci-glow: transparent;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) #graph-panel {
+  border-color: #ffffff;
+  box-shadow: none;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .chem-graph-note {
+  background: #000000;
+  border: 1px solid #ffffff;
+  color: #f0f0f0;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .chem-graph-note-label {
+  color: #ffe45c;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .chem-graph-demo {
+  color: #ffffff;
+}
+html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) #graph-expression::before {
+  background: #ffe45c;
+}
