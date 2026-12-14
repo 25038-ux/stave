@@ -2913,3 +2913,60 @@ html:has(#subject-chem[aria-pressed="true"]) .chem-atoms th,
 html:has(#subject-chem[aria-pressed="true"]) .chem-atoms td {
   border-bottom-color: #263a30;
 }
+
+/* Visual pass 39: Physics, third pass — one provenance statement and one
+   instrument frame.
+   Measured before (Physics loaded through the subject selector, 1280x820):
+   the equation sheet carried a maths verdict in accent type across its head,
+   `#equation-status` = "Not a quadratic · demo graph" at y=201, and the plot
+   region stacked three separate left-hand rules inside 400 px of column —
+   the guide (2 px #4f9fbb), the GRAPH SCOPE note (3 px accent plus a bordered
+   gradient card, 61 px tall on desktop and 117 px at 390 px) and the figure
+   (2 px #2f637a) 85 px below it — while the SVG plot already draws its own
+   border. The verdict restates what the note next to the plot already says
+   ("otherwise the panel uses the built-in quadratic demo"), so a mechanics
+   statement was announced as a maths failure twice before the reader reached
+   the plot.
+   This pass keeps the note as the single statement of demo provenance, prints
+   it as a quiet instrument caption under one hairline instead of a second
+   card, removes the duplicated figure rule so the plot aligns with the panel
+   edge and the note gains the ~20 px it returns, and puts the ice-blue trace
+   swatch beside `#graph-expression` so the label visibly names the drawn
+   curve. The plain-text "Reads as" caption stays (it is the linearised
+   reading of the document), as do the plot, scrub, playback, sound, table,
+   palette and every id, handler, accessible name and focus target. Math and
+   Chemistry are untouched: the scoping is the physics subject chip only. */
+html:has(#subject-phys[aria-pressed="true"]) .equation-sheet #equation-status {
+  display: none;
+}
+html:has(#subject-phys[aria-pressed="true"]) #expression {
+  border-color: #24485a;
+}
+html:has(#subject-phys[aria-pressed="true"]) .physics-graph-note {
+  max-width: 46rem;
+  margin: 0.15rem 0 0.9rem;
+  padding: 0.45rem 0 0;
+  border: 0;
+  border-top: 1px solid #24485a;
+  border-radius: 0;
+  background: none;
+  color: #cfe6ee;
+  font: 500 var(--text-xs)/1.5 var(--sans);
+}
+html:has(#subject-phys[aria-pressed="true"]) .physics-graph-note-label {
+  color: var(--sci-accent);
+}
+html:has(#subject-phys[aria-pressed="true"]) .graph-figure {
+  border-left: 0;
+  padding-left: 0;
+}
+html:has(#subject-phys[aria-pressed="true"]) #graph-expression::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.4em;
+  border-radius: 1px;
+  background: var(--sci-accent);
+  vertical-align: 0.02em;
+}
