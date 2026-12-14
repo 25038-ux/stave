@@ -560,6 +560,7 @@ function bootStudentWindow(): void {
     );
     el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
     el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
+    el<HTMLInputElement>("contrast-toggle").checked = state.settings.highContrast;
     packSelect.value = state.pack;
   }
 
@@ -1059,6 +1060,15 @@ function bootStudentWindow(): void {
     document.documentElement.setAttribute("style", `--equation-scale: ${value}`);
   }
 
+  /**
+   * Publish the contrast preference as `data-contrast` on <html>; the
+   * stylesheet keys its one override block off that attribute, so no colour is
+   * duplicated in JavaScript and the default view is untouched.
+   */
+  function publishHighContrast(value: boolean): void {
+    document.documentElement.setAttribute("data-contrast", value ? "high" : "standard");
+  }
+
   function syncSettingInputs(): void {
     for (const input of document.querySelectorAll<HTMLInputElement>('input[name="speech-mode"]')) {
       input.checked = input.value === state.settings.announcementMode;
@@ -1082,8 +1092,10 @@ function bootStudentWindow(): void {
     // designed font-size by this value (style.css), so the sheet, the cursor
     // box and the fraction bars grow together.
     publishEquationScale(state.settings.equationScale);
+    publishHighContrast(state.settings.highContrast);
     el<HTMLInputElement>("haptics-toggle").checked = state.settings.haptics;
     el<HTMLInputElement>("reduced-motion-toggle").checked = state.settings.reducedMotion;
+    el<HTMLInputElement>("contrast-toggle").checked = state.settings.highContrast;
     // Pass 147: the key legend carries the active register beside the V chip,
     // so the one setting that changes what the equation sounds like is visible
     // in the panel without scrolling to the radio group, and it keeps telling
@@ -3207,6 +3219,9 @@ function bootStudentWindow(): void {
   });
   el<HTMLInputElement>("reduced-motion-toggle").addEventListener("change", (event) => {
     apply({ type: "settings", patch: { reducedMotion: (event.target as HTMLInputElement).checked } });
+  });
+  el<HTMLInputElement>("contrast-toggle").addEventListener("change", (event) => {
+    apply({ type: "settings", patch: { highContrast: (event.target as HTMLInputElement).checked } });
   });
   el("play-button").addEventListener("click", playSweep);
   el("zero-sweep-button").addEventListener("click", playZeroLineSweep);

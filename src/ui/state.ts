@@ -68,6 +68,12 @@ export type Settings = {
    * low-vision author gets their size back on the next visit.
    */
   equationScale: number;
+  /**
+   * High-contrast reading mode (pass 239). A presentation-only preference for
+   * low-vision authors: the sheet, the symbol palette and the plot are drawn
+   * in a black/white/near-white scheme instead of the Night Sky palette.
+   */
+  highContrast: boolean;
   haptics: boolean;
   reducedMotion: boolean;
 };
@@ -78,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   register: "standard",
   speechSpeed: SPEECH_SPEED.default,
   equationScale: EQUATION_SCALE.default,
+  highContrast: false,
   haptics: true,
   reducedMotion: false,
 });
@@ -116,6 +123,8 @@ export function validateSettings(raw: unknown): Settings {
         ? clampSpeechSpeed(raw.speechSpeed)
         : DEFAULT_SETTINGS.speechSpeed,
     equationScale: clampEquationScale(raw.equationScale),
+    highContrast:
+      typeof raw.highContrast === "boolean" ? raw.highContrast : DEFAULT_SETTINGS.highContrast,
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : DEFAULT_SETTINGS.haptics,
     reducedMotion:
       typeof raw.reducedMotion === "boolean" ? raw.reducedMotion : DEFAULT_SETTINGS.reducedMotion,

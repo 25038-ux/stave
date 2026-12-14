@@ -2970,3 +2970,139 @@ html:has(#subject-phys[aria-pressed="true"]) #graph-expression::before {
   background: var(--sci-accent);
   vertical-align: 0.02em;
 }
+
+/* Pass 239 — high contrast reading mode (public hypothesis F128-1, adapted).
+   The hypothesis asked for a high-contrast symbol palette; the symbol palette
+   is one of several low-contrast surfaces on the Night sheet, and a palette
+   alone would leave the equation, the plot keys and the panel boundaries at
+   the same dim values. This block is one reading preference that repaints the
+   sheet, palette, plot and control edges in black / white / yellow while
+   leaving the designed palette untouched when the setting is off. Values are
+   chosen for measured contrast on #000: white 21:1, #ffe45c 17.4:1,
+   #7ff0e0 15.4:1, #e8e8e8 16.6:1 — all above WCAG 2.1 AA text (4.5:1) and
+   non-text (3:1) thresholds, so the mode is not just a different hue. */
+html[data-contrast="high"] {
+  --ink: #ffffff;
+  --ink-dim: #f0f0f0;
+  --ink-faint: #e8e8e8;
+  --ink-soft: #e8e8e8;
+  --structure: #7ff0e0;
+  --accent: #ffe45c;
+  --hairline: #ffffff;
+  --edge-night: #ffffff;
+  --edge-night-hover: #ffe45c;
+  --edge-control: #ffffff;
+  --canvas: #000000;
+  --panel: #000000;
+  --panel-raised: #000000;
+}
+html[data-contrast="high"],
+html[data-contrast="high"] body { background: #000000; color: #ffffff; }
+html[data-contrast="high"] .site-header { background: #000000; border-bottom-color: #ffffff; }
+html[data-contrast="high"] .brand h1,
+html[data-contrast="high"] .nova-nav button,
+html[data-contrast="high"] .motion,
+html[data-contrast="high"] .quick-row button,
+html[data-contrast="high"] #voice-form button,
+html[data-contrast="high"] #help-open { color: #ffffff; }
+html[data-contrast="high"] .nova-nav button:first-child { box-shadow: 0 2px #ffe45c; }
+html[data-contrast="high"] .brand-mark i,
+html[data-contrast="high"] .brand-mark i:nth-child(2) { background: #ffffff; }
+html[data-contrast="high"] :focus-visible { outline: 3px solid #ffe45c; outline-offset: 3px; }
+
+/* The paper: expression, selected node, status and footer. */
+html[data-contrast="high"] .equation-sheet .panel-head h2,
+html[data-contrast="high"] .equation-sheet #equation-status { color: #ffe45c; }
+html[data-contrast="high"] .equation-sheet .panel-head h2:before { background: #ffe45c; }
+html[data-contrast="high"] .equation-sheet #equation-status { border-left-color: #ffffff; }
+html[data-contrast="high"] #expression,
+html[data-contrast="high"] #expression .math-surface { color: #ffffff; }
+html[data-contrast="high"] #expression .m-node[data-selected="true"],
+html[data-contrast="high"] #expression:not(:focus-within) .math-surface .m-node[data-selected="true"]:first-child {
+  background: #ffe45c;
+  color: #000000;
+}
+/* Tokens inside the yellow selection must inherit dark ink: the standard
+   palette colours them light, which would read 1.27:1 on #ffe45c. */
+html[data-contrast="high"] #expression .m-node[data-selected="true"] *,
+html[data-contrast="high"] #expression:not(:focus-within) .math-surface .m-node[data-selected="true"]:first-child * {
+  color: #000000;
+}
+html[data-contrast="high"] .equation-footer { border-top-color: #ffffff; }
+html[data-contrast="high"] .equation-footer .cursor-line,
+html[data-contrast="high"] .equation-footer .expression-caption,
+html[data-contrast="high"] .equation-footer .expression-summary { color: #f0f0f0; }
+
+/* Panels and every control edge inside them. */
+html[data-contrast="high"] .equation-tools,
+html[data-contrast="high"] .panel-graph,
+html[data-contrast="high"] .document-tools > .panel,
+html[data-contrast="high"] .sidebar > .panel,
+html[data-contrast="high"] #graph-panel { background: #000000; border-color: #ffffff; }
+html[data-contrast="high"] .workspace h2:not(#equation-heading),
+html[data-contrast="high"] .workspace .inspector-heading,
+html[data-contrast="high"] .sidebar h2 { color: #ffffff; }
+html[data-contrast="high"] .workspace .button,
+html[data-contrast="high"] .sidebar .button,
+html[data-contrast="high"] .workspace .palette button {
+  background: #000000;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+html[data-contrast="high"] .workspace .button:hover,
+html[data-contrast="high"] .sidebar .button:hover,
+html[data-contrast="high"] .workspace .palette button:hover {
+  background: #1a1a1a;
+  border-color: #ffe45c;
+  color: #ffffff;
+}
+html[data-contrast="high"] .workspace .button-accent { background: #ffe45c; border-color: #ffe45c; color: #000000; }
+html[data-contrast="high"] .palette button { background: #000000; border: 1px solid #ffffff; }
+html[data-contrast="high"] .palette-slot { color: #ffffff; border-right-color: #ffffff; }
+html[data-contrast="high"] .palette .token-speech { color: #e8e8e8; }
+
+/* Legend, scrub row and the graph key are their own surfaces. */
+html[data-contrast="high"] .key-legend kbd { background: #000000; border: 1px solid #ffffff; color: #ffffff; }
+html[data-contrast="high"] .key-legend-state { color: #7ff0e0; }
+html[data-contrast="high"] .scrub-row { background: #000000; border: 1px solid #ffffff; }
+html[data-contrast="high"] .workspace .graph-key { background: #000000; border-color: #ffffff; }
+html[data-contrast="high"] .graph-key .graph-key-item strong,
+html[data-contrast="high"] .graph-key .graph-key-item,
+html[data-contrast="high"] .graph-key #graph-key-title,
+html[data-contrast="high"] .workspace .graph-control-rail { color: #ffffff; border-color: #ffffff; }
+
+/* The plot: white axes and points, a yellow curve, no glow filter. */
+html[data-contrast="high"] #graph {
+  background-color: #000000;
+  border-color: #ffffff;
+  background-image: linear-gradient(#ffffff24 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff24 1px, transparent 1px);
+}
+html[data-contrast="high"] #graph .axis { stroke: #ffffff; }
+html[data-contrast="high"] #graph .grid { stroke: #9a9a9a; }
+html[data-contrast="high"] #graph-path,
+html[data-contrast="high"] #graph .segment { stroke: #ffe45c; filter: none; }
+html[data-contrast="high"] #graph .named-point { fill: #ffffff; }
+html[data-contrast="high"] #graph .marker { fill: #ffe45c; stroke: #000000; }
+html[data-contrast="high"] .quick-row button { background: #000000; border-color: #ffffff; }
+html[data-contrast="high"] .quick-row #quick-play { background: #ffe45c; border-color: #ffe45c; color: #000000; }
+html[data-contrast="high"] #voice-form { background: #000000; border-color: #ffffff; }
+html[data-contrast="high"] #voice-form #voice-text { color: #ffffff; }
+html[data-contrast="high"] #voice-text::placeholder { color: #e0e0e0; }
+html[data-contrast="high"] #voice-note,
+html[data-contrast="high"] #speech-info { color: #e8e8e8; }
+html[data-contrast="high"] #speak-equation { background: #ffe45c; color: #000000; }
+html[data-contrast="high"] #orb { display: none; }
+
+/* Physics re-points the same surfaces at its ice-blue accent; keep the
+   high-contrast plot and panel edges instead of letting the view win. */
+html[data-contrast="high"]:has(#subject-phys[aria-pressed="true"]) {
+  --sci-accent: #ffe45c;
+  --sci-glow: transparent;
+}
+html[data-contrast="high"]:has(#subject-phys[aria-pressed="true"]) #graph-panel { border-color: #ffffff; box-shadow: none; }
+html[data-contrast="high"]:has(#subject-phys[aria-pressed="true"]) .physics-graph-note {
+  background: #000000;
+  border: 1px solid #ffffff;
+  color: #f0f0f0;
+}

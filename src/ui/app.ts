@@ -376,6 +376,9 @@ function patchSettings(current: Settings, patch: Partial<Settings>): Settings {
     // value share one clamp (ui/state), so a hand-sent 7 cannot outgrow it.
     next.equationScale = validateSettings({ equationScale: patch.equationScale }).equationScale;
   }
+  if (patch.highContrast !== undefined) {
+    next.highContrast = validateSettings({ highContrast: patch.highContrast }).highContrast;
+  }
   if (patch.haptics !== undefined) {
     next.haptics = validateSettings({ haptics: patch.haptics }).haptics;
   }
@@ -960,6 +963,7 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
       // Equation size is the other control the author steps through; it speaks
       // its own value so dragging the slider does not read out every setting.
       const onlyScale = Object.keys(action.patch).every((key) => key === "equationScale");
+      const onlyContrast = Object.keys(action.patch).every((key) => key === "highContrast");
       // A caller sentence wins when it carries words; blank or non-string
       // notices are ignored rather than silencing the status line.
       const notice =
@@ -970,7 +974,9 @@ function reduceAction(state: AppState, action: AppAction): AppTransition {
           ? `Speech speed ${speed}.`
           : onlyScale
             ? `Equation size ${equationScaleLabel(settings.equationScale)}.`
-            : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
+            : onlyContrast
+              ? `High contrast ${settings.highContrast ? "on" : "off"}.`
+              : `Reading register ${settings.register}. Announcements ${settings.announcementMode}. Speech speed ${speed}. Haptics ${
               settings.haptics ? "on" : "off"
             }. Reduced motion ${settings.reducedMotion ? "on" : "off"}.`);
       return transition({ ...state, settings }, text, state.cursor.nodeId, null);
