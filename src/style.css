@@ -3437,3 +3437,125 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   .workspace { gap: 0.85rem; }
   .workspace > .panel-graph { margin-top: 0; }
 }
+
+/* Pass 263 — instrument composition and measured paint budget.
+   Before: at 1280px the graph panel is 443px wide but its legacy two-column
+   grid leaves the plot only 156x117px, while the plot key grows to 429px high
+   and pushes the curve, readout and sound controls out of one visual unit.
+   The figure becomes the full-width primary surface in its panel; the key is
+   a compact two-column legend and the scrub/transport controls occupy one
+   measured rail beneath it. Every control, id, name and DOM order is kept.
+   The two live canvases are promoted out of the page paint so the per-frame
+   sky redraw and a subject switch do not repaint the much larger sheet. */
+@media (min-width: 70rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1.18fr) minmax(25rem, 0.82fr);
+  }
+  .workspace .compose { width: 62%; }
+  .workspace #earth { width: 50%; right: -3%; }
+
+  .workspace .panel-graph {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+    align-items: start;
+  }
+  .workspace .panel-graph > .panel-head,
+  .workspace .panel-graph > .physics-graph-note,
+  .workspace .panel-graph > .chem-graph-note,
+  .workspace .panel-graph > .graph-figure,
+  .workspace .panel-graph > .graph-control-rail,
+  .workspace .panel-graph > .graph-tools {
+    grid-column: 1;
+  }
+  .workspace .panel-graph .graph-figure { min-width: 0; }
+  .workspace .panel-graph #graph {
+    width: 100%;
+    max-inline-size: none;
+    margin-inline: 0;
+    border-radius: 0.65rem;
+  }
+  .workspace .panel-graph .graph-key {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 1rem;
+    padding: 0.65rem 0.8rem 0.7rem;
+  }
+  .workspace .panel-graph .graph-key-title,
+  .workspace .panel-graph .graph-key-audio { grid-column: 1 / -1; }
+  .workspace .panel-graph .graph-key-list { gap: 0.3rem 0.9rem; }
+
+  .workspace .graph-control-rail {
+    display: block;
+    grid-column: 1;
+    margin-top: 0.85rem;
+    padding: 0.75rem 0 0;
+    border-top: 1px solid #353444;
+    border-left: 0;
+  }
+  .workspace .graph-control-rail .scrub-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin: 0;
+    padding: 0.35rem 0.7rem 0.45rem;
+  }
+  .workspace .graph-control-rail .scrub-row output { grid-column: auto; }
+  .workspace .graph-control-rail .transport {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 0.85rem;
+    align-items: start;
+    margin-top: 0.55rem;
+  }
+  .workspace .graph-control-rail .transport-points .playback {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .workspace .graph-control-rail .transport-sound .playback {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .workspace .graph-control-rail .transport .button { width: 100%; }
+
+  .workspace .panel-graph .graph-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.6rem 0.9rem;
+    margin-top: 0.8rem;
+  }
+  .workspace .panel-graph .graph-tools > .group-label,
+  .workspace .panel-graph .graph-tools > .playback { grid-column: 1 / -1; }
+  .workspace .panel-graph .graph-tools > .group-label { margin-top: 0; }
+  .workspace #probe-form { grid-column: 1; grid-row: 3; }
+  .workspace #height-form { grid-column: 2; grid-row: 3; }
+  .workspace #probe-hint { grid-column: 1; grid-row: 4; }
+  .workspace #height-hint { grid-column: 2; grid-row: 4; }
+  .workspace .panel-graph .probe-row { min-width: 0; }
+}
+
+/* Keep the plot's frame and legend close at phone widths without removing a
+   single control or reducing the 44px touch target. */
+@media (max-width: 40rem) {
+  .workspace > .panel-graph { padding: 0.85rem 0.65rem; }
+  .workspace .panel-graph #graph { border-radius: 0.65rem; }
+  .workspace .panel-graph .graph-key { padding: 0.55rem 0.6rem 0.6rem; }
+}
+
+/* Promote only the two continuously drawn canvases. Containment keeps their
+   invalidation local; neither rule changes size, position, contrast or the
+   script's own visibility/pause contract. */
+#earth,
+#orb {
+  transform: translateZ(0);
+  will-change: transform;
+}
+/* Correction to Pass 263: the legend list itself spans both legend columns
+   so the four mark descriptions pair up instead of leaving a dead column. */
+@media (min-width: 70rem) {
+  .workspace .panel-graph .graph-key-list {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
