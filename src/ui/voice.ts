@@ -1,4 +1,4 @@
-import { dictate } from "./dictation";
+import { parseVoiceInput, type VoiceCommand } from "./commands";
 import { sky } from "./sky";
 import type { StaveTree } from "../core/types";
 type Recognizer = {
@@ -43,7 +43,7 @@ export type VoiceControl = {
   sync(tree: unknown, canUndo: boolean, canRedo: boolean): void;
 };
 
-export function setupVoice(insert:(t:StaveTree)=>void): VoiceControl {
+export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:VoiceCommand)=>void): VoiceControl {
   const id=(s:string)=>document.getElementById(s)!;
   const mic=id("speak-equation") as HTMLButtonElement;
   const field=id("voice-text") as HTMLInputElement;
@@ -70,16 +70,35 @@ export function setupVoice(insert:(t:StaveTree)=>void): VoiceControl {
     try{old?.abort()}catch{}
     stream?.getTracks().forEach(t=>t.stop());stream=undefined;
     if(ac)void ac.close().catch(()=>{});ac=undefined;analyser=undefined;
-    mic.setAttribute("aria-pressed","false");mic.setAttribute("aria-label","Speak an equation");
+    mic.setAttribute("aria-pressed","false");mic.setAttribute("aria-label","Speak a command or equation");
   }
   function preview(){
-    const draft=dictate(field.value);
-    setNote(draft?"Preview   "+draft.display+"   ·   Enter to apply":field.value?"Try “x squared minus four equals zero”.":"");
+    if(!field.value.trim()){setNote("");return}
+    const parsed=parseVoiceInput(field.value);
+    if(parsed.status==="command")setNote(`Command   ${parsed.label}   ·   Enter to run`);
+    else if(parsed.status==="confirm"||parsed.status==="clarify")setNote(parsed.preview);
+    else if(parsed.status==="dictate")setNote(`Preview   ${parsed.display}   ·   Enter to apply`);
+    else setNote(parsed.message);
+  }
+  function execute(command:VoiceCommand){
+    // Commands are not edits, so they never write an "Applied … U to undo"
+    // echo; the action itself announces its outcome through the app status.
+    setNote("");
+    field.value="";
+    runCommand(command);
   }
   function submit(){
     stop();
-    const result=dictate(field.value);
-    if(!result){setNote("Use a quadratic in x, such as x² − 4 = 0.");field.focus();return}
+    if(!field.value.trim()){setNote("");field.focus();return}
+    const parsed=parseVoiceInput(field.value);
+    if(parsed.status==="command"||parsed.status==="confirm"){
+      execute(parsed.command);
+      if(!id("voice-form").hidden)field.focus({preventScroll:true});
+      return;
+    }
+    if(parsed.status==="clarify"){setNote(parsed.preview);field.focus();return}
+    if(parsed.status==="unknown"){setNote(parsed.message);field.focus();return}
+    const result={tree:parsed.tree,display:parsed.display};
     // Remember the echo before insert() runs: the insert reaches main.ts's
     // `apply`, which calls sync() straight away and must find this echo current.
     applied={display:result.display,key:keyOf(result.tree)};
@@ -101,18 +120,25 @@ export function setupVoice(insert:(t:StaveTree)=>void): VoiceControl {
   mic.onclick=async()=>{
     if(session){cancel();return}
     if(!C || !navigator.mediaDevices?.getUserMedia){
-      setNote("Speech unavailable here. Type x² − 4 = 0 and press Enter.");field.focus();return;
+      setNote("Speech unavailable here. Type a command such as “help”, or an equation, and press Enter.");field.focus();return;
     }
     const r=new C();session=r;
     mic.setAttribute("aria-pressed","true");mic.setAttribute("aria-label","Stop listening");
-    setNote("Allow the microphone to speak one quadratic.");
+    setNote("Allow the microphone to say a command or an equation.");
     r.lang="en-US";r.interimResults=true;r.continuous=false;
     r.onresult=e=>{
       if(session!==r)return;
       const last=e.results[e.results.length-1];field.value=last[0].transcript;
-      preview();if(last.isFinal){stop();field.focus({preventScroll:true})}
+      if(last.isFinal){
+        stop();field.focus({preventScroll:true});
+        // A clear spoken command runs straight away; a dictated equation and
+        // any uncertain wording stay in the field for the learner to confirm.
+        stop();
+        const parsed=parseVoiceInput(field.value);
+        if(parsed.status==="command")submit();else preview();
+      }else preview();
     };
-    r.onerror=()=>{if(session===r){stop();setNote("Speech unavailable. Type a quadratic or try again.")}};
+    r.onerror=()=>{if(session===r){stop();setNote("Speech unavailable. Type a command or equation, or try again.")}};
     r.onend=()=>{if(session===r){stop();if(field.value)preview();else setNote("No speech heard. Try again or type.")}};
     timeout=window.setTimeout(cancel,30000);
     try{
@@ -121,8 +147,8 @@ export function setupVoice(insert:(t:StaveTree)=>void): VoiceControl {
       if(session!==r){audio.getTracks().forEach(t=>t.stop());return}
       stream=audio;analyser=ac.createAnalyser();analyser.fftSize=512;
       ac.createMediaStreamSource(audio).connect(analyser);
-      setNote("Listening…   Speak a quadratic.");r.start();
-    }catch{if(session===r){stop();setNote("Microphone unavailable. Type the equation instead.")}}
+      setNote("Listening…   Speak a command or equation.");r.start();
+    }catch{if(session===r){stop();setNote("Microphone unavailable. Type the command or equation instead.")}}
   };
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&session)cancel()},true);
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&session)cancel()});
@@ -133,7 +159,7 @@ export function setupVoice(insert:(t:StaveTree)=>void): VoiceControl {
   }
   id("quick-play").onclick=()=>{if(session)cancel();id("play-button").click()};
   id("quick-stop").onclick=()=>id("stop-button").click();
-  if(!C)setNote("Voice needs a compatible browser. You can type here.");
+  if(!C)setNote("Voice needs a compatible browser. You can type a command or equation here.");
   sky(level,()=>!!session);
   return {sync};
 }

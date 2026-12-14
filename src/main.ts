@@ -1,5 +1,6 @@
 import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
+import type { VoiceCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
 import {
@@ -1676,7 +1677,7 @@ function bootStudentWindow(): void {
       el("science-guide").textContent = pack === "chem"
         ? "Reaction balance · Select a coefficient or subscript to edit it. Compare the atom counts on both sides. U undoes an edit."
         : "Mechanics · Select the mass or unit to edit it. Try a negative mass and check the feedback. U undoes an edit.";
-      for (const id of ["voice-form","voice-note","speech-info","quick-play","quick-stop"]) el(id).hidden = science;
+      for (const id of ["quick-play","quick-stop"]) el(id).hidden = science;
     }
     el("cursor-line").textContent = `Depth ${state.cursor.depth}. ${describeCursor(
       state.tree,
@@ -3948,11 +3949,52 @@ function bootStudentWindow(): void {
     scrubIndex = best;
   }
   render();
+  function runVoiceCommand(command: VoiceCommand): void {
+    switch (command.kind) {
+      case "subject":
+        if (command.subject === "math") {
+          cancelSweep(); piecewiseMode = false; scrubIndex = 0; namedPointLabel = null;
+          el("piecewise-button").textContent = "Piecewise example";
+          el("piecewise-button").setAttribute("aria-pressed", "false");
+          apply({type:"reset"});
+          expression.focus({preventScroll:true});
+        } else if (command.subject === "chem") loadChemistryExample();
+        else loadMechanicsExample();
+        return;
+      case "plot":
+        if (command.expression) {
+          cancelSweep();
+          piecewiseMode = false;
+          apply({ type: "dictate", tree: command.expression.tree });
+        }
+        speakGraphSummary();
+        return;
+      case "read":
+        handleShortcut(command.scope === "equation" ? "read-equation" : "read-part");
+        return;
+      case "explain":
+        handleShortcut(command.scope === "graph" ? "graph-summary" : "surroundings");
+        return;
+      case "repeat":
+        handleShortcut("repeat-announcement");
+        return;
+      case "stop":
+        stopAudio();
+        cancelSweep();
+        return;
+      case "help":
+        showHelp();
+        return;
+      case "undo":
+        handleShortcut("undo");
+        return;
+    }
+  }
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
     cancelSweep();
     piecewiseMode = false;
     apply({ type: "dictate", tree });
-  });
+  }, runVoiceCommand);
   status.textContent = loaded
     ? "Saved document restored from this browser."
     : (unreadableNotice ?? "Quadratic demo loaded. Arrow keys move the structural cursor.");
