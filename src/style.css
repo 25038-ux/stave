@@ -2694,3 +2694,11 @@ html:not([data-mirror="1"]) .workspace .button-accent{background:#cbb9ff;color:#
 @media(forced-colors:active){#earth,#orb{display:none}.quick-row button,#voice-form button,.nova-nav button,.motion{border:1px solid ButtonText}}
 
 html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-selected="true"]{background:#30284c;box-shadow:inset 0 0 0 2px #c1a4ff}
+
+#subjects{display:flex;flex-wrap:wrap;align-self:flex-start;margin:0 0 1.15rem;gap:.2rem;padding:.22rem;border:1px solid #353044;border-radius:2rem;background:#111019}
+#subjects button{cursor:pointer;color:#c6c3da;background:none;border:0;border-radius:2rem;padding:.48rem clamp(.55rem,1.25vw,1.2rem);font:600 .84rem var(--sans);min-height:2.45rem}
+#subjects button[aria-pressed=true]{background:#363047;color:#f5efff}
+#subjects button:hover{color:white;background:#42395a}
+#science-guide{max-width:34rem;margin-top:1.4rem;color:#c9c7df;line-height:1.65;border-left:2px solid #bda6ff;padding-left:1rem}
+.compose [hidden]{display:none!important}
+@media(max-width:52rem){#subjects{align-self:center}}

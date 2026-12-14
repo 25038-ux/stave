@@ -75,6 +75,7 @@ export function setupVoice(insert:(t:StaveTree)=>void) {
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&session)cancel()},true);
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&session)cancel()});
   window.addEventListener("pagehide",stop);
+  new MutationObserver(()=>{if(session && id("voice-form").hidden)cancel()}).observe(id("voice-form"),{attributes:true,attributeFilter:["hidden"]});
   for(const b of document.querySelectorAll<HTMLElement>("[data-go]")){
     b.onclick=()=>{const dest=id(b.dataset.go!);dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})};
   }

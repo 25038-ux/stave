@@ -1203,6 +1203,18 @@ function bootStudentWindow(): void {
     });
     el("expression-summary").textContent = caption.summary;
     el("equation-status").textContent = caption.status;
+    if (document.querySelector("#subjects")) {
+      const pack = state.tree.nodes[state.tree.root]?.pack || state.pack;
+      const science = pack === "chem" || pack === "mech";
+      for (const [name, kind] of [["math","algebra"],["chem","chem"],["phys","mech"]]) {
+        el("subject-" + name).setAttribute("aria-pressed", String(pack === kind));
+      }
+      el("science-guide").hidden = !science;
+      el("science-guide").textContent = pack === "chem"
+        ? "Reaction balance · Select a coefficient or subscript to edit it. Compare the atom counts on both sides. U undoes an edit."
+        : "Mechanics · Select the mass or unit to edit it. Try a negative mass and check the feedback. U undoes an edit.";
+      for (const id of ["voice-form","voice-note","speech-info","quick-play","quick-stop"]) el(id).hidden = science;
+    }
     el("cursor-line").textContent = `Depth ${state.cursor.depth}. ${describeCursor(
       state.tree,
       state.cursor,
@@ -3189,6 +3201,17 @@ function bootStudentWindow(): void {
   }
   el("new-button").addEventListener("click", startNewDocument);
   el("chemistry-example-button").addEventListener("click", loadChemistryExample);
+  if (document.querySelector("#subjects")) {
+    el("subject-chem").onclick = loadChemistryExample;
+    el("subject-phys").onclick = loadMechanicsExample;
+    el("subject-math").onclick = () => {
+      cancelSweep(); piecewiseMode = false; scrubIndex = 0; namedPointLabel = null;
+      el("piecewise-button").textContent = "Piecewise example";
+      el("piecewise-button").setAttribute("aria-pressed", "false");
+      apply({type:"reset"});
+      expression.focus({preventScroll:true});
+    };
+  }
   el("mechanics-example-button").addEventListener("click", loadMechanicsExample);
   el("balance-cue-button").addEventListener("click", speakBalanceCue);
   el("reset-button").addEventListener("click", () => {
