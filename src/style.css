@@ -3559,3 +3559,258 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* Pass 264 — seamless learner instrument.
+   The lesson is one surface, not a dashboard: the equation stage and its live
+   plot sit side by side, the spoken-input orb leads the stage, and the plot's
+   reading order (trace -> named points -> scrub/play -> probes) stays in one
+   quiet visual column. Secondary editing and preferences keep their cards but
+   recede below. Only visual CSS changes; every id, control, label, focus
+   order, forced-color rule and reduced-motion rule is left intact. */
+@media (min-width: 70rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1.42fr) minmax(23rem, 0.95fr);
+    align-items: start;
+    column-gap: 1.2rem;
+    row-gap: 1.15rem;
+  }
+
+  /* The panel-equation wrapper is display:contents, so place its two direct
+     children explicitly; otherwise the sheet's legacy full-width rule and the
+     expanded tools overlap the graph's column. */
+  .workspace .equation-sheet {
+    grid-column: 1;
+    grid-row: 1;
+    padding: clamp(1.1rem, 1.7vw, 1.55rem);
+    border: 1px solid #2b293b;
+    border-radius: var(--radius);
+    background:
+      radial-gradient(120% 95% at 92% 14%, #201640 0%, #0d0b18 44%, #07070d 100%);
+    overflow: hidden;
+  }
+  .workspace .equation-tools {
+    grid-column: 1;
+    grid-row: 2;
+    background: #0b0b13;
+    border-color: #262534;
+  }
+  .workspace .panel-graph {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    padding: 1.1rem 1.15rem 1.2rem;
+    background: #0b0b13;
+    border-color: #2b293b;
+  }
+  .workspace .document-tools {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .workspace .sidebar {
+    grid-column: 2;
+    grid-row: 3;
+    min-width: 0;
+  }
+
+  /* Stage: controls live in a measured column above the atlas so the orb never
+     competes with the equation or the voice field. */
+  .workspace .compose {
+    width: min(100%, 36rem);
+    min-height: 0;
+    padding: 0 0 0.25rem;
+    justify-content: flex-start;
+  }
+  .workspace #earth {
+    right: -2%;
+    width: 47%;
+    height: calc(100% - 0.5rem);
+    opacity: 0.94;
+  }
+  .workspace .compose #subjects { margin-bottom: 0.95rem; }
+  .workspace .compose .panel-head { margin-bottom: 0.35rem; }
+  .workspace .compose #expression {
+    min-height: 6.6rem;
+    margin: 0.1rem 0 0.55rem;
+  }
+  .workspace .compose #voice-form {
+    max-width: 100%;
+    margin-top: 0.95rem;
+    border-color: #51476a;
+    background: linear-gradient(112deg, #21193e, #100f1c 58%, #141223);
+  }
+  .workspace .compose #speech-info,
+  .workspace .compose #voice-note { margin-left: 0.2rem; }
+  .workspace .equation-footer {
+    width: min(100%, 36rem);
+    margin-top: 0.55rem;
+    padding-top: 0.65rem;
+    border-top-color: #282637;
+  }
+
+  /* Plot: the figure is the hero; legend, summary and captions are compact
+     strips beneath it so the scrubber and Play sweep stay close to the curve. */
+  .workspace .panel-graph > .panel-head { margin-bottom: 0.25rem; }
+  .workspace .panel-graph .graph-figure {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.3rem 0.85rem;
+    align-items: start;
+  }
+  .workspace .panel-graph .graph-figure > #graph,
+  .workspace .panel-graph .graph-figure > .graph-key,
+  .workspace .panel-graph .graph-figure > #graph-pointer-hint {
+    grid-column: 1 / -1;
+  }
+  .workspace .panel-graph .graph-figure > .hint {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+  .workspace .panel-graph .graph-key {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0.85rem;
+    row-gap: 0;
+    margin-top: 0.55rem;
+    padding: 0.55rem 0.7rem 0.6rem;
+    border-color: #35334a;
+    background: #11111c;
+  }
+  .workspace .panel-graph .graph-key-title {
+    grid-column: 1 / -1;
+    margin-bottom: 0.3rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+  }
+  .workspace .panel-graph .graph-key-list {
+    grid-column: 1 / -1;
+    gap: 0.18rem 0.8rem;
+  }
+  .workspace .panel-graph .graph-key-item {
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+  .workspace .panel-graph .graph-key-audio {
+    grid-column: 1 / -1;
+    margin-top: 0.35rem;
+    font-size: 0.69rem;
+    line-height: 1.4;
+  }
+
+  /* Playback rail: one row of named-point steps, then the eight sound/speech
+     controls in two rows of four. DOM order and tab order are unchanged. */
+  .workspace .graph-control-rail {
+    display: block;
+    margin-top: 0.65rem;
+    padding: 0.55rem 0 0;
+    border-top: 1px solid #343246;
+    border-left: 0;
+  }
+  .workspace .graph-control-rail .scrub-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin: 0;
+    padding: 0.25rem 0.55rem 0.35rem;
+  }
+  .workspace .graph-control-rail .scrub-row output { grid-column: auto; }
+  .workspace .graph-control-rail .transport {
+    display: block;
+    margin-top: 0.35rem;
+  }
+  .workspace .graph-control-rail .transport-points {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .workspace .graph-control-rail .transport-points .group-label {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .workspace .graph-control-rail .transport-points .playback {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0;
+  }
+  .workspace .graph-control-rail .transport-sound { margin-top: 0.5rem; }
+  .workspace .graph-control-rail .transport-sound .group-label {
+    margin: 0 0 0.3rem;
+  }
+  .workspace .graph-control-rail .transport-sound .playback {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0;
+    padding-top: 0;
+  }
+  .workspace .graph-control-rail .transport .button {
+    width: 100%;
+    min-height: 2.55rem;
+    padding: 0.25rem 0.3rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+  .workspace .graph-control-rail #play-button { min-height: 2.55rem; }
+
+  /* Probe row: at this width each form is half the panel, so give the input
+     the full row and the button its own corner; the legacy four-column probe
+     grid collapsed the output to a one-character column and made it 800px tall. */
+  .workspace .panel-graph .graph-tools {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.5rem 0.8rem;
+    margin-top: 0.7rem;
+  }
+  .workspace .panel-graph .graph-tools > .group-label {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+  }
+  .workspace .panel-graph .graph-tools > .playback {
+    grid-column: 2 / -1;
+    grid-row: 1;
+    margin: 0;
+  }
+  .workspace .panel-graph .graph-tools > .playback .button {
+    min-height: 2.35rem;
+  }
+  .workspace #probe-form { grid-column: 1; grid-row: 2; }
+  .workspace #height-form { grid-column: 2; grid-row: 2; }
+  .workspace #probe-hint { grid-column: 1; grid-row: 3; }
+  .workspace #height-hint { grid-column: 2; grid-row: 3; }
+  .workspace .panel-graph .probe-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    padding-top: 0.5rem;
+  }
+  .workspace .panel-graph .probe-row label,
+  .workspace .panel-graph .probe-row .probe-output {
+    grid-column: 1 / -1;
+  }
+  .workspace .panel-graph .probe-row input[type="text"] { min-height: 2.2rem; }
+  .workspace .panel-graph .probe-row .button {
+    justify-self: start;
+    min-height: 2.2rem;
+  }
+  .workspace .panel-graph .graph-tools .hint {
+    margin: 0;
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+}
+
+/* Phone rhythm: keep the plot, its key and Play sweep in one continuous column
+   without reducing hit targets; let the long legend read as a compact strip. */
+@media (max-width: 40rem) {
+  .workspace .panel-graph .graph-key {
+    margin-top: 0.55rem;
+  }
+  .workspace .panel-graph .graph-key-audio {
+    margin-top: 0.4rem;
+    line-height: 1.45;
+  }
+  .workspace .panel-graph > .graph-figure > .hint {
+    margin-block: 0.25rem;
+  }
+}
