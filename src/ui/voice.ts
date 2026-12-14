@@ -7,7 +7,43 @@ type Recognizer = {
   onerror:(e:{error:string})=>void;onend:()=>void;
 };
 type SpeechWindow=Window & {SpeechRecognition?:new()=>Recognizer;webkitSpeechRecognition?:new()=>Recognizer};
-export function setupVoice(insert:(t:StaveTree)=>void) {
+
+/**
+ * The note under the voice field echoes the equation a dictate applied, and the
+ * echo carries an instruction: "U to undo". That instruction is only true while
+ * the applied document is still the one on screen and an edit is still on the
+ * undo stack. Measured in Chromium (pass 216) before this rule existed: apply
+ * `x² − 4 = 0`, press `U`, and the note still read
+ * "Applied x² − 4 = 0   ·   U to undo" over the demo document, while the status
+ * line said "No earlier edit is left to undo"; after a later structural edit the
+ * note kept pointing `U` at an apply it could no longer take back.
+ *
+ * Pure and DOM-free so the wording is unit-tested (tests/review-216-*), and
+ * deliberately short: the note is `aria-describedby` for the text field and a
+ * polite status region, so it is read out on every change.
+ */
+export type AppliedEchoState = {
+  /** The document on screen is the one this apply produced. */
+  inStep: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+};
+
+export function appliedEchoText(display: string, state: AppliedEchoState): string {
+  if (state.inStep) return state.canUndo ? `Applied ${display}   ·   U to undo` : `Applied ${display}`;
+  // The applied equation is no longer on screen: undo took it back (a redo
+  // branch exists) or a later edit replaced it (that edit cleared the branch).
+  return state.canRedo
+    ? `Applied ${display}   ·   taken back   ·   Y to redo`
+    : `Applied ${display}   ·   replaced since`;
+}
+
+/** Handle main.ts uses to keep the applied echo honest after any change. */
+export type VoiceControl = {
+  sync(tree: unknown, canUndo: boolean, canRedo: boolean): void;
+};
+
+export function setupVoice(insert:(t:StaveTree)=>void): VoiceControl {
   const id=(s:string)=>document.getElementById(s)!;
   const mic=id("speak-equation") as HTMLButtonElement;
   const field=id("voice-text") as HTMLInputElement;
@@ -16,6 +52,12 @@ export function setupVoice(insert:(t:StaveTree)=>void) {
   let session:Recognizer|undefined, stream:MediaStream|undefined, ac:AudioContext|undefined;
   let analyser:AnalyserNode|undefined, timeout=0;
   const samples=new Uint8Array(512);
+  /** The applied document and the exact echo written for it, or null. */
+  let applied:{display:string;key:string}|null=null;
+  let echo:string|null=null;
+  function keyOf(tree:unknown){try{return JSON.stringify(tree)??""}catch{return""}}
+  /** Every non-echo note clears `echo`, so sync never clobbers a preview. */
+  function setNote(text:string){echo=null;note.textContent=text}
   function level(){
     if(!analyser)return 0;
     analyser.getByteTimeDomainData(samples);
@@ -32,36 +74,46 @@ export function setupVoice(insert:(t:StaveTree)=>void) {
   }
   function preview(){
     const draft=dictate(field.value);
-    note.textContent=draft?"Preview   "+draft.display+"   ·   Enter to apply":field.value?"Try “x squared minus four equals zero”.":"";
+    setNote(draft?"Preview   "+draft.display+"   ·   Enter to apply":field.value?"Try “x squared minus four equals zero”.":"");
   }
   function submit(){
     stop();
     const result=dictate(field.value);
-    if(!result){note.textContent="Use a quadratic in x, such as x² − 4 = 0.";field.focus();return}
-    insert(result.tree);field.value="";
-    note.textContent="Applied "+result.display+"   ·   U to undo";
+    if(!result){setNote("Use a quadratic in x, such as x² − 4 = 0.");field.focus();return}
+    // Remember the echo before insert() runs: the insert reaches main.ts's
+    // `apply`, which calls sync() straight away and must find this echo current.
+    applied={display:result.display,key:keyOf(result.tree)};
+    echo=appliedEchoText(result.display,{inStep:true,canUndo:true,canRedo:false});
+    note.textContent=echo;
+    field.value="";insert(result.tree);
     id("expression").focus({preventScroll:true});
+  }
+  function sync(tree:unknown,canUndo:boolean,canRedo:boolean){
+    if(!applied||echo===null||note.textContent!==echo)return;
+    const text=appliedEchoText(applied.display,{inStep:keyOf(tree)===applied.key,canUndo,canRedo});
+    if(text===echo)return;
+    echo=text;note.textContent=text;
   }
   id("voice-form").onsubmit=e=>{e.preventDefault();submit()};
   field.oninput=()=>{if(session)stop();preview()};
-  field.onkeydown=e=>{if(e.key==="Escape"){stop();field.value="";note.textContent=""}e.stopPropagation()};
-  function cancel(){stop();note.textContent="Listening stopped."}
+  field.onkeydown=e=>{if(e.key==="Escape"){stop();field.value="";setNote("")}e.stopPropagation()};
+  function cancel(){stop();setNote("Listening stopped.")}
   mic.onclick=async()=>{
     if(session){cancel();return}
     if(!C || !navigator.mediaDevices?.getUserMedia){
-      note.textContent="Speech unavailable here. Type x² − 4 = 0 and press Enter.";field.focus();return;
+      setNote("Speech unavailable here. Type x² − 4 = 0 and press Enter.");field.focus();return;
     }
     const r=new C();session=r;
     mic.setAttribute("aria-pressed","true");mic.setAttribute("aria-label","Stop listening");
-    note.textContent="Allow the microphone to speak one quadratic.";
+    setNote("Allow the microphone to speak one quadratic.");
     r.lang="en-US";r.interimResults=true;r.continuous=false;
     r.onresult=e=>{
       if(session!==r)return;
       const last=e.results[e.results.length-1];field.value=last[0].transcript;
       preview();if(last.isFinal){stop();field.focus({preventScroll:true})}
     };
-    r.onerror=()=>{if(session===r){stop();note.textContent="Speech unavailable. Type a quadratic or try again."}};
-    r.onend=()=>{if(session===r){stop();if(field.value)preview();else note.textContent="No speech heard. Try again or type."}};
+    r.onerror=()=>{if(session===r){stop();setNote("Speech unavailable. Type a quadratic or try again.")}};
+    r.onend=()=>{if(session===r){stop();if(field.value)preview();else setNote("No speech heard. Try again or type.")}};
     timeout=window.setTimeout(cancel,30000);
     try{
       ac=new AudioContext();void ac.resume().catch(()=>{});
@@ -69,18 +121,19 @@ export function setupVoice(insert:(t:StaveTree)=>void) {
       if(session!==r){audio.getTracks().forEach(t=>t.stop());return}
       stream=audio;analyser=ac.createAnalyser();analyser.fftSize=512;
       ac.createMediaStreamSource(audio).connect(analyser);
-      note.textContent="Listening…   Speak a quadratic.";r.start();
-    }catch{if(session===r){stop();note.textContent="Microphone unavailable. Type the equation instead."}}
+      setNote("Listening…   Speak a quadratic.");r.start();
+    }catch{if(session===r){stop();setNote("Microphone unavailable. Type the equation instead.")}}
   };
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&session)cancel()},true);
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&session)cancel()});
   window.addEventListener("pagehide",stop);
   new MutationObserver(()=>{if(session && id("voice-form").hidden)cancel()}).observe(id("voice-form"),{attributes:true,attributeFilter:["hidden"]});
   for(const b of document.querySelectorAll<HTMLElement>("[data-go]")){
-    b.onclick=()=>{const dest=id(b.dataset.go!);dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})};
+    b.onclick=()=>{const dest=id(b.dataset.go!);dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})}
   }
   id("quick-play").onclick=()=>{if(session)cancel();id("play-button").click()};
   id("quick-stop").onclick=()=>id("stop-button").click();
-  if(!C)note.textContent="Voice needs a compatible browser. You can type here.";
+  if(!C)setNote("Voice needs a compatible browser. You can type here.");
   sky(level,()=>!!session);
+  return {sync};
 }

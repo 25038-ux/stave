@@ -1,5 +1,5 @@
 import "./style.css";
-import { setupVoice } from "./ui/voice";
+import { setupVoice, type VoiceControl } from "./ui/voice";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
 import {
@@ -380,6 +380,11 @@ function bootStudentWindow(): void {
     pack: loaded?.pack,
     settings: loaded?.settings,
   });
+  /**
+   * Pass 216: the voice panel's "Applied … · U to undo" echo is kept honest
+   * whenever the document or the history changes, not only on a new apply.
+   */
+  let voiceControl: VoiceControl | null = null;
   let graphModel: DrawableModel = buildGraphModel(state.tree);
   // Pass 47: remembers the curve the author was last told about, so D can
   // report what moved instead of re-reading the whole shape.
@@ -1366,6 +1371,10 @@ function bootStudentWindow(): void {
       status.textContent = result.announcement.text;
     }
     render();
+    // Measured in Chromium: after `U` on a dictate the voice note still offered
+    // "U to undo" over the demo document, and after a later edit it still named
+    // the replaced apply. Re-sync on every transition, including undo/redo.
+    voiceControl?.sync(state.tree, state.history.length > 0, state.future.length > 0);
   }
 
   /**
@@ -3457,7 +3466,7 @@ function bootStudentWindow(): void {
     scrubIndex = best;
   }
   render();
-  if (document.querySelector("#earth")) setupVoice(tree => {
+  if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
     cancelSweep();
     piecewiseMode = false;
     apply({ type: "dictate", tree });
