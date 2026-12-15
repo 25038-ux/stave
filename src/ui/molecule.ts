@@ -505,6 +505,18 @@ export function createMoleculeViewer(opts: {
 
   function setSpeciesList(next: readonly MoleculeSpeciesRef[]): void {
     list = [...next];
+    // renderChemStudio rebuilds this list on every chemistry render, so
+    // replaceChildren() would destroy whichever species button a keyboard
+    // learner is standing on and drop focus to <body> (the palette had the
+    // same trap; see main.ts). Remember the focused button's species node
+    // and slot before the rebuild and restore focus afterwards.
+    const activeElement = typeof document !== "undefined" ? document.activeElement : null;
+    const focusedIndex = activeElement
+      ? Array.from(speciesEl.children).indexOf(activeElement as Element)
+      : -1;
+    const focusedNode = focusedIndex >= 0
+      ? (speciesEl.children[focusedIndex] as HTMLButtonElement).dataset.moleculeNode
+      : undefined;
     speciesEl.replaceChildren();
     for (const ref of list) {
       const button = document.createElement("button");
@@ -518,6 +530,18 @@ export function createMoleculeViewer(opts: {
       button.addEventListener("click", () => viewer.selectNode(ref.nodeId));
       speciesEl.append(button);
     }
+    if (focusedIndex >= 0) {
+      const byNode = focusedNode
+        ? Array.from(speciesEl.children).find(
+            (child) => (child as HTMLButtonElement).dataset.moleculeNode === focusedNode,
+          )
+        : undefined;
+      const restored = (byNode ??
+        speciesEl.children[Math.min(focusedIndex, speciesEl.children.length - 1)]) as
+        | HTMLButtonElement
+        | undefined;
+      if (restored && typeof restored.focus === "function") restored.focus();
+    }
     // Keep the learner's molecule across coefficient edits (render rebuilds
     // the list on every keystroke); only fall back when it leaves the tree.
     const kept = list.find((entry) => entry.nodeId === selectedNode);
@@ -526,7 +550,14 @@ export function createMoleculeViewer(opts: {
       const sameModel = keptModel?.formula === model?.formula;
       selectedNode = kept.nodeId;
       model = keptModel;
-      if (!sameModel) view = { ...DEFAULT_MOLECULE_VIEW, selected: view.selected };
+      if (!sameModel) {
+        // A tree edit can rename the species under this node id (H2O -> H2).
+        // Carrying the inspected atom across blindly could leave `selected`
+        // past the new model's atoms, so the ring and its spoken position
+        // vanished. Keep the index only while it still names an atom there.
+        const selected = keptModel && view.selected < keptModel.atoms.length ? view.selected : 0;
+        view = { ...DEFAULT_MOLECULE_VIEW, selected };
+      }
       draw();
       return;
     }
