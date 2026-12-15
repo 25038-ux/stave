@@ -4358,18 +4358,17 @@ html:has(#subject-chem[aria-pressed="true"]) .earth-stage,
 html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
 #graph-path { filter: none; }
 
-/* Jump cluster scrolls with the narrow Tools sheet (visual pass, 2026-12-15):
+/* Jump cluster sticks in the narrow Tools sheet (visual pass, 2026-12-15):
    Playwright measured the sticky jump row at 161px at 320px (3 rows) and
    110-112px from 390px through 832px (2 rows), against a fixed 68px
    scroll-padding-top, so Graph/Export/Settings/Edit and coordinate-table
-   jumps landed 34-93px beneath it at narrow widths. Below 52rem (832px)
-   the cluster is in flow and scrolls with the sheet, leaving focused
-   section headings uncovered; at 833px and above the one-row (60px)
+   jumps landed 34-93px beneath it at narrow widths. Below 52rem the final block below makes the cluster one nowrap row
+   (~58px), so it can stick like desktop while scroll-padding-top clears it; at 833px and above the one-row (60px)
    sticky bar and its 68px clearance are unchanged. DOM/tab order,
    accessible names, IDs, controls and collapsed density are unchanged,
    and every jump target remains at least 44px tall. */
 @media (max-width: 52rem) {
-  .tools-disclosure[open] .tools-panel > .tools-jump-row { position: static; box-shadow: none; }
+  .tools-disclosure[open] .tools-panel > .tools-jump-row { position: sticky; top: 0; z-index: 6; align-self: start; }
 }
 
 /* Seamless learner flow (visual pass, 2026-12-15): the no-sight sentence is
@@ -4410,12 +4409,12 @@ html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
    the 1fr track inside the graph panel. In the OPEN sheet only: the jump
    cluster becomes one horizontally scrollable row (every target still
    >=2.75rem, DOM/tab order and accessible names unchanged) and its
-   scroll-padding drops to 0.75rem because the row is in flow below 52rem;
+   scroll-padding rises to 4.5rem to clear the sticky single row below 52rem;
    at >=70rem the scrub label/output columns are capped (14rem / 9rem) so the
    slider takes the full middle span of the panel. The collapsed resting
    layout is [hidden]-panel and therefore untouched (density law preserved). */
 @media (max-width: 52rem) {
-  .tools-disclosure[open] .tools-panel { scroll-padding-top: 0.75rem; }
+  .tools-disclosure[open] .tools-panel { scroll-padding-top: 4.5rem; }
   .tools-disclosure[open] .tools-panel > .tools-jump-row {
     flex-wrap: nowrap;
     overflow-x: auto;
