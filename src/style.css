@@ -4172,3 +4172,24 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
 @media(forced-colors:active){.workspace .compose #status:not(:empty){color:CanvasText;background:Canvas;border-color:CanvasText}}
 html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff;background:#000000;border-color:#ffffff}
 
+/* Profile-driven open-Tools priority (visual pass, 2026-12-15).
+   Measured open sheet before this change: at 320x915 the edit column
+   occupied 163..1190px before #graph-panel, placing #graph 1,298px
+   into the sheet and the scrub control 1,814px in; at 390x844 the
+   graph was 1,101px in and the scrub 1,670px in. The open sheet now
+   presents the plot and its transport immediately after the jump row,
+   then the equation editor, then export/preferences/mirror. This is
+   visual placement only: DOM order, headings, landmarks, tab order,
+   accessible names and handlers are unchanged, and the collapsed
+   resting layout is untouched because the panel is [hidden] at rest.
+   On wide screens the graph and editor remain side by side. */
+.workspace .tools-panel > #graph-panel { grid-row: 2; }
+.workspace .tools-panel > #edit-tools { grid-row: 3; }
+.workspace .tools-panel > .document-tools { grid-row: 4; }
+.workspace .tools-panel > .sidebar { grid-row: 5; }
+@media (min-width: 70rem) {
+  .workspace .tools-panel > #graph-panel { grid-column: 1; grid-row: 2; }
+  .workspace .tools-panel > #edit-tools { grid-column: 2; grid-row: 2; }
+  .workspace .tools-panel > .document-tools { grid-column: 1; grid-row: 3; }
+  .workspace .tools-panel > .sidebar { grid-column: 2; grid-row: 3; }
+}
