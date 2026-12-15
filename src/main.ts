@@ -3980,7 +3980,6 @@ function bootStudentWindow(): void {
         return;
       case "stop":
         stopAudio();
-        cancelSweep();
         return;
       case "help":
         showHelp();

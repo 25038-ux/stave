@@ -39,6 +39,28 @@ const SUBJECT_NAMES: Record<VoiceSubject, string> = {
   phys: "physics",
 };
 
+/** The exact text and command last shown to the learner as a preview. */
+export type VoicePreview = { text: string; command: VoiceCommand };
+
+/**
+ * A bare "read" or "explain" may only run when the learner has been shown the
+ * exact interpretation. Voice and typed input both use this gate: an
+ * uncertain command that was never previewed, or whose field text changed
+ * after the preview, is previewed again instead of silently executing.
+ */
+export function canExecutePreviewed(
+  parsed: VoiceParse,
+  text: string,
+  previewed: VoicePreview | null,
+): boolean {
+  return (
+    parsed.status === "confirm" &&
+    previewed !== null &&
+    previewed.text === text &&
+    JSON.stringify(previewed.command) === JSON.stringify(parsed.command)
+  );
+}
+
 export function commandLabel(command: VoiceCommand): string {
   switch (command.kind) {
     case "subject":
@@ -99,7 +121,7 @@ function subjectOf(word: string): VoiceSubject | null {
 
 function parseSubject(s: string): VoiceSubject | null {
   const direct =
-    /^(?:back\s+to\s+|return\s+to\s+|go\s+back\s+to\s+|switch\s+(?:back\s+)?to\s+|change\s+(?:back\s+)?to\s+|go\s+to\s+|move\s+to\s+|take\s+me\s+(?:back\s+)?to\s+|load\s+|open\s+|show\s+(?:me\s+)?|start\s+|use\s+|give\s+me\s+)(?:the\s+|a\s+)?(.+)$/.exec(
+    /^(?:back\s+to\s+|return\s+to\s+|go\s+back\s+to\s+|switch\s+(?:back\s+)?to\s+|switch\s+(?:the\s+)?subject\s+to\s+|change\s+(?:back\s+)?to\s+|change\s+(?:the\s+)?subject\s+to\s+|go\s+to\s+|move\s+to\s+|take\s+me\s+(?:back\s+)?to\s+|load\s+|open\s+|show\s+(?:me\s+)?|start\s+|use\s+|give\s+me\s+)(?:the\s+|a\s+)?(.+)$/.exec(
       s,
     );
   if (direct) {
@@ -238,13 +260,14 @@ export function parseVoiceInput(raw: string): VoiceParse {
       command,
       label: commandLabel(command),
       preview:
-        "Did you mean read the whole equation? Press Enter again to confirm, or type “read selected part”.",
+        "Did you mean read the whole equation? Press Enter to confirm, or type “read selected part”.",
     };
   }
 
   // Explain: graph shape or the selected node's place and contents.
   if (
     /^explain(?:\s+to\s+me)?\s+(?:the\s+|this\s+|that\s+)?(?:graph|plot|curve|shape)$/.test(s) ||
+    /^why(?:\s+(?:is\s+that|so))?$/.test(s) ||
     /^(?:why\s+does\s+the\s+(?:graph|plot|curve)\s+look\s+like\s+that|what\s+does\s+the\s+(?:graph|plot|curve)\s+show)$/.test(
       s,
     )
@@ -274,7 +297,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
       command,
       label: commandLabel(command),
       preview:
-        "Did you mean explain the selected part? Press Enter again to confirm, or type “explain the graph”.",
+        "Did you mean explain the selected part? Press Enter to confirm, or type “explain the graph”.",
     };
   }
 

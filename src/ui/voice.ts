@@ -1,4 +1,4 @@
-import { parseVoiceInput, type VoiceCommand } from "./commands";
+import { canExecutePreviewed, parseVoiceInput, type VoiceCommand, type VoicePreview } from "./commands";
 import { sky } from "./sky";
 import type { StaveTree } from "../core/types";
 type Recognizer = {
@@ -55,9 +55,11 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
   /** The applied document and the exact echo written for it, or null. */
   let applied:{display:string;key:string}|null=null;
   let echo:string|null=null;
+  /** The exact uncertain command already shown in the note, if any. */
+  let previewed:VoicePreview|null=null;
   function keyOf(tree:unknown){try{return JSON.stringify(tree)??""}catch{return""}}
   /** Every non-echo note clears `echo`, so sync never clobbers a preview. */
-  function setNote(text:string){echo=null;note.textContent=text}
+  function setNote(text:string){echo=null;previewed=null;note.textContent=text}
   function level(){
     if(!analyser)return 0;
     analyser.getByteTimeDomainData(samples);
@@ -76,7 +78,11 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
     if(!field.value.trim()){setNote("");return}
     const parsed=parseVoiceInput(field.value);
     if(parsed.status==="command")setNote(`Command   ${parsed.label}   ·   Enter to run`);
-    else if(parsed.status==="confirm"||parsed.status==="clarify")setNote(parsed.preview);
+    else if(parsed.status==="confirm"){
+      setNote(parsed.preview);
+      previewed={text:field.value,command:parsed.command};
+    }
+    else if(parsed.status==="clarify")setNote(parsed.preview);
     else if(parsed.status==="dictate")setNote(`Preview   ${parsed.display}   ·   Enter to apply`);
     else setNote(parsed.message);
   }
@@ -91,9 +97,21 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
     stop();
     if(!field.value.trim()){setNote("");field.focus();return}
     const parsed=parseVoiceInput(field.value);
-    if(parsed.status==="command"||parsed.status==="confirm"){
+    if(parsed.status==="command"){
       execute(parsed.command);
       if(!id("voice-form").hidden)field.focus({preventScroll:true});
+      return;
+    }
+    if(parsed.status==="confirm"){
+      // Show the interpretation once before running a bare/ambiguous command.
+      // If this exact preview is already on screen, Enter is the confirmation.
+      if(canExecutePreviewed(parsed,field.value,previewed)){
+        execute(parsed.command);
+        if(!id("voice-form").hidden)field.focus({preventScroll:true});
+      }else{
+        preview();
+        field.focus();
+      }
       return;
     }
     if(parsed.status==="clarify"){setNote(parsed.preview);field.focus();return}
@@ -133,7 +151,6 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
         stop();field.focus({preventScroll:true});
         // A clear spoken command runs straight away; a dictated equation and
         // any uncertain wording stay in the field for the learner to confirm.
-        stop();
         const parsed=parseVoiceInput(field.value);
         if(parsed.status==="command")submit();else preview();
       }else preview();
