@@ -690,6 +690,8 @@ export function createMotionStage(opts: {
       event.preventDefault();
       step(event.shiftKey ? -MOTION_LIMITS.coarseStepSeconds : -MOTION_LIMITS.stepSeconds);
     } else if (event.key.toLowerCase() === "r") {
+      // preventDefault: the document handler maps R to "repeat-announcement"; without this the reset sentence is spoken twice (pass 346).
+      event.preventDefault();
       reset();
     } else if (event.key === "Home") {
       event.preventDefault();
