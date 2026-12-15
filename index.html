@@ -273,89 +273,6 @@
 <button id="quick-stop" type="button" aria-label="Stop playback" title="Stop playback"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect width="10" height="10" x="2" y="2" rx="1.5" fill="currentColor"/></svg></button>
 <button type="button" data-go="edit-tools"><svg width="17" height="17" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55"><path d="m2 16 1-4 10-10q1-1 3 1.5l-10 11Z M11 4l3 3"/></svg>Edit equation</button>
         </div>
-<div class="equation-tools" id="edit-tools" tabindex="-1">
-            <h3 class="inspector-heading">Edit equation</h3>
-            <div class="button-row editor-navigation">
-              <button id="find-open" type="button" class="button button-quiet">
-                Find a part (K)
-              </button>
-              <button id="outline-open" type="button" class="button button-quiet">
-                Document outline (O)
-              </button>
-              <button id="symbol-open" type="button" class="button button-quiet">
-                Insert symbol (X)
-              </button>
-            </div>
-            <form id="value-form" class="value-form" autocomplete="off">
-              <label for="value-input" id="value-label">
-                Selected node value<span id="value-node" class="visually-hidden"></span>
-              </label>
-              <div class="field-row">
-                <input
-                  id="value-input"
-                  name="value"
-                  type="text"
-                  inputmode="text"
-                  spellcheck="false"
-                  aria-labelledby="value-label"
-                  aria-describedby="value-hint"
-                />
-                <button type="submit" class="button">Commit value</button>
-              </div>
-              <p id="value-hint" class="hint">
-                Enter commits. Escape returns to the equation and discards uncommitted text.
-                Letter shortcuts pause while you type. F on the equation moves focus here.
-              </p>
-            </form>
-
-            <div class="insert-row">
-              <label for="kind-select">Insert node</label>
-              <div class="field-row">
-                <select id="kind-select" aria-describedby="insert-hint"></select>
-                <button id="insert-button" type="button" class="button">Insert</button>
-                <button id="remove-button" type="button" class="button button-quiet">
-                  Remove selected
-                </button>
-                <button id="undo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
-                  Undo
-                </button>
-                <button id="redo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
-                  Redo
-                </button>
-              </div>
-            </div>
-            <p class="hint" id="insert-hint">
-              Press <kbd>Shift</kbd>+<kbd>I</kbd> to search parts by name, such as
-              fraction, root or exponent, from anywhere in the equation.
-            </p>
-            <p class="hint" id="history-hint">No edits to undo yet.</p>
-
-            <p id="key-legend" class="key-legend">
-              <span class="key-legend-title">Keys</span>
-              <span class="key-legend-item"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
-              <span class="key-legend-item"><kbd>Enter</kbd> descend</span>
-              <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
-              <span class="key-legend-item"><kbd>N</kbd> operands</span>
-              <span class="key-legend-item"><kbd>F</kbd> edit value</span>
-              <span class="key-legend-item"><kbd>K</kbd> find part</span>
-              <span class="key-legend-item"><kbd>U</kbd> undo</span>
-              <span class="key-legend-item"><kbd>Del</kbd> remove part</span>
-              <span class="key-legend-item"><kbd>,</kbd><kbd>.</kbd> reorder part</span>
-              <span class="key-legend-item"><kbd>=</kbd><kbd>-</kbd> step value</span>
-              <span class="key-legend-item"><kbd>W</kbd> read</span>
-              <span class="key-legend-item"><kbd>L</kbd> part</span>
-              <span class="key-legend-item"><kbd>D</kbd> changes</span>
-              <span class="key-legend-item"><kbd>V</kbd> register: <span id="register-name" class="key-legend-state">standard</span></span>
-              <span class="key-legend-item"><kbd>?</kbd> all keys</span>
-            </p>
-
-            <div class="palette-block">
-              <h3 id="palette-heading">Lexicon selector</h3>
-              <p class="hint" id="palette-hint"></p>
-              <div id="palette" class="palette" role="group" aria-labelledby="palette-heading"></div>
-            </div>
-          </div>
-
 <section class="panel panel-graph" id="graph-panel" tabindex="-1" aria-labelledby="graph-heading">
           <div class="panel-head">
             <h2 id="graph-heading">Graph and playback</h2>
@@ -555,7 +472,90 @@
           </div>
         </section>
 
-        <div class="document-tools">
+        <div class="equation-tools" id="edit-tools" tabindex="-1">
+            <h3 class="inspector-heading">Edit equation</h3>
+            <div class="button-row editor-navigation">
+              <button id="find-open" type="button" class="button button-quiet">
+                Find a part (K)
+              </button>
+              <button id="outline-open" type="button" class="button button-quiet">
+                Document outline (O)
+              </button>
+              <button id="symbol-open" type="button" class="button button-quiet">
+                Insert symbol (X)
+              </button>
+            </div>
+            <form id="value-form" class="value-form" autocomplete="off">
+              <label for="value-input" id="value-label">
+                Selected node value<span id="value-node" class="visually-hidden"></span>
+              </label>
+              <div class="field-row">
+                <input
+                  id="value-input"
+                  name="value"
+                  type="text"
+                  inputmode="text"
+                  spellcheck="false"
+                  aria-labelledby="value-label"
+                  aria-describedby="value-hint"
+                />
+                <button type="submit" class="button">Commit value</button>
+              </div>
+              <p id="value-hint" class="hint">
+                Enter commits. Escape returns to the equation and discards uncommitted text.
+                Letter shortcuts pause while you type. F on the equation moves focus here.
+              </p>
+            </form>
+
+            <div class="insert-row">
+              <label for="kind-select">Insert node</label>
+              <div class="field-row">
+                <select id="kind-select" aria-describedby="insert-hint"></select>
+                <button id="insert-button" type="button" class="button">Insert</button>
+                <button id="remove-button" type="button" class="button button-quiet">
+                  Remove selected
+                </button>
+                <button id="undo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
+                  Undo
+                </button>
+                <button id="redo-button" type="button" class="button button-quiet" aria-describedby="history-hint" disabled>
+                  Redo
+                </button>
+              </div>
+            </div>
+            <p class="hint" id="insert-hint">
+              Press <kbd>Shift</kbd>+<kbd>I</kbd> to search parts by name, such as
+              fraction, root or exponent, from anywhere in the equation.
+            </p>
+            <p class="hint" id="history-hint">No edits to undo yet.</p>
+
+            <p id="key-legend" class="key-legend">
+              <span class="key-legend-title">Keys</span>
+              <span class="key-legend-item"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
+              <span class="key-legend-item"><kbd>Enter</kbd> descend</span>
+              <span class="key-legend-item"><kbd>Tab</kbd> walk</span>
+              <span class="key-legend-item"><kbd>N</kbd> operands</span>
+              <span class="key-legend-item"><kbd>F</kbd> edit value</span>
+              <span class="key-legend-item"><kbd>K</kbd> find part</span>
+              <span class="key-legend-item"><kbd>U</kbd> undo</span>
+              <span class="key-legend-item"><kbd>Del</kbd> remove part</span>
+              <span class="key-legend-item"><kbd>,</kbd><kbd>.</kbd> reorder part</span>
+              <span class="key-legend-item"><kbd>=</kbd><kbd>-</kbd> step value</span>
+              <span class="key-legend-item"><kbd>W</kbd> read</span>
+              <span class="key-legend-item"><kbd>L</kbd> part</span>
+              <span class="key-legend-item"><kbd>D</kbd> changes</span>
+              <span class="key-legend-item"><kbd>V</kbd> register: <span id="register-name" class="key-legend-state">standard</span></span>
+              <span class="key-legend-item"><kbd>?</kbd> all keys</span>
+            </p>
+
+            <div class="palette-block">
+              <h3 id="palette-heading">Lexicon selector</h3>
+              <p class="hint" id="palette-hint"></p>
+              <div id="palette" class="palette" role="group" aria-labelledby="palette-heading"></div>
+            </div>
+          </div>
+
+<div class="document-tools">
           <section
             class="panel panel-export"
             id="export-panel"

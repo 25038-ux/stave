@@ -4012,7 +4012,7 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   #graph-panel .transport .group-label { flex: 0 1 auto; margin: 0; }
   #graph-panel .transport .playback { display: contents; }
   #graph-panel .transport .button {
-    flex: 1 1 8.5rem;
+    flex: 1 1 5.5rem;
     width: auto;
     min-height: 2.75rem;
     margin: 0;
@@ -4183,8 +4183,9 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
    graph was 1,101px in and the scrub 1,670px in. The open sheet now
    presents the plot and its transport immediately after the jump row,
    then the equation editor, then export/preferences/mirror. This is
-   visual placement only: DOM order, headings, landmarks, tab order,
-   accessible names and handlers are unchanged, and the collapsed
+   DOM and visual order now agree (the graph panel precedes the
+   equation editor in the markup), so headings, landmarks and tab
+   order follow the same sequence; accessible names and handlers are unchanged, and the collapsed
    resting layout is untouched because the panel is [hidden] at rest.
    On wide screens the graph and editor remain side by side. */
 .workspace .tools-panel > #graph-panel { grid-row: 2; }
