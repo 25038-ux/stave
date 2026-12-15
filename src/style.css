@@ -4341,6 +4341,21 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
 @media (max-width: 66rem) { .earth-stage { width: 49%; } }
 @media (min-width: 70rem) { .workspace .earth-stage { right: -2%; width: 47%; height: calc(100% - 0.5rem); opacity: 0.94; } }
 @media (max-width: 52rem) { .earth-stage { display: none; } }
+
+/* Science-stage paint budget (profiled 2026-12-15, 4x CPU throttle at
+   1280x800): the decorative #earth tick dominated frame cost (rest
+   11.4 fps, avg 88.1 ms; hiding .earth-stage 60 fps) while Chemistry sat
+   at 11.4 fps and Physics playback at 10.4 fps, because the sky tick kept
+   painting behind the science studios that share the frame budget.
+   Mobile already pauses it (display:none <=52rem). In the Chemistry and
+   Physics subject states the live science stage is the subject, so the
+   aria-hidden atlas stage is display:none there: its
+   IntersectionObserver sees a non-intersecting parent and stops the
+   tick, returning to Math restores it. The Math resting hero, every id,
+   accessible name, DOM/tab order, control and the <=52rem rules are
+   unchanged; in browsers without :has the hero simply stays visible. */
+html:has(#subject-chem[aria-pressed="true"]) .earth-stage,
+html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
 #graph-path { filter: none; }
 
 /* Jump cluster scrolls with the narrow Tools sheet (visual pass, 2026-12-15):
