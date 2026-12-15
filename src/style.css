@@ -3980,23 +3980,27 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   #graph-panel #graph { grid-row: 3; }
   #graph-panel .scrub-row {
     grid-row: 4;
-    /* Stacked track: label and readout share row 1, the slider spans the
-       full row below. The former auto/minmax(0,1fr)/auto row measured the
+    /* Stacked track: label, readout, then the slider, one per row.
+       Sharing row 1 measured the label column at 0px wide / 347px tall
+       at 320px (the output auto track took the full 209px), pushing
+       the slider 775px into the sheet; stacking keeps every part
+       full-width and the slider directly under its readout. The former auto/minmax(0,1fr)/auto row measured the
        range input at 0px wide at 390px and 320px with Tools open (label
        115px + output 123px consumed the whole track), leaving a slider
        that could not be pointed at although it stayed in the tab order. */
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem 0;
     margin: 0.45rem 0 0;
     padding: 0.3rem 0.55rem 0.4rem;
   }
-  #graph-panel .scrub-row label { grid-column: 1; grid-row: 1; }
+  #graph-panel .scrub-row label { grid-column: 1; grid-row: 1; min-width: 0; }
   #graph-panel .scrub-row input[type="range"] {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-column: 1;
+    grid-row: 3;
     width: 100%;
     min-width: 0;
   }
-  #graph-panel .scrub-row output { grid-column: 2; grid-row: 1; text-align: right; }
+  #graph-panel .scrub-row output { grid-column: 1; grid-row: 2; min-width: 0; overflow-wrap: break-word; text-align: left; }
   #graph-panel .transport {
     grid-row: 5;
     display: flex;
