@@ -4132,7 +4132,15 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
 .tools-disclosure[open] .tools-panel {
   flex: 1 1 auto;
   min-height: 0;
-  max-height: none;
+  /* Cap the panel itself: a max-height on the flex sheet alone does not
+     shrink this grid child (measured 3,331px inside an 796px sheet at
+     1280x820, 7,850px at 320x700), so the sheet overflowed the viewport
+     instead of scrolling internally. 6rem reserves the sheet's top and
+     bottom insets plus the summary header; the summary wraps on narrow
+     screens, so the bottom-anchored sheet grows upward and stays inside
+     the viewport instead of clipping the header. */
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
   overflow-y: auto;
 }
 /* Tutor-answer persistence reclaim (2026-12-15): the persistent #status
