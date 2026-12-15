@@ -199,6 +199,30 @@
                 </svg>
                 <figcaption id="phys-diagram-caption">Sketch of one force on the document's mass. Not to scale.</figcaption>
               </figure>
+              <section id="motion-stage" class="motion-stage" aria-labelledby="motion-stage-heading">
+                <div class="motion-stage-head">
+                  <h4 id="motion-stage-heading">Motion: watch the force work</h4>
+                  <p id="motion-time" class="motion-time" aria-live="off">0 s</p>
+                </div>
+                <p id="motion-model" class="motion-model" aria-live="off">No motion yet: solve the studio above first.</p>
+                <canvas id="motion-canvas" class="motion-canvas" width="640" height="220" tabindex="0" role="application"
+                  aria-label="Motion stage: a block on a signed axis, starting from rest under the studio force. Space plays or pauses, arrow keys step time, R resets."
+                  aria-describedby="motion-help motion-readout"></canvas>
+                <p id="motion-readout" class="motion-readout" aria-live="off">No motion yet — give the studio a mass and a value above.</p>
+                <div class="motion-controls">
+                  <button id="motion-play" type="button">Play</button>
+                  <button id="motion-pause" type="button">Pause</button>
+                  <button id="motion-step" type="button">Step 0.1 s</button>
+                  <button id="motion-reset" type="button">Reset</button>
+                </div>
+                <div class="motion-scrub-row">
+                  <label for="motion-scrub">Time</label>
+                  <input id="motion-scrub" type="range" min="0" max="600" step="1" value="0" aria-label="Scrub time, 0 to 6 seconds" aria-describedby="motion-help" />
+                  <span class="motion-scrub-end" aria-hidden="true">6 s</span>
+                </div>
+                <p id="motion-help" class="motion-help">The block starts from rest (x₀ = 0 m, v₀ = 0 m/s) under the force solved above: <kbd>Space</kbd> or <kbd>K</kbd> plays/pauses, <kbd>←</kbd>/<kbd>→</kbd> step 0.1 s (Shift: 1 s), <kbd>R</kbd> resets, <kbd>Home</kbd> goes to t = 0. The position is to scale on the axis; arrows show direction and change, not a force scale. Nothing plays by itself — press Play when you are ready.</p>
+                <p id="motion-status" class="motion-status" aria-live="off"></p>
+              </section>
             </section>
             <form id="voice-form" autocomplete="off">
               <button id="speak-equation" type="button" title="Speak a command or equation" aria-label="Speak a command or equation" aria-pressed="false" aria-describedby="speech-info">

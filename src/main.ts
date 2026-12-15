@@ -184,6 +184,7 @@ import {
 } from "./core/chemistry-studio";
 import type { ChemistrySpecies, MoleculeMapAtom } from "./core/chemistry-studio";
 import { createMoleculeViewer } from "./ui/molecule";
+import { createMotionStage } from "./ui/motion";
 import { formatNumber, physicsStudioFor } from "./core/physics-studio";
 import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
@@ -1542,6 +1543,25 @@ function bootStudentWindow(): void {
   const physDiagramDesc = document.getElementById("phys-diagram-desc") as unknown as SVGElement;
   const physDiagramArt = document.getElementById("phys-diagram-art") as unknown as SVGGElement;
   let physMode: PhysicsMode = "force";
+  // Pass 296: the motion stage turns the studio's solved force into live
+  // time-based motion (constant acceleration from rest). Fed from
+  // renderPhysStudio() on every render, so the mass and force it animates
+  // are always the ones the calculator just solved — never a typed copy.
+  // announceVisible is the single speech path, as for the molecule viewer.
+  const motionStage = createMotionStage({
+    stage: el<HTMLElement>("motion-stage"),
+    canvas: el<HTMLCanvasElement>("motion-canvas") as never,
+    readoutEl: el<HTMLElement>("motion-readout"),
+    modelEl: el<HTMLElement>("motion-model"),
+    statusEl: el<HTMLElement>("motion-status"),
+    timeEl: el<HTMLElement>("motion-time"),
+    playEl: el<HTMLButtonElement>("motion-play"),
+    pauseEl: el<HTMLButtonElement>("motion-pause"),
+    stepEl: el<HTMLButtonElement>("motion-step"),
+    resetEl: el<HTMLButtonElement>("motion-reset"),
+    scrubEl: el<HTMLInputElement>("motion-scrub"),
+    onAnnounce: (text) => announceVisible(text),
+  });
 
   /** Appends one SVG element with attributes; keeps the drawing code compact. */
   function physPart<K extends keyof SVGElementTagNameMap>(
@@ -1622,6 +1642,9 @@ function bootStudentWindow(): void {
       physResult.replaceChildren();
       physDiagramDesc.textContent = `Nothing is drawn yet. ${model.message}`;
       renderPhysDiagram(null);
+      // Pass 296: a refused studio result stops the motion clock instead of
+      // letting stale seconds describe a force that no longer solves.
+      motionStage.setRefusal(model.message);
       return;
     }
     physMessage.dataset.state = "ok";
@@ -1638,6 +1661,10 @@ function bootStudentWindow(): void {
     physResult.replaceChildren(result, work);
     physDiagramDesc.textContent = model.description;
     renderPhysDiagram(model);
+    // Pass 296: animate exactly this solved model. The stage resets its
+    // clock only when the model itself changed, so typing a new value
+    // restarts from rest while re-renders keep the current moment.
+    motionStage.setSolution(model);
   }
 
   physModeForce.addEventListener("change", () => {
@@ -1792,6 +1819,10 @@ function bootStudentWindow(): void {
     // document as the validator, so hiding it for chemistry/maths keeps one
     // source of truth for the mass.
     physStudio.hidden = studioPack !== "mech";
+    // Pass 296: a hidden panel pauses the clock (never auto-resumes), and
+    // reduced motion pauses playback while leaving Play an explicit choice.
+    motionStage.setVisible(studioPack === "mech");
+    motionStage.setReducedMotion(state.settings.reducedMotion);
     if (studioPack === "mech") renderPhysStudio();
 
     document.documentElement.dataset.reducedMotion = String(state.settings.reducedMotion);

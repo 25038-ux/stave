@@ -2842,7 +2842,32 @@ html:has(#subject-algebra[aria-pressed="true"]) #phys-studio{display:none}
 .phys-label{fill:#dceaf7;font:500 12px var(--sans,system-ui,sans-serif)}
 .phys-arrow{stroke:#ffd08a;stroke-width:2.5;stroke-linecap:round}
 .phys-arrow-head{fill:#ffd08a}
-@media(forced-colors:active){#phys-studio{border-color:CanvasText}.phys-block{stroke:CanvasText}.phys-arrow{stroke:CanvasText}.phys-arrow-head{fill:CanvasText}.phys-ground{stroke:CanvasText}}
+/* Pass 296: live motion stage inside the force studio. Same ice-blue accent
+   as the diagram above; the canvas is the only moving surface and it never
+   animates unless Play was pressed. */
+.motion-stage{margin-top:.95rem;padding:.7rem .75rem;border:1px solid #2b3f5c;border-radius:.6rem;background:#0e1725}
+.motion-stage h4{margin:0;font:600 .7rem var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#7fdcff}
+.motion-stage-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.35rem .75rem}
+.motion-time{margin:0;font:600 .8rem var(--mono,ui-monospace,monospace);color:#eaf7ff}
+.motion-model{margin:.45rem 0 0;font-size:.78rem;line-height:1.55;color:#c9c4dd}
+.motion-canvas{display:block;width:100%;height:auto;max-width:100%;border-radius:.45rem;background:#0e1725;touch-action:none}
+.motion-canvas:focus-visible{outline:2px solid #7fdcff;outline-offset:2px}
+.motion-readout{margin:.55rem 0 0;font:600 .82rem var(--mono,ui-monospace,monospace);line-height:1.5;color:#f2fbff}
+.motion-controls{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+.motion-controls button{min-height:2.2rem;padding:0 .65rem;font:600 .78rem var(--sans);color:#d7e6f5;background:#182233;border:1px solid #2b3f5c;border-radius:.5rem;cursor:pointer}
+.motion-controls button:hover:not(:disabled){border-color:#4b6f96}
+.motion-controls button:focus-visible{outline:2px solid #7fdcff;outline-offset:2px}
+.motion-controls button:disabled{opacity:.45;cursor:not-allowed}
+.motion-scrub-row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .6rem;margin-top:.6rem}
+.motion-scrub-row label{font-size:.8rem;font-weight:600;color:#d7e6f5}
+#motion-scrub{flex:1 1 10rem;min-width:8rem;accent-color:var(--sci-accent,#7fdcff)}
+#motion-scrub:focus-visible{outline:2px solid #7fdcff;outline-offset:2px}
+.motion-scrub-end{font:500 .78rem var(--mono,ui-monospace,monospace);color:#8fa8c2}
+.motion-help{margin:.45rem 0 0;font-size:.72rem;line-height:1.5;color:#8fa8c2}
+.motion-status{margin:0;font-size:.72rem;line-height:1.45;color:#a9c8e0}
+.motion-status:empty{display:none}
+@media(max-width:30rem){.motion-controls button{min-height:2.75rem}}
+@media(forced-colors:active){#phys-studio{border-color:CanvasText}.phys-block{stroke:CanvasText}.phys-arrow{stroke:CanvasText}.phys-arrow-head{fill:CanvasText}.phys-ground{stroke:CanvasText}.motion-canvas{border:1px solid CanvasText}.motion-stage{border-color:CanvasText}.motion-controls button{border-color:CanvasText}}
 @media(max-width:30rem){.phys-input-row label{flex-basis:100%}#phys-input{width:7rem}}
 .compose [hidden]{display:none!important}
 @media(max-width:52rem){#subjects{align-self:center}}
