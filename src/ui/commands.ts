@@ -38,6 +38,7 @@ export type VoiceCommand =
   | { kind: "plot"; expression?: { tree: StaveTree; display: string } }
   | { kind: "read"; scope: "equation" | "part" }
   | { kind: "explain"; scope: "graph" | "part" }
+  | { kind: "tutor"; action: "explain" | "why" | "hint" | "quiz" }
   | { kind: "repeat" }
   | { kind: "stop" }
   | { kind: "help" }
@@ -98,6 +99,8 @@ export function commandLabel(command: VoiceCommand): string {
       return command.scope === "equation" ? "Read the whole equation" : "Read the selected part";
     case "explain":
       return command.scope === "graph" ? "Explain the graph" : "Explain the selected part";
+    case "tutor":
+      return command.action === "why" ? "Explain why (tutor)" : command.action === "hint" ? "Show the next tutor hint" : command.action === "quiz" ? "Start the tutor quiz" : "Explain with the tutor";
     case "repeat":
       return "Repeat the last announcement";
     case "stop":

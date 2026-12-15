@@ -266,6 +266,20 @@
         <details id="tools-disclosure" class="tools-disclosure">
           <summary id="tools-toggle" class="tools-toggle" aria-expanded="false" aria-controls="tools-panel">Tools — graph, edit, export, preferences and mirror</summary>
           <div id="tools-panel" class="tools-panel" hidden>
+        <section class="panel panel-tutor" id="tutor-panel" tabindex="-1" aria-labelledby="tutor-heading">
+          <h2 id="tutor-heading">Tutor</h2>
+          <p id="tutor-explanation">Tutor explanation loads with your equation.</p>
+          <div class="tutor-actions">
+            <button type="button" id="tutor-why">Why</button>
+            <button type="button" id="tutor-hint">Hint</button>
+            <button type="button" id="tutor-quiz">Quiz me</button>
+          </div>
+          <p id="tutor-question" hidden></p>
+          <label for="tutor-answer">Quiz answer</label>
+          <input id="tutor-answer" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="-2" />
+          <button type="button" id="tutor-check">Check answer</button>
+          <p id="tutor-result"></p>
+        </section>
         <div class="tools-jump-row">
 <nav class="nova-nav" aria-label="Workspace">
           <button type="button" data-go="editor">Compose</button>
