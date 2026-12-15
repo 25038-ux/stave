@@ -44,6 +44,8 @@ export interface ToolsDisclosureElements {
   details: ToolsDetailsLike;
   toggle: ToolsToggleLike;
   panel: ToolsPanelLike;
+  /** Current focus owner when known; defaults to document.activeElement. */
+  activeElement?: () => unknown;
 }
 
 export interface ToolsEscapeEvent {
@@ -118,9 +120,19 @@ export function createToolsDisclosure(
     const els = resolve();
     if (!els) return false;
     const open = els.details.open === true;
+    // Pass 316: capture focus before hiding. Collapsing (native toggle or a
+    // programmatic voice "tools" close) while focus sits inside the panel
+    // otherwise drops the reader on <body> with no visible ring.
+    const active = typeof els.activeElement === "function"
+      ? els.activeElement()
+      : typeof document !== "undefined" ? document.activeElement : null;
+    const focusWasInside = contains(els.panel, active);
     els.toggle.setAttribute("aria-expanded", String(open));
     if (els.panel.id) els.toggle.setAttribute("aria-controls", els.panel.id);
     els.panel.hidden = !open;
+    if (!open && focusWasInside) {
+      try { els.toggle.focus({ preventScroll: true }); } catch { els.toggle.focus(); }
+    }
     return open;
   };
 

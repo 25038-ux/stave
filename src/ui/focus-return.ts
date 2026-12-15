@@ -26,6 +26,8 @@ export interface FocusReturn {
   restore(fallback?: FocusTarget | null): FocusTarget | null;
   /** True while an origin is stored and not yet restored. */
   pending(): boolean;
+  /** The remembered origin (if usable) without consuming it. */
+  peek(): FocusTarget | null;
 }
 
 /** A detached node (removed from the document) cannot take focus again. */
@@ -44,6 +46,9 @@ export function createFocusReturn(): FocusReturn {
     },
     pending(): boolean {
       return origin !== null;
+    },
+    peek(): FocusTarget | null {
+      return usable(origin) ? origin : null;
     },
     restore(fallback: FocusTarget | null = null): FocusTarget | null {
       const remembered = origin;

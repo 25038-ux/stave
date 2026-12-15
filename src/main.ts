@@ -2508,6 +2508,7 @@ function bootStudentWindow(): void {
 
   /** Hands focus back to where help was opened; the equation is the fallback. */
   function returnHelpFocus(): void {
+    toolsDisclosure.revealFor(helpFocus.peek());
     const target = helpFocus.restore(el<HTMLElement>("expression"));
     if (!target) return;
     if (target === expression) {
@@ -2568,6 +2569,7 @@ function bootStudentWindow(): void {
 
   /** Hands focus back to where J was pressed; the equation is the fallback. */
   function returnJumpFocus(): void {
+    toolsDisclosure.revealFor(jumpFocus.peek());
     const target = jumpFocus.restore(el<HTMLElement>("expression"));
     if (!target) return;
     status.textContent =
@@ -2678,6 +2680,7 @@ function bootStudentWindow(): void {
 
   /** Hands focus back to where K was pressed; the equation is the fallback. */
   function returnFindFocus(): void {
+    toolsDisclosure.revealFor(findFocus.peek());
     const target = findFocus.restore(expression);
     if (!target) return;
     if (target === expression) {
@@ -2769,6 +2772,7 @@ function bootStudentWindow(): void {
 
   /** Hands focus back to where O was pressed; the equation is the fallback. */
   function returnOutlineFocus(): void {
+    toolsDisclosure.revealFor(outlineFocus.peek());
     const target = outlineFocus.restore(expression);
     if (!target) return;
     if (target === expression) {
@@ -2992,6 +2996,7 @@ function bootStudentWindow(): void {
 
   /** Hands focus back to where the picker was pressed; the equation is the fallback. */
   function returnSymbolFocus(): void {
+    toolsDisclosure.revealFor(symbolFocus.peek());
     const target = symbolFocus.restore(expression);
     if (!target) return;
     const name = pickerMode === "part" ? "Part list" : "Symbol list";
@@ -3556,6 +3561,7 @@ function bootStudentWindow(): void {
     // Escape would be read as a structural shortcut and level the cursor up
     // (the demo's 1:13 beat then edits the fraction instead of the numerator).
     // Both commit routes leave the caret in the value field, as DEMO.md says.
+    toolsDisclosure.revealFor(valueInput);
     valueInput.focus({ preventScroll: true });
   });
   el("insert-button").addEventListener("click", () => {

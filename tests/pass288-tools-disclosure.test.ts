@@ -219,3 +219,38 @@ describe("pass 288 wiring is present in the shipped sources", () => {
     expect(mainRaw).toContain("Tools collapsed");
   });
 });
+
+describe("pass 316 collapsed-tools focus rescue and reveal-before-restore", () => {
+  function rescueHarness(active: unknown) {
+    const inside = new Set<unknown>();
+    const toggleFocus = vi.fn();
+    const make = (name: string) => ({ id: name, focus: vi.fn() });
+    return { inside, toggleFocus, make };
+  }
+  it("programmatic close rescues focus inside the panel to the toggle", () => {
+    const target = { focus: vi.fn() };
+    const inside = new Set<unknown>([target]);
+    const toggleFocus = vi.fn();
+    const details = { open: true, contains: (n: unknown) => inside.has(n) };
+    const toggle = { id: "tools-toggle", setAttribute: () => {}, getAttribute: () => null, focus: toggleFocus, contains: (n: unknown) => inside.has(n) };
+    const panel = { id: "tools-panel", hidden: false, contains: (n: unknown) => inside.has(n) };
+    const d = createToolsDisclosure({ details, toggle, panel, activeElement: () => target });
+    expect(d.close()).toBe(false);
+    expect(toggleFocus).toHaveBeenCalledTimes(1);
+  });
+  it("close does not steal focus from a control outside the panel", () => {
+    const outside = { focus: vi.fn() };
+    const toggleFocus = vi.fn();
+    const details = { open: true };
+    const toggle = { id: "tools-toggle", setAttribute: () => {}, getAttribute: () => null, focus: toggleFocus };
+    const panel = { id: "tools-panel", hidden: false, contains: () => false };
+    const d = createToolsDisclosure({ details, toggle, panel, activeElement: () => outside });
+    expect(d.close()).toBe(false);
+    expect(toggleFocus).not.toHaveBeenCalled();
+  });
+  it("dialog restores and value submit reveal Tools before focusing", () => {
+    for (const needle of ["helpFocus.peek()", "jumpFocus.peek()", "findFocus.peek()", "outlineFocus.peek()", "symbolFocus.peek()", "toolsDisclosure.revealFor(valueInput)"]) {
+      expect(mainRaw, needle).toContain(needle);
+    }
+  });
+});
