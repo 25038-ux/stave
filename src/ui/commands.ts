@@ -39,7 +39,8 @@ export type VoiceCommand =
   | { kind: "stop" }
   | { kind: "help" }
   | { kind: "undo" }
-  | { kind: "tools" };
+  | { kind: "tools" }
+  | { kind: "voice-status" };
 
 export type VoiceParse =
   | { status: "command"; command: VoiceCommand; label: string }
@@ -131,6 +132,8 @@ export function commandLabel(command: VoiceCommand): string {
     }
     case "tools":
       return "Toggle the Tools panel";
+    case "voice-status":
+      return "Check voice model status";
   }
 }
 
@@ -501,6 +504,22 @@ export function parseVoiceInput(raw: string): VoiceParse {
     };
   }
 
+  // Pass 319: the disconnected voice status notice is plain text inside
+  // collapsed Tools, so a learner who cannot see Settings had no route to
+  // it. Whole-string query only: it opens Settings and reads that same
+  // notice aloud; it never enables a field or stores anything.
+  if (
+    /^(?:(?:is\s+)?(?:the\s+)?voice\s+model(?:\s+status|\s+connected)?|check\s+(?:the\s+)?voice\s+model(?:\s+status)?|show\s+(?:the\s+)?voice\s+model(?:\s+status)?)$/.test(
+      s,
+    )
+  ) {
+    return {
+      status: "command",
+      command: { kind: "voice-status" },
+      label: commandLabel({ kind: "voice-status" }),
+    };
+  }
+
   // Not a command: fall through to the existing strict whole-quadratic parser.
   // A spoken equation is previewed, never applied without confirmation.
   const draft = dictate(original);
@@ -510,6 +529,6 @@ export function parseVoiceInput(raw: string): VoiceParse {
   return {
     status: "unknown",
     message:
-      "I did not catch a command or a quadratic. Try “read equation”, “switch to chemistry”, “show hydrogen”, “rotate molecule”, or “plot x squared minus four”. Nothing changed.",
+      "I did not catch a command or a quadratic. Try “read equation”, “switch to chemistry”, “show hydrogen”, “rotate molecule”, “voice model status”, or “plot x squared minus four”. Nothing changed.",
   };
 }

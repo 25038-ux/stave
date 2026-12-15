@@ -4126,6 +4126,15 @@ function bootStudentWindow(): void {
         }
         return;
       }
+      case "voice-status": {
+        // Pass 319: reveal Settings (opens Tools only) and read the existing
+        // unconnected notice exactly once. Deliberately no panel focus:
+        // voice.ts refocuses the command field on submit, so moving focus
+        // here would be overridden and would strand keyboard learners.
+        toolsDisclosure.revealFor(el<HTMLElement>("settings-panel"));
+        announceVisible("Not connected — no voice model is configured. Typed commands and browser speech remain available.");
+        return;
+      }
     }
   }
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
