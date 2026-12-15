@@ -121,7 +121,7 @@ function subjectOf(word: string): VoiceSubject | null {
 
 function parseSubject(s: string): VoiceSubject | null {
   const direct =
-    /^(?:back\s+to\s+|return\s+to\s+|go\s+back\s+to\s+|switch\s+(?:back\s+)?to\s+|switch\s+(?:the\s+)?subject\s+to\s+|change\s+(?:back\s+)?to\s+|change\s+(?:the\s+)?subject\s+to\s+|go\s+to\s+|move\s+to\s+|take\s+me\s+(?:back\s+)?to\s+|load\s+|open\s+|show\s+(?:me\s+)?|start\s+|use\s+|give\s+me\s+)(?:the\s+|a\s+)?(.+)$/.exec(
+    /^(?:back\s+to\s+|return\s+to\s+|go\s+back\s+to\s+|switch\s+(?:back\s+)?to\s+|switch\s+(?:the\s+)?subject\s+to\s+|change\s+(?:back\s+)?to\s+|change\s+(?:the\s+)?subject\s+to\s+|go\s+to\s+|move\s+to\s+|take\s+me\s+(?:back\s+)?to\s+|load\s+|open\s+|show\s+(?:me\s+)?|start\s+|use\s+|give\s+me\s+|get\s+me\s+|fetch\s+|make\s+|create\s+|draw\s+|build\s+)(?:the\s+|a\s+)?(.+)$/.exec(
       s,
     );
   if (direct) {
@@ -138,6 +138,7 @@ function parseSubject(s: string): VoiceSubject | null {
   // Bare subject names and the two named lesson nouns are unambiguous.
   const bare = s.replace(/\s+(?:example|subject|mode|demo|world|lesson|page)$/, "").trim();
   if (/^(?:quadratic demo|algebra demo)$/.test(bare)) return "math";
+  if (/^(?:water molecule)$/.test(bare)) return "chem";
   return subjectOf(bare);
 }
 
@@ -210,7 +211,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
       s,
     );
   const graphPhrase =
-    /^(?:show|draw|describe|summarize|summarise|speak|read|tell\s+me\s+about)(?:\s+me)?\s+(?:the\s+|a\s+)?(?:graph|plot|curve|shape)(?:\s+(?:summary|shape))?$/.exec(
+    /^(?:show|draw|describe|summarize|summarise|speak|read|tell\s+me(?:\s+about)?)(?:\s+me)?\s+(?:the\s+|a\s+)?(?:graph|plot|curve|shape)(?:\s+(?:summary|shape))?$/.exec(
       s,
     );
   if (graphSummary || graphPhrase) {
@@ -220,7 +221,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
       label: commandLabel({ kind: "plot" }),
     };
   }
-  if (/^(?:what\s+does\s+the\s+(?:graph|plot|curve)\s+look\s+like|graph\s+shape|plot\s+shape)$/.test(s)) {
+  if (/^(?:what\s+does\s+the\s+(?:graph|plot|curve)\s+look\s+like|what\s+is\s+the\s+shape|graph\s+shape|plot\s+shape)$/.test(s)) {
     return {
       status: "command",
       command: { kind: "plot" },
@@ -232,6 +233,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
 
   // Read: whole equation vs selected part.
   if (
+    /^(?:read|speak|say)(?:\s+me)?\s+(?:the\s+)?(?:it\s+all|all\s+of\s+it|whole\s+thing|entire\s+thing|thing)(?:\s+(?:out\s+loud|aloud))?$/.test(s) ||
     /^(?:read|speak|say)(?:\s+me)?\s+(?:the\s+)?(?:whole\s+|entire\s+|full\s+|all\s+)?(?:equation|document|expression|formula|everything|all)(?:\s+out)?(?:\s+loud)?$/.test(
       s,
     )
@@ -243,7 +245,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
     };
   }
   if (
-    /^(?:read|speak|say)(?:\s+me)?\s+(?:just\s+)?(?:the\s+)?(?:selected\s+part|selected|selection|this\s+part|that\s+part|the\s+part|current\s+part|focused\s+part|the\s+focused\s+part|this\s+term|the\s+term|this\s+node|the\s+node|this|that|it)$/.test(
+    /^(?:read|speak|say)(?:\s+me)?\s+(?:just\s+)?(?:the\s+)?(?:selected\s+part|selected|selection|this\s+part|that\s+part|the\s+part|current\s+part|focused\s+part|the\s+focused\s+part|this\s+term|the\s+term|this\s+node|the\s+node|current\s+node|the\s+current\s+node|focused\s+node|the\s+focused\s+node|focused\s+element|this\s+element|the\s+element|the\s+current\s+element|this|that|it)(?:\s+(?:out\s+loud|aloud))?$/.test(
       s,
     )
   ) {
@@ -253,7 +255,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
       label: commandLabel({ kind: "read", scope: "part" }),
     };
   }
-  if (/^(?:read|speak|say)(?:\s+me)?$/.test(s)) {
+  if (/^(?:read|speak|say)(?:\s+me)?(?:\s+(?:out\s+loud|aloud))?$/.test(s)) {
     const command: VoiceCommand = { kind: "read", scope: "equation" };
     return {
       status: "confirm",
@@ -268,7 +270,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
   if (
     /^explain(?:\s+to\s+me)?\s+(?:the\s+|this\s+|that\s+)?(?:graph|plot|curve|shape)$/.test(s) ||
     /^why(?:\s+(?:is\s+that|so))?$/.test(s) ||
-    /^(?:why\s+does\s+the\s+(?:graph|plot|curve)\s+look\s+like\s+that|what\s+does\s+the\s+(?:graph|plot|curve)\s+show)$/.test(
+    /^(?:why\s+does\s+(?:the|this|that)\s+(?:graph|plot|curve|shape)\s+look\s+like\s+that|why\s+does\s+it\s+look\s+like\s+that|what\s+does\s+(?:the|this|that)\s+(?:graph|plot|curve)\s+show|explain(?:\s+to\s+me)?\s+why(?:\s+to\s+me)?|how\s+come)$/.test(
       s,
     )
   ) {
@@ -302,7 +304,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
   }
 
   if (
-    /^(?:repeat|repeat\s+(?:that|it|the\s+last\s+(?:announcement|sentence|line))|say\s+(?:that|it)\s+again|read\s+(?:that|it)\s+again|come\s+again|again|what\s+did\s+you\s+say)$/.test(
+    /^(?:repeat|repeat\s+(?:that|it|the\s+last\s+(?:announcement|sentence|line|thing)|the\s+(?:announcement|sentence|line))|say\s+(?:that|it)?\s*again|say\s+again|read\s+(?:that|it)\s+again|come\s+again|again|what\s+did\s+you\s+say(?:\s+again)?|pardon(?:\s+me)?)$/.test(
       s,
     )
   ) {
@@ -314,10 +316,10 @@ export function parseVoiceInput(raw: string): VoiceParse {
   }
 
   if (
-    /^stop(?:\s+(?:audio|playback|speaking|talking|reading|the\s+audio|the\s+playback|the\s+sound|the\s+sweep|the\s+speech|it|that|now))?$/.test(
+    /^stop(?:\s+(?:audio|playback|speaking|talking|reading|speech|the\s+audio|the\s+playback|the\s+sound|the\s+sweep|the\s+speech|the\s+voice|it|that|now))?$/.test(
       s,
     ) ||
-    /^(?:quiet|silence|be\s+quiet|hush)$/.test(s)
+    /^(?:quiet|silence|be\s+quiet|hush|shut\s+up|pause|pause\s+(?:audio|speech|playback|sound|voice|speaking|reading|talking|the\s+audio|the\s+speech|the\s+playback|the\s+sound|the\s+voice)|cancel|cancel\s+(?:that|this|it))$/.test(s)
   ) {
     return {
       status: "command",
@@ -327,7 +329,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
   }
 
   if (
-    /^(?:help|help\s+me|show\s+help|open\s+help|what\s+can\s+i\s+(?:say|do)|what\s+commands(?:\s+are\s+there)?|commands|list\s+commands|how\s+do\s+i\s+use\s+this)$/.test(
+    /^(?:help|help\s+me|show\s+help|open\s+help|what\s+can\s+i\s+(?:say|do)(?:\s+here)?|what\s+commands(?:\s+are\s+there)?|commands|list\s+(?:the\s+)?commands|show\s+(?:me\s+)?(?:the\s+)?commands?|voice\s+help|how\s+do\s+i\s+use\s+this(?:\s+app)?)$/.test(
       s,
     )
   ) {
@@ -339,7 +341,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
   }
 
   if (
-    /^undo(?:\s+(?:that|this|it|the\s+last\s+(?:edit|change|action)|last\s+edit|last\s+change|my\s+last\s+edit))?$/.test(
+    /^(?:(?:oops|sorry|wait|no)\s+)?undo(?:\s+(?:that|this|it|the\s+last\s+(?:edit|change|action|thing|one)|last\s+edit|last\s+change|my\s+last\s+edit))?$/.test(
       s,
     ) ||
     /^(?:take\s+(?:that|it)\s+back|revert(?:\s+that|\s+this)?)$/.test(s)
