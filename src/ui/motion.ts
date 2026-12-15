@@ -31,8 +31,8 @@ import type { PhysicsStudio } from "../core/physics-studio";
  * - Nothing autoplays. Play is always an explicit act, so reduced-motion
  *   learners meet a still frame 0 and choose what happens next.
  * - No backend, no model call, no idle loop: requestAnimationFrame runs
- *   only while playing, and stops on pause, on a hidden panel, and on
- *   document hidden.
+ *   only while playing, and stops on pause, on a hidden panel, on
+ *   document hidden, and when the stage scrolls out of the viewport.
  */
 
 export const MOTION_LIMITS = {
@@ -317,6 +317,10 @@ export function createMotionStage(opts: {
   let playing = false;
   let reducedMotion = false;
   let visible = true;
+  // Pass 324: viewport presence, separate from the panel-hidden `visible`
+  // flag above. Both pause playback; neither ever resumes it by itself.
+  let inViewport = true;
+  let viewportObserver: IntersectionObserver | null = null;
   let scrubHeld = false;
   let rafId: number | null = null;
   let lastTs = 0;
@@ -347,6 +351,12 @@ export function createMotionStage(opts: {
   function tick(ts: number): void {
     rafId = null;
     if (destroyed || !playing) return;
+    if (!inViewport) {
+      // Scrolled out of view since Play: stop rather than burn frames on an
+      // unseen canvas. The learner presses Play again to resume.
+      stopPlayback();
+      return;
+    }
     const delta = lastTs > 0 ? ts - lastTs : 0;
     lastTs = ts;
     advance(delta);
@@ -703,6 +713,26 @@ export function createMotionStage(opts: {
     document.addEventListener("visibilitychange", onVisibility);
   }
 
+  // Pass 324: the stage can leave the viewport by scrolling while its panel
+  // stays visible and the document stays unhidden — the globe (#earth) and
+  // the molecule viewer already pause/defer in exactly that case, but this
+  // stage kept its rAF loop running below the fold. Mirror them: leaving
+  // the viewport pauses (never auto-resumes); returning only re-arms Play.
+  // Guarded like the molecule viewer's observer, so non-DOM harnesses and
+  // very old engines simply keep the panel/document rules above.
+  if (typeof IntersectionObserver !== "undefined") {
+    viewportObserver = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        inViewport = entry.isIntersecting;
+        if (!entry.isIntersecting) {
+          stopPlayback();
+          draw();
+        }
+      }
+    });
+    viewportObserver.observe(stage);
+  }
+
   draw();
 
   return {
@@ -722,6 +752,8 @@ export function createMotionStage(opts: {
     destroy(): void {
       destroyed = true;
       stopPlayback();
+      viewportObserver?.disconnect();
+      viewportObserver = null;
       playEl.removeEventListener("click", onPlayClick as never);
       pauseEl.removeEventListener("click", onPauseClick as never);
       stepEl.removeEventListener("click", onStepClick as never);
