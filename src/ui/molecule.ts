@@ -366,7 +366,12 @@ export function createMoleculeViewer(opts: {
   }
 
   function draw(): void {
-    if (!visible) return;
+    // Off-screen only defers painting. Labels, species/pressed state,
+    // zoom-button disabled state and orientation datasets are the text
+    // alternative to the canvas, so they must stay current even while
+    // the stage is below the fold (observable at 320px: species labels
+    // were stale "No molecule selected" until the stage scrolled in).
+    if (!visible) { syncLabels(); return; }
     // Headless/stub DOMs (unit tests) may have no canvas implementation at
     // all; degrade to labels + datasets instead of throwing at boot, so the
     // prose description of the molecule still appears.
@@ -452,9 +457,18 @@ export function createMoleculeViewer(opts: {
   }
 
   function applySpecies(ref: MoleculeSpeciesRef | null, announce: boolean): void {
+    // main.ts re-selects the cursor species on every chemistry render with
+    // announce:false. That silent re-sync must not spin the learner's
+    // molecule back to its starting pose after a coefficient/tree edit.
+    // An explicit (announced) selection - species button or voice "show" -
+    // still resets to the default view, as before.
+    const current = currentRef();
+    const sameSilentReselect =
+      !announce && ref !== null && current !== null &&
+      ref.nodeId === current.nodeId && ref.formula === current.formula;
     selectedNode = ref?.nodeId ?? null;
     model = ref ? moleculeForFormula(ref.formula) : null;
-    view = { ...DEFAULT_MOLECULE_VIEW, selected: 0 };
+    if (!sameSilentReselect) view = { ...DEFAULT_MOLECULE_VIEW, selected: 0 };
     draw();
     if (announce) {
       opts.onAnnounce(model ? `${ref?.phrase ?? model.display}: ${model.speech}` : ref ? moleculeRefusal(ref.formula) : "No molecule selected.");
@@ -554,8 +568,14 @@ export function createMoleculeViewer(opts: {
     if (view.selected !== before.selected) announceAtom();
     else if (event.key.toLowerCase() === "r" || event.key === "0") opts.onAnnounce(`View reset: ${model.display}, ${model.shape}.`);
     else if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
-      statusEl.dataset.orientation = `zoom ${Math.round(view.zoom * 100)} percent`;
+      // draw() -> syncLabels() already stored the full yaw/pitch/zoom
+      // orientation; do not overwrite it with a zoom-only string here.
       opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`);
+    } else if (event.key.startsWith("Arrow")) {
+      // Keyboard rotation was silent while drag-end and voice rotate()
+      // announced. Use the same phrasing so every orientation move speaks
+      // (BUILD-SPEC: every move announces), including at the pitch clamp.
+      opts.onAnnounce(`Rotated ${model.display}: yaw ${Math.round(view.yawDeg)} degrees, pitch ${Math.round(view.pitchDeg)} degrees, zoom ${Math.round(view.zoom * 100)} percent.`);
     }
   };
   const onZoomIn = () => { if (!model) return; view = { ...view, zoom: clampZoom(view.zoom * 1.2) }; draw(); opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`); };
