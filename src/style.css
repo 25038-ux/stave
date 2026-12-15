@@ -4449,3 +4449,23 @@ html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
    collapsed layout/density are unchanged. Without :has support the hero
    simply stays visible, as before. */
 html:has(#tools-disclosure[open]) .earth-stage { display: none; }
+
+/* Focus paint budget (profiled 2026-12-15; 1280x800, 4x CPU throttle):
+   the resting Math state fell to 11.1 fps (avg 88.3 ms, p95 100.1 ms)
+   while Tools-open, Chemistry and Physics held 60 fps, because those
+   states already park the decorative atlas. Isolation at the same
+   throttle: hiding .earth-stage restored 60 fps, hiding #orb changed
+   nothing (11.1 fps), pausing motion restored 60 fps -- the #earth tick
+   is the cost, the orb is innocent, and every measured interaction
+   (graph scrub 18-20 ms, physics scrub 18-20 ms, physics play 38-39 ms,
+   molecule reset ~31 ms) was already under 100 ms. So while focus is
+   anywhere in the document the aria-hidden atlas stage is display:none:
+   the sky IntersectionObserver on .earth-stage sees a non-intersecting
+   element and pauses its tick during keyboard/voice interaction, and
+   the unfocused resting hero returns exactly when focus leaves. The
+   stage holds only the aria-hidden, unfocusable #earth canvas (no
+   focusable descendants), so no focus can be dropped; it is an absolute
+   backdrop, so collapsed density, DOM/tab order, ids, accessible names
+   and every control are unchanged; <=52rem already hides it, and
+   reduced-motion behaviour is untouched. */
+body:focus-within .earth-stage { display: none; }
