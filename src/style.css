@@ -4082,14 +4082,15 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
    visible answer where they were working -- the text changed only inside
    a hidden panel. #status now sits in the hero compose slot beside
    #voice-note (same id, class and aria-live in index.html). It is shown
-   as the tutor's answer line only while focus is in the hero compose
-   region, which is where the voice/expression flow happens; at rest and
-   inside Tools it stays display:none exactly as before, so the resting
-   density law (7 buttons, collapsed panel 0, scrollHeight ratio) is
-   unchanged. Empty always hides, so no blank line is reserved. */
+   as the tutor's answer line persistently, so it remains readable after
+   focus moves to Tools or the graph; it no longer vanishes on blur.
+   Empty always hides, so no blank line is reserved at rest. The narrow
+   reclaim appended below offsets the answer's height by trimming the
+   decorative atlas band and expression minimum, keeping the density law
+   (7 buttons, collapsed panel 0, scrollHeight ratio <=1.30) intact. */
 .workspace .compose #status:empty { display: none; }
-.workspace .compose #status:not(:empty) { display: none; }
-.workspace .compose:focus-within #status:not(:empty) {
+/* Persistent: a non-empty tutor answer stays readable after focus leaves the hero. */
+.workspace .compose #status:not(:empty) {
   display: block;
   font-size: 1rem;
   line-height: 1.5;
@@ -4134,3 +4135,23 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   max-height: none;
   overflow-y: auto;
 }
+/* Tutor-answer persistence reclaim (2026-12-15): the persistent #status
+   answer above adds up to ~44px only after a learner asks; the boot line
+   is the same box. On narrow screens the decorative aria-hidden atlas
+   band and the expression minimum give back more than that, so the
+   resting density law still holds at 320x700. Desktop has ample ratio
+   headroom (was 1.00 at 1280x820); only minor hero spacing is tightened. */
+@media(max-width:52rem){
+ #earth{height:clamp(3.75rem,18vw,5rem);margin-top:.25rem}
+ #expression{min-height:3.5rem}
+ .compose{padding-bottom:0}
+ #voice-form{margin-top:.85rem}
+ #subjects{margin-bottom:.75rem}
+}
+@media(min-width:70rem){
+ .workspace .compose #subjects{margin-bottom:.6rem}
+ .workspace #voice-form{margin-top:.6rem}
+}
+@media(forced-colors:active){.workspace .compose #status:not(:empty){color:CanvasText;background:Canvas;border-color:CanvasText}}
+html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff;background:#000000;border-color:#ffffff}
+
