@@ -518,8 +518,10 @@ export function parseVoiceInput(raw: string): VoiceParse {
   // collapsed Tools, so a learner who cannot see Settings had no route to
   // it. Whole-string query only: it opens Settings and reads that same
   // notice aloud; it never enables a field or stores anything.
+  // Natural status questions ("is my voice model connected?", "tell me
+  // about the voice model") map to the same whole-string query.
   if (
-    /^(?:(?:is\s+)?(?:the\s+)?voice\s+model(?:\s+status|\s+connected)?|check\s+(?:the\s+)?voice\s+model(?:\s+status)?|show\s+(?:the\s+)?voice\s+model(?:\s+status)?)$/.test(
+    /^(?:(?:(?:the|my|a)\s+)?voice\s+model(?:\s+(?:status|connected|configured|settings))?|voice\s+status|status\s+of\s+(?:(?:the|my)\s+)?voice\s+model|is\s+(?:(?:the|my|a)\s+)?voice\s+model\s+(?:connected|configured)|are\s+you\s+connected\s+to\s+(?:(?:a|the)\s+)?voice\s+model|is\s+there\s+(?:(?:a|the|any)\s+)?voice\s+model\s+(?:connected|configured)|(?:what\s+is|what's|whats)\s+(?:(?:the|my)\s+)?voice\s+model\s+status|(?:check|show|tell)(?:\s+me)?(?:\s+about)?\s+(?:(?:the|my|a)\s+)?voice\s+model(?:\s+(?:status|settings))?|(?:check|tell\s+me)\s+if\s+(?:(?:the|my)\s+)?voice\s+model\s+is\s+(?:connected|configured)|(?:open|connect)\s+(?:(?:the|a)\s+)?voice\s+model(?:\s+settings)?)$/.test(
       s,
     )
   ) {
