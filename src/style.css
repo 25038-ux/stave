@@ -4434,3 +4434,19 @@ html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
     min-width: 0;
   }
 }
+
+/* Tools-open paint budget (profiled 2026-12-15, 4x CPU throttle, 1280x800):
+   with Tools open, frames averaged 11.8 fps and graph scrub feedback took
+   90-96 ms, while the same scrub at 390/320px (atlas already display:none
+   <=52rem) took 6-14 ms. Hiding .earth-stage at rest restored 60.9 fps,
+   and Chemistry/Physics already hide the aria-hidden atlas stage the same
+   way. So while the Tools sheet is open the decorative atlas stage is
+   display:none: its IntersectionObserver (on .earth-stage) pauses the
+   sky tick instead of painting grounds behind the sheet, and collapsing
+   Tools restores the resting hero exactly. The stage contains only the
+   aria-hidden, unfocusable #earth canvas (no focusable descendants), so
+   no focus can be dropped; the #orb listening feedback inside the speak
+   button, every id, accessible name, DOM/tab order, control and the
+   collapsed layout/density are unchanged. Without :has support the hero
+   simply stays visible, as before. */
+html:has(#tools-disclosure[open]) .earth-stage { display: none; }
