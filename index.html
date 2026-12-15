@@ -684,6 +684,34 @@
               <p class="hint" id="pack-hint"></p>
             </fieldset>
 
+            <fieldset class="voice-model-field">
+              <legend>Voice model</legend>
+              <label for="voice-api-key">Voice model API key (server-side only)</label>
+              <input
+                id="voice-api-key"
+                name="voice-api-key"
+                type="password"
+                placeholder="No API key in the browser"
+                autocomplete="off"
+                disabled
+                aria-describedby="voice-model-status"
+              />
+              <label for="voice-model-id">Optional model name</label>
+              <input
+                id="voice-model-id"
+                name="voice-model-id"
+                type="text"
+                placeholder="Optional model name"
+                autocomplete="off"
+                disabled
+                aria-describedby="voice-model-status"
+              />
+              <p class="hint" id="voice-model-status">
+                Not connected — no voice model is configured. Typed commands and browser speech
+                remain available.
+              </p>
+            </fieldset>
+
             <div class="switch-row">
               <input id="haptics-toggle" type="checkbox" />
               <label for="haptics-toggle">Haptic cues (visible fallback always shown)</label>

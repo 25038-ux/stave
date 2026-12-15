@@ -556,6 +556,7 @@ kbd {
 }
 
 input[type="text"],
+input[type="password"],
 select {
   min-height: 2.6rem;
   padding: 0.4rem 0.65rem;
@@ -571,8 +572,34 @@ select option {
 }
 
 input[type="text"]:focus,
+input[type="password"]:focus,
 select:focus {
   border-color: var(--structure);
+}
+
+/*
+ * Voice model placeholder (pass 309). Both fields are disabled with no
+ * client-side value, storage or network path: they show where a future
+ * server-side configuration would be described, without pretending a
+ * connection exists. Disabled fields are out of the tab order, so the
+ * labels and the plain-text status carry the explanation; the muted
+ * fill and not-allowed cursor reinforce inertness without colour alone
+ * (the status line states "Not connected" in words).
+ */
+.voice-model-field label {
+  display: block;
+  margin: 0.45rem 0 0.3rem;
+  font-size: var(--text-base);
+  color: var(--ink-dim);
+}
+
+.voice-model-field input {
+  width: 100%;
+}
+
+.voice-model-field input:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .button {
