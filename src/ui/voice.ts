@@ -100,7 +100,11 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
     const parsed=parseVoiceInput(field.value);
     if(parsed.status==="command"){
       execute(parsed.command);
-      if(!id("voice-form").hidden)field.focus({preventScroll:true});
+      // Pass 341: a command that dealt with focus itself (the molecule
+      // actions reveal and focus the 3D canvas) keeps it; the field is only
+      // refocused when it still has focus, so it stays the entry point for
+      // every command that does not move focus.
+      if(!id("voice-form").hidden && document.activeElement===field)field.focus({preventScroll:true});
       return;
     }
     if(parsed.status==="confirm"){
@@ -108,7 +112,7 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
       // If this exact preview is already on screen, Enter is the confirmation.
       if(canExecutePreviewed(parsed,field.value,previewed)){
         execute(parsed.command);
-        if(!id("voice-form").hidden)field.focus({preventScroll:true});
+        if(!id("voice-form").hidden && document.activeElement===field)field.focus({preventScroll:true});
       }else{
         preview();
         field.focus();

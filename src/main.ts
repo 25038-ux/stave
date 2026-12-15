@@ -4160,6 +4160,25 @@ function bootStudentWindow(): void {
   }
   toolsDisclosure.bind();
   render();
+  /**
+   * Pass 341: a successful molecule command must be VISIBLE. Measured live
+   * before this helper: from the Math subject, "rotate the molecule" spun a
+   * canvas inside the hidden #chem-studio (pack !== "chem") and "show a
+   * water molecule" loaded the reaction but left focus on #voice-text with
+   * the canvas ~1400px below the fold — the rotation changed nothing the
+   * learner could see. The studio is hidden by pack (sync sets
+   * `chemStudio.hidden = pack !== "chem"`), not by the Tools disclosure, so
+   * revealing it means loading the chemistry example when another pack is
+   * active, then scroll + focus the canvas — the same reveal-then-focus the
+   * [data-go] jump uses. Refusals never call this: focus stays put.
+   */
+  function revealMolecule(): void {
+    if (state.pack !== "chem") loadChemistryExample();
+    const canvas = el<HTMLCanvasElement>("molecule-canvas");
+    canvas.scrollIntoView({ block: "start" });
+    canvas.focus({ preventScroll: true });
+  }
+
   function runVoiceCommand(command: VoiceCommand): void {
     switch (command.kind) {
       case "subject":
@@ -4218,28 +4237,38 @@ function bootStudentWindow(): void {
           status.textContent = text;
           announce(text);
         };
+        let handled = false;
         if (command.action === "show") {
           if (!ensureMolecule()) refuseMolecule("show a molecule");
           else if (command.formula && !moleculeViewer.selectFormula(command.formula)) speciesMissing(command.formula);
+          else handled = true;
         } else if (command.action === "describe") {
           if (!ensureMolecule()) refuseMolecule("describe a molecule");
           else if (command.formula && moleculeViewer.getModel()?.formula !== command.formula && !moleculeViewer.selectFormula(command.formula, { announce: false })) speciesMissing(command.formula);
-          else moleculeViewer.describeCurrent();
+          else if (moleculeViewer.describeCurrent()) handled = true;
         } else if (command.action === "rotate") {
           if (!ensureMolecule() || !moleculeViewer.rotate(command.direction ?? "right")) refuseMolecule("rotate the molecule");
+          else handled = true;
         } else if (command.action === "zoom-in") {
           if (!ensureMolecule() || !moleculeViewer.zoom("in")) refuseMolecule("zoom the molecule");
+          else handled = true;
         } else if (command.action === "zoom-out") {
           if (!ensureMolecule() || !moleculeViewer.zoom("out")) refuseMolecule("zoom the molecule");
+          else handled = true;
         } else if (command.action === "reset") {
           if (!ensureMolecule() || !moleculeViewer.reset()) refuseMolecule("reset the molecule view");
+          else handled = true;
         } else if (command.action === "next-atom") {
           if (!ensureMolecule() || !moleculeViewer.stepAtom(1)) refuseMolecule("inspect the next atom");
+          else handled = true;
         } else if (command.action === "previous-atom") {
           if (!ensureMolecule() || !moleculeViewer.stepAtom(-1)) refuseMolecule("inspect the previous atom");
+          else handled = true;
         } else if (command.action === "selected-atom") {
           if (!ensureMolecule() || !moleculeViewer.describeSelectedAtom()) refuseMolecule("describe the selected atom");
+          else handled = true;
         }
+        if (handled) revealMolecule();
         return;
       }
       case "tools": {
