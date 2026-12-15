@@ -3992,3 +3992,17 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
    panel's reading size, never below the 0.8rem floor. Empty stays hidden,
    so resting density is unchanged. */
 .workspace .compose #voice-note:not(:empty) { font-size: 1rem; line-height: 1.5; }
+
+/* Open-Tools un-trap (2026-12-15 visual pass). At >=70rem the open
+   disclosure was auto-placed into workspace column 2 (458px at 1280px),
+   so its two-column panel crushed the graph to ~100px. When open it now
+   spans the full workspace width below the equation sheet. The
+   .document-tools and .sidebar wrappers stay as panel grid items (no
+   display:contents, so the aside landmark survives) and stack their
+   sections in columns 1 and 2; DOM/tab order is unchanged and the
+   collapsed resting layout is untouched. */
+@media (min-width: 70rem) {
+  .workspace .tools-disclosure[open] { grid-column: 1 / -1; }
+  .workspace .tools-panel > .document-tools { grid-column: 1; grid-row: 3; min-width: 0; }
+  .workspace .tools-panel > .sidebar { grid-column: 2; grid-row: 3; min-width: 0; }
+}
