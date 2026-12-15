@@ -185,7 +185,18 @@ import {
 import type { ChemistrySpecies, MoleculeMapAtom } from "./core/chemistry-studio";
 import { createMoleculeViewer } from "./ui/molecule";
 import { createMotionStage } from "./ui/motion";
-import { formatNumber, physicsStudioFor } from "./core/physics-studio";
+import { formatNumber, PHYSICS_STUDIO, physicsStudioFor } from "./core/physics-studio";
+import { authoredMassQuantities } from "./core/validate";
+import {
+  bindSpokenPhysicsControls,
+  buildPracticeQuestion,
+  checkPracticeAnswer,
+  massValueForNode,
+  parseSpokenPhysicsUtterance,
+  spokenPhysicsExplanation,
+  spokenSecondsRefusal,
+  type SpokenPractice,
+} from "./ui/spoken-physics";
 import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
 import { exportTree } from "./core/export";
@@ -1540,6 +1551,7 @@ function bootStudentWindow(): void {
   const physMessage = el<HTMLElement>("phys-message");
   const physResult = el<HTMLElement>("phys-result");
   const physModeForce = el<HTMLInputElement>("phys-mode-force");
+  const physModeAcceleration = el<HTMLInputElement>("phys-mode-acceleration");
   const physDiagramDesc = document.getElementById("phys-diagram-desc") as unknown as SVGElement;
   const physDiagramArt = document.getElementById("phys-diagram-art") as unknown as SVGGElement;
   let physMode: PhysicsMode = "force";
@@ -1673,7 +1685,7 @@ function bootStudentWindow(): void {
     const model = physicsStudioFor(state.tree, physMode, physInput.value);
     announce(model.ok ? model.summary : model.message);
   });
-  el<HTMLInputElement>("phys-mode-acceleration").addEventListener("change", () => {
+  physModeAcceleration.addEventListener("change", () => {
     physMode = "acceleration";
     renderPhysStudio();
     const model = physicsStudioFor(state.tree, physMode, physInput.value);
@@ -1696,6 +1708,121 @@ function bootStudentWindow(): void {
     event.preventDefault();
     const model = physicsStudioFor(state.tree, physMode, physInput.value);
     announce(model.ok ? model.summary : model.message);
+  });
+
+  // Pass 338: the spoken Ask / Check line above was shipped markup bound to
+  // nothing, so the motion stage could be played, stepped and scrubbed but
+  // never asked a question in words. This binds it to the same solved
+  // studio model the stage animates: an ask may rewrite the document mass
+  // (through the one undoable apply path) and/or set the studio force, then
+  // seeks the stage and explains the analytic state. Every refusal is
+  // validated BEFORE any edit, so "Nothing moved" is always true, and the
+  // single announceVisible at the end is the only voice of a successful ask.
+  const motionPracticeStatus = el<HTMLElement>("motion-practice-status");
+  let motionPractice: SpokenPractice | null = null;
+
+  const refuseMotionAsk = (message: string): void => {
+    motionPracticeStatus.textContent = message;
+    announceVisible(message);
+  };
+
+  bindSpokenPhysicsControls({
+    askInput: el<HTMLInputElement>("motion-ask-input") as never,
+    askButton: el<HTMLButtonElement>("motion-ask-button") as never,
+    answerInput: el<HTMLInputElement>("motion-answer-input") as never,
+    checkButton: el<HTMLButtonElement>("motion-answer-button") as never,
+    onAsk: (text) => {
+      const request = parseSpokenPhysicsUtterance(text);
+      if (!request) {
+        refuseMotionAsk(
+          "I could not hear a mass, force or time in that. Try \u201Cpush two kilograms with six newtons for two seconds\u201D or \u201Chow far after 2 seconds?\u201D Nothing moved.",
+        );
+        return;
+      }
+      if (request.seconds !== null) {
+        const refusal = spokenSecondsRefusal(request.seconds);
+        if (refusal) {
+          refuseMotionAsk(refusal);
+          return;
+        }
+      }
+      let massNodeId: string | null = null;
+      let massCurrentValue = "";
+      if (request.mass !== null) {
+        if (!Number.isFinite(request.mass) || request.mass <= 0) {
+          refuseMotionAsk(
+            `A mass of ${formatNumber(request.mass)} kg cannot be pushed: mass must be greater than zero. Nothing moved.`,
+          );
+          return;
+        }
+        const first = authoredMassQuantities(state.tree)[0];
+        if (!first) {
+          refuseMotionAsk(
+            "This document states no mass to change. Add a number followed by kg, for example 2 kg, then ask again. Nothing moved.",
+          );
+          return;
+        }
+        massNodeId = first.nodeId;
+        massCurrentValue = findNode(state.tree, first.nodeId)?.value ?? "";
+      }
+      if (
+        request.force !== null &&
+        (!Number.isFinite(request.force) || Math.abs(request.force) > PHYSICS_STUDIO.maxMagnitude)
+      ) {
+        refuseMotionAsk(
+          `A force of ${formatNumber(request.force)} N is outside what this studio accepts (up to ${formatNumber(PHYSICS_STUDIO.maxMagnitude)} N). Nothing moved.`,
+        );
+        return;
+      }
+      if (massNodeId !== null && request.mass !== null) {
+        apply({
+          type: "set-value",
+          nodeId: massNodeId,
+          value: massValueForNode(massCurrentValue, request.mass),
+        });
+      }
+      if (request.force !== null) {
+        physMode = "acceleration";
+        physModeForce.checked = false;
+        physModeAcceleration.checked = true;
+        physInput.value = String(request.force);
+      }
+      renderPhysStudio();
+      const params = motionStage.snapshot().params;
+      if (!params) {
+        motionPractice = null;
+        const model = physicsStudioFor(state.tree, physMode, physInput.value);
+        refuseMotionAsk(
+          model.ok
+            ? "The motion stage has no solved model yet, so nothing moved. Solve the studio above first."
+            : model.message,
+        );
+        return;
+      }
+      const seconds = request.seconds ?? motionStage.snapshot().t;
+      const snap = motionStage.seekSilent(seconds);
+      if (!snap.params) {
+        motionPractice = null;
+        refuseMotionAsk("The motion stage has no solved model yet, so nothing moved.");
+        return;
+      }
+      const practice = buildPracticeQuestion(snap.params, snap.t);
+      motionPractice = practice;
+      motionPracticeStatus.textContent = practice.prompt;
+      announceVisible(`${spokenPhysicsExplanation(snap.params, snap)} ${practice.prompt}`);
+    },
+    onCheck: (text) => {
+      if (!motionPractice) {
+        const message =
+          "Ask a motion question first, then check your answer. I have not marked anything wrong.";
+        motionPracticeStatus.textContent = message;
+        announceVisible(message);
+        return;
+      }
+      const check = checkPracticeAnswer(text, motionPractice.expectedDisplacement);
+      motionPracticeStatus.textContent = check.message;
+      announceVisible(check.message);
+    },
   });
 
   function render(): void {
