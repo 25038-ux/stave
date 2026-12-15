@@ -264,6 +264,13 @@ export type MoleculeSpeciesRef = { nodeId: string; formula: string; label: strin
 export type MoleculeViewer = {
   setSpeciesList(list: readonly MoleculeSpeciesRef[]): void;
   selectNode(nodeId: string, opts?: { announce?: boolean }): boolean;
+  selectFormula(formula: string, opts?: { announce?: boolean }): boolean;
+  rotate(direction: "left" | "right" | "up" | "down"): boolean;
+  zoom(direction: "in" | "out"): boolean;
+  reset(): boolean;
+  stepAtom(delta: 1 | -1): boolean;
+  describeCurrent(formula?: string): boolean;
+  describeSelectedAtom(): boolean;
   getView(): MoleculeView;
   getModel(): MoleculeModel | null;
   getSelectedNodeId(): string | null;
@@ -582,6 +589,61 @@ export function createMoleculeViewer(opts: {
       const ref = list.find((entry) => entry.nodeId === nodeId);
       if (!ref) return false;
       applySpecies(ref, selectOpts?.announce ?? true);
+      return true;
+    },
+    selectFormula(formula, formulaOpts) {
+      const ref = list.find((entry) => entry.formula === formula);
+      if (!ref) return false;
+      applySpecies(ref, formulaOpts?.announce ?? true);
+      return true;
+    },
+    rotate(direction) {
+      if (!model) return false;
+      const key =
+        direction === "left" ? "ArrowLeft"
+        : direction === "up" ? "ArrowUp"
+        : direction === "down" ? "ArrowDown"
+        : "ArrowRight";
+      view = stepMoleculeView(view, key, { fine: false, atomCount: model.atoms.length });
+      draw();
+      opts.onAnnounce(`Rotated ${model.display}: yaw ${Math.round(view.yawDeg)} degrees, pitch ${Math.round(view.pitchDeg)} degrees, zoom ${Math.round(view.zoom * 100)} percent.`);
+      return true;
+    },
+    zoom(direction) {
+      if (!model) return false;
+      view = { ...view, zoom: clampZoom(direction === "in" ? view.zoom * 1.2 : view.zoom / 1.2) };
+      draw();
+      opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`);
+      return true;
+    },
+    reset() {
+      if (!model) return false;
+      view = resetView(view);
+      draw();
+      opts.onAnnounce(`View reset: ${model.display}, ${model.shape}.`);
+      return true;
+    },
+    stepAtom(delta) {
+      if (!model) return false;
+      view = stepMoleculeView(view, delta > 0 ? "]" : "[", { fine: false, atomCount: model.atoms.length });
+      draw();
+      announceAtom();
+      return true;
+    },
+    describeCurrent(formula) {
+      if (!model) return false;
+      if (formula && model.formula !== formula) {
+        const ref = list.find((entry) => entry.formula === formula);
+        if (!ref) return false;
+        applySpecies(ref, false);
+        if (!model) return false;
+      }
+      opts.onAnnounce(`${model.display}: ${model.speech}`);
+      return true;
+    },
+    describeSelectedAtom() {
+      if (!model) return false;
+      announceAtom();
       return true;
     },
     getView: () => ({ ...view }),

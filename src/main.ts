@@ -4070,6 +4070,50 @@ function bootStudentWindow(): void {
       case "undo":
         handleShortcut("undo");
         return;
+      case "molecule": {
+        // Pass 317: spoken/typed control of the Chemistry 3D viewer. Every
+        // phrase first makes sure a molecule is loaded (the chemistry
+        // example is the only document with species), then reuses the
+        // viewer's own actions so voice, buttons and keyboard stay identical.
+        const ensureMolecule = (): boolean => {
+          if (moleculeViewer.getModel()) return true;
+          loadChemistryExample();
+          return moleculeViewer.getModel() !== null;
+        };
+        const refuseMolecule = (verb: string) => {
+          const text = `No molecule is loaded, so I could not ${verb}. Nothing changed.`;
+          status.textContent = text;
+          announce(text);
+        };
+        const speciesMissing = (formula: string) => {
+          const text = `${formula} is not a species in the current reaction, so there is no ${formula} molecule to show. Nothing changed.`;
+          status.textContent = text;
+          announce(text);
+        };
+        if (command.action === "show") {
+          if (!ensureMolecule()) refuseMolecule("show a molecule");
+          else if (command.formula && !moleculeViewer.selectFormula(command.formula)) speciesMissing(command.formula);
+        } else if (command.action === "describe") {
+          if (!ensureMolecule()) refuseMolecule("describe a molecule");
+          else if (command.formula && moleculeViewer.getModel()?.formula !== command.formula && !moleculeViewer.selectFormula(command.formula, { announce: false })) speciesMissing(command.formula);
+          else moleculeViewer.describeCurrent();
+        } else if (command.action === "rotate") {
+          if (!ensureMolecule() || !moleculeViewer.rotate(command.direction ?? "right")) refuseMolecule("rotate the molecule");
+        } else if (command.action === "zoom-in") {
+          if (!ensureMolecule() || !moleculeViewer.zoom("in")) refuseMolecule("zoom the molecule");
+        } else if (command.action === "zoom-out") {
+          if (!ensureMolecule() || !moleculeViewer.zoom("out")) refuseMolecule("zoom the molecule");
+        } else if (command.action === "reset") {
+          if (!ensureMolecule() || !moleculeViewer.reset()) refuseMolecule("reset the molecule view");
+        } else if (command.action === "next-atom") {
+          if (!ensureMolecule() || !moleculeViewer.stepAtom(1)) refuseMolecule("inspect the next atom");
+        } else if (command.action === "previous-atom") {
+          if (!ensureMolecule() || !moleculeViewer.stepAtom(-1)) refuseMolecule("inspect the previous atom");
+        } else if (command.action === "selected-atom") {
+          if (!ensureMolecule() || !moleculeViewer.describeSelectedAtom()) refuseMolecule("describe the selected atom");
+        }
+        return;
+      }
       case "tools": {
         if (toolsDisclosure.isOpen()) {
           toolsDisclosure.close();

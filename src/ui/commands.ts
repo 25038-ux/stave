@@ -11,8 +11,27 @@ import type { StaveTree } from "../core/types";
  */
 export type VoiceSubject = "math" | "chem" | "phys";
 
+export type MoleculeFormulaWord = "H2" | "O2" | "H2O";
+
+export type MoleculeVoiceAction =
+  | "show"
+  | "describe"
+  | "rotate"
+  | "zoom-in"
+  | "zoom-out"
+  | "reset"
+  | "next-atom"
+  | "previous-atom"
+  | "selected-atom";
+
 export type VoiceCommand =
   | { kind: "subject"; subject: VoiceSubject }
+  | {
+      kind: "molecule";
+      action: MoleculeVoiceAction;
+      formula?: MoleculeFormulaWord;
+      direction?: "left" | "right" | "up" | "down";
+    }
   | { kind: "plot"; expression?: { tree: StaveTree; display: string } }
   | { kind: "read"; scope: "equation" | "part" }
   | { kind: "explain"; scope: "graph" | "part" }
@@ -82,6 +101,34 @@ export function commandLabel(command: VoiceCommand): string {
       return "Open help";
     case "undo":
       return "Undo the last edit";
+    case "molecule": {
+      const formulaLabel: Partial<Record<MoleculeFormulaWord, string>> = {
+        H2: "hydrogen (H2)",
+        O2: "oxygen (O2)",
+        H2O: "water (H2O)",
+      };
+      const named = command.formula ? ` ${formulaLabel[command.formula]}` : "";
+      switch (command.action) {
+        case "show":
+          return `Show${named} molecule in 3D`;
+        case "describe":
+          return command.formula ? `Describe${named} molecule` : "Describe the molecule";
+        case "rotate":
+          return command.direction ? `Rotate molecule ${command.direction}` : "Rotate molecule";
+        case "zoom-in":
+          return "Zoom molecule in";
+        case "zoom-out":
+          return "Zoom molecule out";
+        case "reset":
+          return "Reset molecule view";
+        case "next-atom":
+          return "Next molecule atom";
+        case "previous-atom":
+          return "Previous molecule atom";
+        case "selected-atom":
+          return "Describe selected atom";
+      }
+    }
     case "tools":
       return "Toggle the Tools panel";
   }
@@ -145,6 +192,86 @@ function parseSubject(s: string): VoiceSubject | null {
   return subjectOf(bare);
 }
 
+const MOLECULE_FORMULA_WORDS: ReadonlyArray<{ formula: MoleculeFormulaWord; pattern: string }> = [
+  { formula: "H2", pattern: "(?:hydrogen(?:\\s+gas|\\s+molecule)?|h2)" },
+  { formula: "O2", pattern: "(?:oxygen(?:\\s+gas|\\s+molecule)?|o2)" },
+  { formula: "H2O", pattern: "(?:water(?:\\s+molecule)?|h2o)" },
+];
+
+/**
+ * Spoken control for the Chemistry 3D viewer (pass 317). Runs after subject
+ * switching, so generic "water molecule" / "show chemistry" still load the
+ * chemistry example exactly as before; this only claims phrases that name a
+ * species for the viewer ("show hydrogen"), a view action ("rotate
+ * molecule", "zoom in", "reset view"), or atom inspection ("next atom",
+ * "what atom is selected"). Whole-string anchored like every other command,
+ * so a dictated equation is never captured.
+ */
+function parseMolecule(s: string): VoiceParse | null {
+  const molecule = (
+    action: MoleculeVoiceAction,
+    extra: { formula?: MoleculeFormulaWord; direction?: "left" | "right" | "up" | "down" } = {},
+  ): VoiceParse => ({
+    status: "command",
+    command: { kind: "molecule", action, ...extra },
+    label: commandLabel({ kind: "molecule", action, ...extra }),
+  });
+
+  // Atom inspection first: "next atom" must not be read as a view rotation.
+  if (/^(?:what|which)\s+(?:atom\s+is\s+|is\s+)(?:the\s+)?selected(?:\s+atom)?$/.test(s) || /^(?:describe|read|speak|name)\s+(?:the\s+)?selected\s+atom$/.test(s) || /^selected\s+atom$/.test(s)) {
+    return molecule("selected-atom");
+  }
+  if (/^(?:next|following)\s+(?:molecule\s+)?atom$/.test(s) || /^(?:show|inspect|describe|go\s+to|move\s+to)\s+(?:the\s+)?(?:next|following)\s+(?:molecule\s+)?atom$/.test(s)) {
+    return molecule("next-atom");
+  }
+  if (/^(?:previous|last)\s+(?:molecule\s+)?atom$/.test(s) || /^(?:show|inspect|describe|go\s+to|move\s+to)\s+(?:the\s+)?(?:previous|last)\s+(?:molecule\s+)?atom$/.test(s)) {
+    return molecule("previous-atom");
+  }
+
+  // Reset the view (not the document).
+  if (/^(?:reset|restore|recenter|centre|center)(?:\s+the)?\s+(?:molecule(?:\s+view)?|3d(?:\s+(?:view|molecule|model))?|view|orientation|model)?$/.test(s)) {
+    return molecule("reset");
+  }
+
+  // Zoom.
+  if (/^(?:zoom|magnify)\s+(?:the\s+)?(?:molecule\s+|model\s+|view\s+)?in$/.test(s) || /^make\s+(?:the\s+)?(?:molecule|model)\s+(?:bigger|larger)$/.test(s)) {
+    return molecule("zoom-in");
+  }
+  if (/^(?:zoom|shrink)\s+(?:the\s+)?(?:molecule\s+|model\s+|view\s+)?out$/.test(s) || /^make\s+(?:the\s+)?(?:molecule|model)\s+(?:smaller|tinier)$/.test(s)) {
+    return molecule("zoom-out");
+  }
+
+  // Rotation, with an optional direction; a bare "rotate molecule" turns
+  // right by the viewer's spoken step.
+  const rotateRe = /^(?:rotate|turn|spin|tilt)(?:\s+(?:the\s+)?(?:molecule|model|3d\s+molecule|it))?(?:\s+(left|right|up|down))?$/;
+  const rotateDirRe = /^(?:rotate|turn|spin|tilt)\s+(left|right|up|down)(?:\s+(?:the\s+)?(?:molecule|model|view))?$/;
+  const rotateMatch = rotateDirRe.exec(s) ?? rotateRe.exec(s);
+  if (rotateMatch && /^(?:rotate|turn|spin|tilt)\b/.test(s)) {
+    const direction = (rotateMatch[1] as "left" | "right" | "up" | "down" | undefined) ?? "right";
+    return molecule("rotate", { direction });
+  }
+
+  // A named species for the viewer, or a description of the current one.
+  for (const { formula, pattern } of MOLECULE_FORMULA_WORDS) {
+    const describeRe = new RegExp(`^(?:describe|explain|tell me about)(?:\\s+me)?\\s+(?:the\\s+|a\\s+)?(?:3d\\s+)?${pattern}(?:\\s+(?:in\\s+)?3d|\\s+model)?$`);
+    if (describeRe.test(s)) return molecule("describe", { formula });
+    const showRe = new RegExp(`^(?:show|display|load|open|select|look at)(?:\\s+me)?\\s+(?:the\\s+|a\\s+)?(?:3d\\s+)?${pattern}(?:\\s+(?:in\\s+)?3d|\\s+model)?$`);
+    if (showRe.test(s)) return molecule("show", { formula });
+  }
+  if (/^(?:describe|explain|tell me about|read|say)(?:\s+me)?\s+(?:the\s+)?(?:current\s+)?(?:3d\s+)?(?:molecule|model)$/.test(s) || /^what\s+(?:molecule|model)(?:\s+is\s+(?:shown|displayed|selected))?$/.test(s)) {
+    return molecule("describe");
+  }
+  // Bare species nouns that subject switching does not claim.
+  if (/^(?:hydrogen|oxygen)(?:\s+(?:gas|molecule))?$/.test(s)) {
+    return molecule("show", { formula: s.startsWith("hydrogen") ? "H2" : "O2" });
+  }
+  if (/^(?:h2|o2|h2o)$/.test(s)) {
+    return molecule("show", { formula: s.toUpperCase() as MoleculeFormulaWord });
+  }
+
+  return null;
+}
+
 function parsePlotExpression(raw: string): VoiceParse | null {
   const cleaned = cleanedForExpression(raw);
   const m =
@@ -206,6 +333,12 @@ export function parseVoiceInput(raw: string): VoiceParse {
       preview: "Which subject: math, chemistry, or physics? Nothing changed.",
     };
   }
+
+  // Molecule viewer control (pass 317): "show hydrogen", "rotate molecule",
+  // "next atom" and friends. Subject switching above keeps first claim on
+  // generic phrases such as "water molecule", so existing routing is intact.
+  const moleculeCommand = parseMolecule(s);
+  if (moleculeCommand) return moleculeCommand;
 
   // Plotting without an expression describes the existing graph. Expression
   // forms ("plot x squared minus four") are tried after exact graph phrases.
@@ -377,6 +510,6 @@ export function parseVoiceInput(raw: string): VoiceParse {
   return {
     status: "unknown",
     message:
-      "I did not catch a command or a quadratic. Try “read equation”, “switch to chemistry”, or “plot x squared minus four”. Nothing changed.",
+      "I did not catch a command or a quadratic. Try “read equation”, “switch to chemistry”, “show hydrogen”, “rotate molecule”, or “plot x squared minus four”. Nothing changed.",
   };
 }
