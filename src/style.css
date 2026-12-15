@@ -4572,3 +4572,54 @@ body:focus-within .earth-stage { display: none; }
 #tools-disclosure:not([open]) .insert-row > .field-row { display: contents; }
 #tools-disclosure:not([open]) .field-row > * { display: none; }
 #tools-disclosure:not([open]) .field-row > #undo-button { display: flex; align-items: center; justify-content: center; width: fit-content; min-height: 2.75rem; margin: 0.35rem 0.75rem 0.5rem auto; }
+
+
+/* Single assistant line (visual pass, 2026-12-15): the voice-entry feedback
+   previously read as separate bordered lines -- a primary note, then a
+   status line mirroring cursor diagnostics (JS-owned "Path:/Sibling" text),
+   with the same path repeated in the footer cursor caption. Recompose that
+   stack as ONE assistant card directly beneath the voice entry: a small
+   "Assistant" label (aria-hidden, decorative only), the existing
+   #voice-note as the single primary polite line (role="status" unchanged,
+   still the one live region in this card), #status as a smaller muted
+   secondary line inside the same card (aria-live="off" unchanged, so no
+   double announcement; its text is JS-owned and preserved verbatim for
+   aria-describedby and sighted read-out commands), and #speech-info as a
+   quiet privacy footnote. The footer #cursor-line becomes a muted caption
+   of the "Reads as" line rather than a second bordered feedback line.
+   DOM order of controls, every id, accessible name and tab order are
+   unchanged (only the non-interactive speech-info note moves below status
+   inside the same card); collapsed Tools density is untouched. */
+.tutor-feedback { width: min(100%, 36rem); }
+.tutor-feedback .assistant-line {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  width: 100%; padding: 0.65rem 0.9rem; border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.tutor-feedback .assistant-label {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; opacity: 0.65;
+}
+.tutor-feedback #voice-note { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.tutor-feedback #voice-note:empty { display: none; }
+.tutor-feedback #status {
+  font-size: 0.75rem; line-height: 1.4; opacity: 0.75; margin: 0;
+}
+.tutor-feedback #status:empty { display: none; }
+.tutor-feedback #speech-info { display: block; margin-top: 0.4rem; font-size: 0.72rem; opacity: 0.6; }
+.equation-footer .cursor-line { font-size: 0.75rem; opacity: 0.7; border: 0; background: none; }
+
+/* Active-interaction paint budget (profiled 2026-12-15, 4x CPU throttle):
+   the unfocused desktop #earth tick averaged ~90 ms/frame at 1280px while
+   every state that parks the stage (focus-within, Tools open, Chemistry/
+   Physics, <=52rem) held ~16.7 ms and scrub/input latency was 11-20 ms.
+   Focus already parks it; additionally park the aria-hidden atlas while
+   the pointer is actively pressing/dragging anywhere in the workspace
+   (slider drags, molecule rotation), and isolate its paint so compositing
+   cannot spill into the compose column. The stage holds only the
+   aria-hidden, unfocusable #earth canvas, so no focus or control can be
+   lost; #orb listening feedback (inside the speak button) is untouched,
+   and the resting hero returns when the press ends. */
+.earth-stage { contain: paint; }
+html:has(.workspace:active) .earth-stage { display: none; }
