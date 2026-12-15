@@ -1,10 +1,33 @@
 import {earth} from "./earth";
 // Orthographic sphere. Project each latitude with a single rotation per frame.
 // Glyph textures are baked once, with no fonts or GPU assets to download.
+export interface HeroRectLike { top:number; bottom:number; left:number; right:number; width:number; height:number }
+/**
+ * Pass 328: the open Tools sheet is a fixed, opaque, viewport-anchored
+ * panel. When its rectangle overlaps the hero canvas the globe/orb are
+ * fully covered, so drawing them is pure waste (measured live: 24 frames
+ * in 1.2s behind the sheet at 1280px and 390px). This replaces the old
+ * reliance on the CSS park rule alone, whose :focus-within guard kept the
+ * sheet rendered (correctly, to never drop focus) but also kept the tick
+ * painting unseen frames. Coverage is geometric, not focus-based: a short
+ * panel on a tall viewport that does not reach the canvas must not freeze
+ * a still-visible globe. Unknown geometry fails covered for an open panel,
+ * since the sheet is opaque by construction.
+ */
+export function toolsOpenCoversHero(open:boolean, panel:HeroRectLike|null|undefined, hero:HeroRectLike|null|undefined):boolean{
+  if(!open) return false;
+  if(!panel || !hero || !panel.width || !hero.width) return true;
+  return panel.bottom>hero.top && panel.top<hero.bottom && panel.right>hero.left && panel.left<hero.right;
+}
 export function sky(level:()=>number, listening:()=>boolean){
   const world=document.querySelector<HTMLCanvasElement>("#earth")!;
   const orb=document.querySelector<HTMLCanvasElement>("#orb")!;
   const button=document.querySelector<HTMLButtonElement>("#motion-toggle")!;
+  const toolsDisclosure=document.querySelector<HTMLDetailsElement>("#tools-disclosure");
+  const toolsPanel=document.querySelector<HTMLElement>("#tools-panel");
+  function coveredByTools():boolean{
+    return toolsOpenCoversHero(toolsDisclosure?.open===true, toolsPanel?.getBoundingClientRect(), world.getBoundingClientRect());
+  }
   const c=world.getContext("2d"),o=orb.getContext("2d");
   if(!c || !o) return;
   const tau=2*Math.PI;
@@ -100,7 +123,7 @@ export function sky(level:()=>number, listening:()=>boolean){
     p.globalAlpha=1;
   }
   function tick(ms:number){
-    if(!visible||document.hidden||paused)return;
+    if(!visible||document.hidden||paused||coveredByTools())return;
     frame=requestAnimationFrame(tick);
     const dt=ms-last;if(dt<1000/(listening()?46:27))return;
     clock+=Math.min(.085,dt/1000);last=ms;
@@ -109,11 +132,20 @@ export function sky(level:()=>number, listening:()=>boolean){
   function sync(){
     cancelAnimationFrame(frame);
     button.textContent=paused?"Resume motion":"Pause motion";
-    if(visible&&!document.hidden){draw(clock);if(!paused)frame=requestAnimationFrame(tick)}
+    if(visible&&!document.hidden&&!coveredByTools()){draw(clock);if(!paused)frame=requestAnimationFrame(tick)}
   }
   button.onclick=()=>{paused=!paused;sync()};
   reduced.onchange=()=>{paused=reduced.matches;sync()};
   document.addEventListener("visibilitychange",sync);
+  // Re-sync when coverage can change: Tools toggled (click, keyboard,
+  // voice, or a shortcut/jump-link reveal), focus moved, or the viewport
+  // resized. sync() redraws exactly once when uncovered and schedules
+  // nothing while covered, so a still-visible globe never freezes and a
+  // covered one never paints. tick() also re-checks live coverage, so a
+  // frame queued just before the sheet opened draws nothing.
+  toolsDisclosure?.addEventListener("toggle",()=>sync());
+  document.addEventListener("focusin",sync);
+  addEventListener("resize",sync);
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync()}).observe(world.parentElement!);
   sync();
 }
