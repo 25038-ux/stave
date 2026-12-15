@@ -4275,3 +4275,28 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
   }
   .tools-disclosure[open] .tools-panel > .sidebar { margin-top: 0.5rem; }
 }
+
+/* Narrow resting-stage compaction (2026-12-15): at 320px the collapsed-Tools
+   document measured 896px in one probe and 915px in the gate (budget 910px at
+   320x700), i.e. borderline against the 1.30 density law. This block only
+   tightens vertical spacing tails on narrow viewports: masthead min-height,
+   #earth height, compose/status/footer padding and margins, editor gap and
+   the Tools toggle padding. No control is removed or shrunk below its
+   existing height (help/subjects/speak/toggle keep >=44px targets), no ID,
+   accessible name, DOM/tab order or shortcut changes, and the open panel
+   rules below 52rem are untouched because they are scoped to [open]. */
+@media (max-width: 30rem) {
+  .masthead { min-height: 3.2rem; padding-block: 0.3rem; }
+  .app { padding-bottom: 1rem; }
+  #editor { gap: 0.5rem; }
+  #earth { height: 2.6rem; margin-top: 0.2rem; }
+  .compose { padding-top: 0.3rem; }
+  #subjects { margin-bottom: 0.4rem; }
+  #voice-form { margin-top: 0.45rem; }
+  #speech-info { margin-top: 0.25rem; }
+  .workspace .compose #status { margin-top: 0.4rem; padding-block: 0.4rem; }
+  .equation-footer { padding-top: 0.5rem; }
+  .tools-disclosure { margin-top: 0.5rem; }
+  .tools-toggle { padding-block: 0.55rem; }
+  .site-footer { padding-block: 0.6rem 0.8rem; }
+}
