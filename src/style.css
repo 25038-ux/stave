@@ -3843,3 +3843,74 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
    Drop the plot glow filter on small screens where scrub/play repaint is slowest. */
 #earth, #orb { will-change: auto; transform: none; }
 @media (max-width: 52rem) { #graph-path { filter: none; } }
+
+/* Narrow Tools (2026-12-15 review): the graph, its scrub slider and ONE
+   full-width playback strip (named points then sound/speech, in DOM order)
+   form one continuous unit before the plot key and hints. Visual order only:
+   the rail/transport wrappers become display:contents at <=40rem so their
+   rows can sit in the panel grid between #graph and .graph-key; tab order,
+   accessible names and every handler are unchanged (scrub stays first).
+   The Lexicon selector becomes a single horizontally scrollable row instead
+   of a compressed multi-column wrap, and its top rule is inset 1rem from
+   both edges so it never runs into the rounded Tools disclosure corner. */
+@media (max-width: 40rem) {
+  #graph-panel { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  #graph-panel > .panel-head { grid-row: 1; }
+  #graph-panel > .physics-graph-note,
+  #graph-panel > .chem-graph-note { grid-row: 2; }
+  #graph-panel > .graph-figure,
+  #graph-panel > .graph-control-rail,
+  #graph-panel .transport-points,
+  #graph-panel .transport-sound { display: contents; }
+  #graph-panel #graph { grid-row: 3; }
+  #graph-panel .scrub-row {
+    grid-row: 4;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    margin: 0.45rem 0 0;
+    padding: 0.3rem 0.55rem 0.4rem;
+  }
+  #graph-panel .scrub-row output { grid-column: auto; }
+  #graph-panel .transport {
+    grid-row: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.5rem;
+    margin-top: 0.5rem;
+  }
+  #graph-panel .transport .group-label { flex: 0 1 auto; margin: 0; }
+  #graph-panel .transport .playback { display: contents; }
+  #graph-panel .transport .button {
+    flex: 1 1 8.5rem;
+    width: auto;
+    min-height: 2.75rem;
+    margin: 0;
+  }
+  #graph-panel .graph-key { grid-row: 6; }
+  #graph-panel #graph-summary { grid-row: 7; }
+  #graph-panel #graph-change { grid-row: 8; }
+  #graph-panel #graph-caption { grid-row: 9; }
+  #graph-panel #graph-pointer-hint { grid-row: 10; }
+  #graph-panel > .graph-tools { grid-row: 11; }
+
+  .tools-panel > * { min-width: 0; }
+  #edit-tools, .palette-block { min-width: 0; }
+  .palette-block { position: relative; border-top: 0; }
+  .palette-block::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 1rem;
+    right: 1rem;
+    border-top: 1px solid var(--hairline);
+  }
+  .tools-panel .palette {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    min-width: 0;
+    padding-bottom: 0.35rem;
+    scrollbar-gutter: stable;
+  }
+  .tools-panel .palette button { flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; }
+}
