@@ -3884,6 +3884,29 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
 .tools-panel { display: grid; gap: 0.75rem; padding: 0 0.75rem 0.75rem; }
 .tools-panel[hidden] { display: none; }
 
+/* Bounded Tools sheet (visual pass, 2026-12-15): opening Tools previously
+   stretched the page by thousands of pixels (7,430px at 320x916), turning
+   the calm voice-first stage into a second wall of panels. The sheet now
+   caps at 70dvh and scrolls internally; the native summary stays above it,
+   tab order and every control are unchanged, and focused targets resolve
+   through reveal-then-focus inside the sheet (scroll-padding/margin). */
+.tools-panel {
+  max-height: 70vh;
+  max-height: min(70dvh, 64rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scroll-padding-top: 0.75rem;
+  background: var(--panel);
+  border-radius: 0 0 0.9rem 0.9rem;
+}
+.tools-panel > * { scroll-margin-top: 0.5rem; }
+.tools-jump-row {
+  background: var(--panel-raised);
+  border-radius: 0.6rem;
+  padding: 0.5rem;
+}
+
 /* Open-Tools layout: graph + edit-tools side by side as in the former workspace grid. */
 .tools-jump-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; grid-column: 1 / -1; }
 .tools-jump-row .nova-nav { display: flex; flex-wrap: wrap; gap: .5rem; }
