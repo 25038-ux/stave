@@ -2503,6 +2503,7 @@ html:not([data-mirror="1"]) #play-button:hover {
     background: Highlight;
     opacity: 0.35;
   }
+  .tools-panel > .tools-jump-row { box-shadow: none; border: 1px solid ButtonText; }
 }
 
 
@@ -4188,6 +4189,37 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
    order follow the same sequence; accessible names and handlers are unchanged, and the collapsed
    resting layout is untouched because the panel is [hidden] at rest.
    On wide screens the graph and editor remain side by side. */
+.workspace .tools-panel > #graph-panel { grid-row: 2; }
+.workspace .tools-panel > #edit-tools { grid-row: 3; }
+.workspace .tools-panel > .document-tools { grid-row: 4; }
+.workspace .tools-panel > .sidebar { grid-row: 5; }
+@media (min-width: 70rem) {
+  .workspace .tools-panel > #graph-panel { grid-column: 1; grid-row: 2; }
+  .workspace .tools-panel > #edit-tools { grid-column: 2; grid-row: 2; }
+  .workspace .tools-panel > .document-tools { grid-column: 1; grid-row: 3; }
+  .workspace .tools-panel > .sidebar { grid-column: 2; grid-row: 3; }
+}
+
+/* Learner-flow open sheet (visual pass, 2026-12-15): the open Tools sheet
+   scrolls several thousand pixels, so its jump row vanished the moment a
+   learner moved past the first panel. The jump row is now sticky at the
+   top of the sheet (visual order only; DOM/tab order, accessible names and
+   handlers unchanged), and the sheet reads as one sequence a tutor would
+   speak: explore the graph, compose the equation, then make/check
+   (export, exact coordinates) and tune/watch (reading preferences,
+   mirror). scroll-padding-top clears the sticky row so a focused target
+   is never hidden beneath it; at rest the panel is [hidden], so resting
+   density (7 buttons, collapsed height 0, ratio <=1.30) is untouched. */
+.tools-panel { scroll-padding-top: 4.25rem; }
+.tools-panel > .tools-jump-row {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--panel-raised, #171426);
+  box-shadow: 0 0.5rem 0.75rem rgba(0, 0, 0, 0.35);
+}
+.tools-panel > .tools-jump-row .button,
+.tools-panel > .tools-jump-row button { min-height: 2.75rem; }
 .workspace .tools-panel > #graph-panel { grid-row: 2; }
 .workspace .tools-panel > #edit-tools { grid-row: 3; }
 .workspace .tools-panel > .document-tools { grid-row: 4; }
