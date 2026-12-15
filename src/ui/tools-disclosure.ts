@@ -18,6 +18,8 @@
  * stubs and no DOM library, mirroring `focus-return.ts`.
  */
 
+import { isTextEntryTarget } from "./keys";
+
 export interface ToolsDetailsLike {
   open: boolean;
   contains?: (node: unknown) => boolean;
@@ -195,6 +197,10 @@ export function createToolsDisclosure(
       ) {
         return false;
       }
+      // Pass 320: a text-entry field inside Tools is promised (main.ts)
+      // "Escape returns to the equation"; closing here first would strand
+      // focus on the toggle and swallow that exit, so defer to main.ts.
+      if (isTextEntryTarget(event.target)) return false;
       event.preventDefault?.();
       event.stopPropagation?.();
       close();

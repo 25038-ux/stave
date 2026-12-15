@@ -321,6 +321,16 @@ export function parseVoiceInput(raw: string): VoiceParse {
     };
   }
 
+  // Pass 320: a show/describe phrase naming a species selects that molecule
+  // ("show a water molecule" -> H2O viewer), instead of the generic subject
+  // switch that unhid Chemistry but left "No molecule selected". Bare/generic
+  // phrases ("water molecule", "make a water molecule", "draw ...") do not
+  // match parseMolecule and still route to the subject below.
+  const moleculePreview = parseMolecule(s);
+  const previewCmd = (moleculePreview && moleculePreview.status === "command" ? moleculePreview.command : {}) as { kind?: string; action?: string; formula?: string };
+  if (moleculePreview && previewCmd.kind === "molecule" && previewCmd.formula && (previewCmd.action === "show" || previewCmd.action === "describe")) {
+    return moleculePreview;
+  }
   // Subject switching first: it is the only command that changes vocabularies.
   const subject = parseSubject(s);
   if (subject) {
@@ -340,7 +350,7 @@ export function parseVoiceInput(raw: string): VoiceParse {
   // Molecule viewer control (pass 317): "show hydrogen", "rotate molecule",
   // "next atom" and friends. Subject switching above keeps first claim on
   // generic phrases such as "water molecule", so existing routing is intact.
-  const moleculeCommand = parseMolecule(s);
+  const moleculeCommand = moleculePreview;
   if (moleculeCommand) return moleculeCommand;
 
   // Plotting without an expression describes the existing graph. Expression
