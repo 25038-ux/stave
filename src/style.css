@@ -4390,3 +4390,14 @@ html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
   .tutor-feedback { max-width: none; }
   .compose .quick-row { margin-top: 0.6rem; }
 }
+
+/* Touch floor for the calm voice-first stage (visual pass, 2026-12-15):
+   measured 2026-12-15 at 320x775/390x844/1280x800 — subject chips 39px tall,
+   Tools jump Graph 34px / Export 35px wide, #quick-stop 30px wide, scrub
+   slider 28px tall. One shared 44px floor restores comfortable targets
+   without touching IDs, accessible names, tab order or the bounded sheet;
+   resting headroom keeps the density ratio <=1.30. */
+#subjects button { min-height: 2.75rem; min-width: 2.75rem; }
+.tools-jump-row button, .nova-nav button { min-width: 2.75rem; min-height: 2.75rem; }
+.scrub-row input[type="range"], .speed-row input[type="range"], .motion-scrub-row input[type="range"] { min-height: 2.75rem; }
+.tools-panel button, .tools-panel input[type="range"] { min-height: 2.75rem; }
