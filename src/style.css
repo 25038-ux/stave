@@ -3814,3 +3814,7 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
     margin-block: 0.25rem;
   }
 }
+
+/* Rest-state density tightening (visual pass): secondary panels remain fully reachable; no controls hidden. */
+.panel{margin-block:12px;padding:20px 22px}
+.site-header{padding-block:14px}
