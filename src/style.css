@@ -3920,11 +3920,23 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   #graph-panel #graph { grid-row: 3; }
   #graph-panel .scrub-row {
     grid-row: 4;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* Stacked track: label and readout share row 1, the slider spans the
+       full row below. The former auto/minmax(0,1fr)/auto row measured the
+       range input at 0px wide at 390px and 320px with Tools open (label
+       115px + output 123px consumed the whole track), leaving a slider
+       that could not be pointed at although it stayed in the tab order. */
+    grid-template-columns: minmax(0, 1fr) auto;
     margin: 0.45rem 0 0;
     padding: 0.3rem 0.55rem 0.4rem;
   }
-  #graph-panel .scrub-row output { grid-column: auto; }
+  #graph-panel .scrub-row label { grid-column: 1; grid-row: 1; }
+  #graph-panel .scrub-row input[type="range"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+  }
+  #graph-panel .scrub-row output { grid-column: 2; grid-row: 1; text-align: right; }
   #graph-panel .transport {
     grid-row: 5;
     display: flex;
@@ -4010,4 +4022,32 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   .workspace .tools-disclosure[open] { grid-column: 1 / -1; }
   .workspace .tools-panel > .document-tools { grid-column: 1; grid-row: 3; min-width: 0; }
   .workspace .tools-panel > .sidebar { grid-column: 2; grid-row: 3; min-width: 0; }
+}
+
+/* Seamless tutor flow (visual pass, 2026-12-15): the app's one feedback
+   line (#status, written by the presenter for why/repeat/stop/undo/read
+   answers and spoken via speech synthesis) lived inside the collapsed
+   Tools panel, so a learner who typed or spoke "why" in the hero saw no
+   visible answer where they were working -- the text changed only inside
+   a hidden panel. #status now sits in the hero compose slot beside
+   #voice-note (same id, class and aria-live in index.html). It is shown
+   as the tutor's answer line only while focus is in the hero compose
+   region, which is where the voice/expression flow happens; at rest and
+   inside Tools it stays display:none exactly as before, so the resting
+   density law (7 buttons, collapsed panel 0, scrollHeight ratio) is
+   unchanged. Empty always hides, so no blank line is reserved. */
+.workspace .compose #status:empty { display: none; }
+.workspace .compose #status:not(:empty) { display: none; }
+.workspace .compose:focus-within #status:not(:empty) {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  color: #ece8ff;
+  background: #171426;
+  border: 1px solid #3a3452;
+  border-left: 3px solid #c6b6ff;
+  border-radius: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  margin: 0.6rem 0.2rem 0;
 }
