@@ -4122,25 +4122,24 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   margin: 0.6rem 0.2rem 0;
 }
 
-/* Open-Tools viewport sheet (visual pass): collapsed resting stage is
-   untouched. When open, the native disclosure anchors to the viewport
-   bottom as one calm sheet; summary stays as its header (Escape/focus
-   return unchanged), panel fills remaining height and scrolls internally
-   once, instead of starting below the fold and double-scrolling. */
+/* Open-Tools in-flow lesson sheet (visual pass, 2026-12-15): collapsed
+   resting stage is untouched. When open, the native disclosure sits in
+   normal flow directly below the live hero (subjects, equation, voice
+   command, tutor #status line, science guide/studios stay visible and
+   reachable); the summary stays as its header (Escape/focus return
+   unchanged) and the panel scrolls internally once, capped at 70dvh.
+   Supersedes the former fixed bottom cover + parked-hero rules, which
+   measured as hiding sheet/chem/guide/#status (height 0) at
+   1280x820, 390x844 and 320x700 the moment Tools opened. */
 .tools-disclosure[open] {
-  position: fixed;
-  left: max(0.75rem, env(safe-area-inset-left));
-  right: max(0.75rem, env(safe-area-inset-right));
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  top: auto;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 1.5rem);
-  margin: 0;
+  position: static;
+  display: block;
+  grid-column: 1 / -1;
+  margin: 0.75rem 0 0;
   background: #11111b;
   border-radius: 0.9rem;
-  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.35);
+  scroll-margin-top: 0.75rem;
 }
 .tools-disclosure[open] .tools-toggle {
   flex: 0 0 auto;
@@ -4157,8 +4156,7 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
      bottom insets plus the summary header; the summary wraps on narrow
      screens, so the bottom-anchored sheet grows upward and stays inside
      the viewport instead of clipping the header. */
-  max-height: calc(100vh - 6rem);
-  max-height: calc(100dvh - 6rem);
+  max-height: min(70dvh, 64rem);
   overflow-y: auto;
 }
 /* Tutor-answer persistence reclaim (2026-12-15): the persistent #status
@@ -4248,7 +4246,8 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
    inside it (for example Tools opened by voice or keyboard mid-edit),
    so focus is never dropped by a display:none subtree. DOM/tab order,
    accessible names and the collapsed resting layout are untouched. */
-.workspace:has(#tools-disclosure[open]):not(:has(.equation-sheet:focus-within)) .equation-sheet { display: none; }
+/* In-flow lesson sheet (visual pass, 2026-12-15): the hero is never parked or hidden when Tools opens;
+   .equation-sheet keeps its normal block/flex styling at every width. */
 
 /* Lesson-first open sheet at narrow widths (visual pass, 2026-12-15).
    Measured before (320px, Tools open): the sticky jump row was 164px tall
