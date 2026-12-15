@@ -1518,6 +1518,12 @@ html[data-reduced-motion="true"] *::after {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  /* In a column flex container `flex: 1 1 22rem` sets the HEIGHT of the prose
+     to 22rem, so the footer reserved 352px of empty space at narrow widths. */
+  .site-footer p {
+    flex: 0 0 auto;
+  }
 }
 
 
@@ -2696,7 +2702,7 @@ html:not([data-mirror="1"]) .workspace .button-accent{background:#cbb9ff;color:#
  .equation-sheet{display:flex;flex-direction:column}
  .compose{order:1;width:100%;padding-top:.65rem;min-height:0}
  .equation-footer{order:2}
- #earth{order:3;position:relative;display:block;width:100%;height:clamp(11.5rem,50vw,16rem);right:auto;margin:.75rem auto 0}
+ #earth{order:3;position:relative;display:block;width:100%;height:clamp(6rem,30vw,8rem);right:auto;margin:.75rem auto 0}
  .equation-sheet .panel-head,.quick-row,#expression{justify-content:center}
  #expression{min-height:5rem}#expression .math-surface{line-height:1.1}
  #voice-form{width:100%;max-width:none;margin-top:1.2rem;padding:.45rem}
