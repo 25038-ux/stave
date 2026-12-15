@@ -4401,3 +4401,36 @@ html:has(#subject-phys[aria-pressed="true"]) .earth-stage { display: none; }
 .tools-jump-row button, .nova-nav button { min-width: 2.75rem; min-height: 2.75rem; }
 .scrub-row input[type="range"], .speed-row input[type="range"], .motion-scrub-row input[type="range"] { min-height: 2.75rem; }
 .tools-panel button, .tools-panel input[type="range"] { min-height: 2.75rem; }
+
+/* Open-sheet learner sequence, final recomposition (visual pass, 2026-12-15).
+   Measured before (Playwright, Tools open): at 320px the jump cluster wrapped
+   to 3 rows / 161px tall (110px at 390px) against a 4.25rem (68px)
+   scroll-padding-top, so jump targets landed beneath it; at 1280px the scrub
+   slider measured only 133px wide because auto label/output columns squeezed
+   the 1fr track inside the graph panel. In the OPEN sheet only: the jump
+   cluster becomes one horizontally scrollable row (every target still
+   >=2.75rem, DOM/tab order and accessible names unchanged) and its
+   scroll-padding drops to 0.75rem because the row is in flow below 52rem;
+   at >=70rem the scrub label/output columns are capped (14rem / 9rem) so the
+   slider takes the full middle span of the panel. The collapsed resting
+   layout is [hidden]-panel and therefore untouched (density law preserved). */
+@media (max-width: 52rem) {
+  .tools-disclosure[open] .tools-panel { scroll-padding-top: 0.75rem; }
+  .tools-disclosure[open] .tools-panel > .tools-jump-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-gutter: stable;
+    padding: 0.45rem 0.5rem;
+  }
+  .tools-disclosure[open] .tools-panel > .tools-jump-row .nova-nav { flex-wrap: nowrap; }
+  .tools-disclosure[open] .tools-panel > .tools-jump-row button { flex: 0 0 auto; }
+}
+@media (min-width: 70rem) {
+  .tools-disclosure[open] #graph-panel .scrub-row {
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) minmax(0, 9rem);
+  }
+  .tools-disclosure[open] #graph-panel .scrub-row input[type="range"] {
+    width: 100%;
+    min-width: 0;
+  }
+}
