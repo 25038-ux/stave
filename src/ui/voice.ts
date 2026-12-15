@@ -1,5 +1,6 @@
 import { canExecutePreviewed, parseVoiceInput, type VoiceCommand, type VoicePreview } from "./commands";
 import { sky } from "./sky";
+import { toolsDisclosure } from "./tools-disclosure";
 import type { StaveTree } from "../core/types";
 type Recognizer = {
   lang:string;interimResults:boolean;continuous:boolean;start():void;abort():void;
@@ -172,7 +173,7 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
   window.addEventListener("pagehide",stop);
   new MutationObserver(()=>{if(session && id("voice-form").hidden)cancel()}).observe(id("voice-form"),{attributes:true,attributeFilter:["hidden"]});
   for(const b of document.querySelectorAll<HTMLElement>("[data-go]")){
-    b.onclick=()=>{const dest=id(b.dataset.go!);dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})}
+    b.onclick=()=>{const dest=id(b.dataset.go!);toolsDisclosure.revealFor(dest);dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})}
   }
   id("quick-play").onclick=()=>{if(session)cancel();id("play-button").click()};
   id("quick-stop").onclick=()=>id("stop-button").click();

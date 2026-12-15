@@ -1,5 +1,6 @@
 import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
+import { toolsDisclosure } from "./ui/tools-disclosure";
 import type { VoiceCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
@@ -1166,6 +1167,7 @@ function bootStudentWindow(): void {
   }
 
   function showExport(kind: ExportKind): void {
+    toolsDisclosure.revealFor(exportOutput);
     exportKind = kind;
     const { bundle, usedScope } = exportBundle();
     exportOutput.value = bundle[kind];
@@ -1194,6 +1196,7 @@ function bootStudentWindow(): void {
       exportStatus.textContent = `${scopePrefix(exportScope)}${EXPORT_LABEL[exportKind]} copied to the clipboard.`;
       announce(`${scopePrefix(exportScope)}${EXPORT_LABEL[exportKind]} copied to the clipboard.`);
     } catch {
+      toolsDisclosure.revealFor(exportOutput);
       exportOutput.focus();
       exportOutput.select();
       exportStatus.textContent =
@@ -2315,6 +2318,7 @@ function bootStudentWindow(): void {
 
   function focusTable(): void {
     const table = el<HTMLElement>("coordinate-table");
+    toolsDisclosure.revealFor(table);
     table.scrollIntoView({ block: "start" });
     table.focus();
     const rowCount = coordinateBody.children.length;
@@ -2342,6 +2346,7 @@ function bootStudentWindow(): void {
       status.textContent = "Mirror window opened. It is read-only and local to this device.";
       announce("Instructor mirror window opened. It is read-only and local to this device.");
     } else {
+      toolsDisclosure.revealFor(el("mirror-panel"));
       el("mirror-panel").hidden = false;
       el("mirror-show").setAttribute("aria-expanded", "true");
       el("mirror-show").textContent = "Hide preview";
@@ -2361,6 +2366,7 @@ function bootStudentWindow(): void {
     button.setAttribute("aria-expanded", String(opening));
     button.textContent = opening ? "Hide preview" : "Show preview";
     if (opening) {
+      toolsDisclosure.revealFor(panel);
       panel.tabIndex = -1;
       panel.focus();
       announce("Instructor mirror preview shown. It is read-only.");
@@ -2534,6 +2540,7 @@ function bootStudentWindow(): void {
       status.textContent = `Equation surface. ${label}, depth ${state.cursor.depth}.`;
     } else {
       const panel = el<HTMLElement>(destination.id);
+      toolsDisclosure.revealFor(panel);
       panel.focus({ preventScroll: true });
       panel.scrollIntoView({ block: "nearest" });
       status.textContent = `${destination.label}. Tab moves into the panel.`;
@@ -3120,6 +3127,7 @@ function bootStudentWindow(): void {
         // which value, and the two keys that leave the field.
         const selected = findNode(state.tree, state.cursor.nodeId);
         valueInput.value = selected?.value ?? "";
+        toolsDisclosure.revealFor(valueInput);
         valueInput.focus({ preventScroll: true });
         valueInput.select();
         const prompt = valueEditorPrompt(state.tree, state.cursor);
@@ -3128,6 +3136,7 @@ function bootStudentWindow(): void {
         return;
       }
       case "solve-height": {
+        toolsDisclosure.revealFor(heightInput);
         // Q: the inverse of F. The height field sits below the plot and the
         // probe, so reaching it by Tab crosses the whole graph panel.
         heightInput.focus({ preventScroll: true });
@@ -3928,6 +3937,7 @@ function bootStudentWindow(): void {
     namedPointLabel = picked.row ? picked.row.label : null;
     if (picked.index >= 0) scrubIndex = picked.index;
     updateMarker();
+    toolsDisclosure.revealFor(scrub);
     scrub.focus();
     speakCurrentPoint();
   });
@@ -3948,6 +3958,7 @@ function bootStudentWindow(): void {
     });
     scrubIndex = best;
   }
+  toolsDisclosure.bind();
   render();
   function runVoiceCommand(command: VoiceCommand): void {
     switch (command.kind) {
@@ -3987,6 +3998,18 @@ function bootStudentWindow(): void {
       case "undo":
         handleShortcut("undo");
         return;
+      case "tools": {
+        if (toolsDisclosure.isOpen()) {
+          toolsDisclosure.close();
+          status.textContent = "Tools collapsed. Say “tools” to open them again.";
+          announce("Tools collapsed. Say tools to open them again.");
+        } else {
+          toolsDisclosure.open();
+          status.textContent = "Tools expanded. Graph, edit, export, preferences and mirror are available. Tab moves into Tools; Escape closes it.";
+          announce("Tools expanded. Graph, edit, export, preferences and mirror are available.");
+        }
+        return;
+      }
     }
   }
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {

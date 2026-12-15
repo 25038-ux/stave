@@ -19,7 +19,8 @@ export type VoiceCommand =
   | { kind: "repeat" }
   | { kind: "stop" }
   | { kind: "help" }
-  | { kind: "undo" };
+  | { kind: "undo" }
+  | { kind: "tools" };
 
 export type VoiceParse =
   | { status: "command"; command: VoiceCommand; label: string }
@@ -81,6 +82,8 @@ export function commandLabel(command: VoiceCommand): string {
       return "Open help";
     case "undo":
       return "Undo the last edit";
+    case "tools":
+      return "Toggle the Tools panel";
   }
 }
 
@@ -350,6 +353,18 @@ export function parseVoiceInput(raw: string): VoiceParse {
       status: "command",
       command: { kind: "undo" },
       label: commandLabel({ kind: "undo" }),
+    };
+  }
+
+  if (
+    /^(?:tools|toolbox|tool\s+panel|open\s+tools|show\s+tools|toggle\s+tools|expand\s+tools|collapse\s+tools|close\s+tools)$/.test(
+      s,
+    )
+  ) {
+    return {
+      status: "command",
+      command: { kind: "tools" },
+      label: commandLabel({ kind: "tools" }),
     };
   }
 
