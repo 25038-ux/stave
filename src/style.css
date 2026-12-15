@@ -4480,3 +4480,45 @@ body:focus-within .earth-stage { display: none; }
 #speak-equation[data-state="thinking"] #orb{transform:scale(.94);opacity:.65}
 #speak-equation[data-state="speaking"] #orb{transform:scale(calc(1 + var(--orb-level,0)*.08));opacity:1}
 .tools-panel #subjects{margin-top:0}
+
+
+/* Section 10 floating-space stage + orb shapes (visual pass, 2026-12-15).
+   Appended last so it coherently recomposes the resting stage without
+   deleting any earlier contract rule: the dotted-earth depth is centred
+   behind the sheet, the compose column is centred in the stage, the
+   expression/head/feedback/Play row centre with it, and the voice form
+   becomes one centred column — orb first, then the spoken/typed entry,
+   then apply — so the orb floats centre-stage over the earth depth with
+   the voice entry directly beneath it and one assistant line beneath
+   that. DOM order, ids, accessible names, tab order and every control
+   are unchanged (the speak button remains first inside the form).
+   Orb morphs key off the engineer-set #orb[data-state] contract
+   (idle|listening|thinking|speaking, --orb-level 0..1 from mic RMS /
+   playback amplitude) in addition to the existing #speak-equation
+   parent-state rules above, which are kept intact. Morphs use
+   transform and opacity transitions only (the stylesheet contract in
+   C-surface forbids decorative keyframe loops), so shape changes never
+   move layout, focus or the status line and the listening/speaking
+   scale tracks --orb-level directly. State changes step instantly
+   under the existing reduced-motion zero-duration rules (media query
+   and app flag), and #orb remains hidden by the existing
+   forced-colors rules — no new forced-colors block is added. Zero
+   layout height of the collapsed Tools panel and the at-rest button
+   count are untouched: #subjects already lives only inside
+   #tools-panel. */
+.workspace .equation-sheet .earth-stage { left: 50%; right: auto; transform: translateX(-50%); width: min(54%, 44rem); }
+.workspace .compose { align-items: center; margin-inline: auto; text-align: center; }
+.workspace .compose .panel-head { justify-content: center; }
+.workspace .compose #expression { justify-content: center; }
+.workspace .compose #voice-form { flex-direction: column; align-items: center; width: min(100%, 36rem); margin-inline: auto; text-align: center; }
+.workspace .compose .voice-input { width: 100%; }
+.workspace .compose #voice-form #voice-text { text-align: center; }
+.workspace .compose .tutor-feedback { align-items: center; margin-inline: auto; text-align: center; }
+.workspace .compose .quick-row { justify-content: center; }
+.workspace .equation-footer { justify-content: center; margin-inline: auto; text-align: center; }
+.workspace .equation-footer .cursor-line { text-align: center; }
+#orb { transition: transform .45s ease, opacity .45s ease; }
+#orb[data-state="idle"] { transform: scale(1); opacity: .85; }
+#orb[data-state="listening"] { transform: scale(calc(1 + var(--orb-level, 0) * .12)); opacity: 1; }
+#orb[data-state="thinking"] { transform: scale(.94) rotate(12deg); opacity: .65; }
+#orb[data-state="speaking"] { transform: scale(calc(1 + var(--orb-level, 0) * .08)); opacity: 1; }
