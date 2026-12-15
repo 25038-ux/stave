@@ -157,6 +157,28 @@ describe("pass295 wiring in the built shell", () => {
     expect(main).toContain("speciesPhrase(entry)");
   });
 
+  test("pass337: the viewer is reachable from the top of the studio via the data-go jump", () => {
+    // The canvas sits below the species table; without this control a learner
+    // who just pressed Chemistry lands on the equation (focus moved there with
+    // preventScroll) and never learns the 3D viewer exists.
+    const studio = html.indexOf('id="chem-studio"');
+    const jump = html.indexOf('id="molecule-jump"');
+    const stage = html.indexOf('id="molecule-stage"');
+    expect(jump).toBeGreaterThan(studio);
+    expect(jump).toBeLessThan(stage);
+    expect(html).toContain('data-go="molecule-canvas"');
+    expect(html).toContain(">Open 3D molecule</button>");
+    expect(html).toContain('id="molecule-jump-note"');
+    // The existing [data-go] handler reveals the Tools panel if needed, then
+    // focuses and scrolls the target into view (src/ui/voice.ts setupVoice).
+    const voice = readFileSync(new URL("../src/ui/voice.ts", import.meta.url), "utf8");
+    expect(voice).toContain('querySelectorAll<HTMLElement>("[data-go]")');
+    expect(voice).toContain("toolsDisclosure.revealFor(dest)");
+    expect(voice).toContain("dest.scrollIntoView");
+    expect(css).toMatch(/\.molecule-jump-button\{[^}]*min-height:2\.2rem/);
+    expect(css).toMatch(/\.molecule-jump-button:focus-visible/);
+  });
+
   test("canvas has touch-action none (pinch/drag owned by the viewer) and a visible focus ring", () => {
     expect(css).toContain(".molecule-canvas");
     expect(css).toMatch(/\.molecule-canvas\{[^}]*touch-action:none/);
