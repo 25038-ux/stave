@@ -697,7 +697,17 @@ export function createMotionStage(opts: {
     }
   };
   const onVisibility = (): void => {
-    if (typeof document !== "undefined" && document.hidden) stopPlayback();
+    // Pass 344: stopPlayback alone leaves the last drawn frame on screen, so
+    // the Play button stayed disabled and stage/canvas datasets kept
+    // reporting playing=true while t was frozen (measured live: playing
+    // "true" at t=0.75 after the hidden event) — a screen-reader learner
+    // exploring by touch reads a motion that is not moving. Redraw, exactly
+    // as setVisible/setReducedMotion already do on a pause, so datasets,
+    // buttons and the readout all tell the truth. Never auto-resumes.
+    if (typeof document !== "undefined" && document.hidden) {
+      stopPlayback();
+      draw();
+    }
   };
 
   playEl.addEventListener("click", onPlayClick as never);

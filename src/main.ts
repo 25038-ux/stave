@@ -3355,6 +3355,13 @@ function bootStudentWindow(): void {
         valueInput.value = selected?.value ?? "";
         toolsDisclosure.revealFor(valueInput);
         valueInput.focus({ preventScroll: true });
+        // Pass 344: opening Tools grows the page by ~560px, so the field the
+        // shortcut just focused can sit >1000px below the fold (measured:
+        // top 950px at 1280x800, 3054px at 320x700) while its caret blinks
+        // unseen. Reveal-then-focus must end visible, as coordinate-table
+        // already does with scrollIntoView. "nearest" only scrolls when the
+        // field is off-screen, so an already-visible field never jumps.
+        valueInput.scrollIntoView({ block: "nearest" });
         valueInput.select();
         const prompt = valueEditorPrompt(state.tree, state.cursor);
         status.textContent = prompt;
@@ -3366,6 +3373,9 @@ function bootStudentWindow(): void {
         // Q: the inverse of F. The height field sits below the plot and the
         // probe, so reaching it by Tab crosses the whole graph panel.
         heightInput.focus({ preventScroll: true });
+        // Pass 344: same reveal-then-visible rule as F above — measured
+        // focused at top 1897px in an 800px viewport before this scroll.
+        heightInput.scrollIntoView({ block: "nearest" });
         heightInput.select();
         status.textContent = HEIGHT_PROMPT;
         announce(HEIGHT_PROMPT);
