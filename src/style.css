@@ -4300,3 +4300,17 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
   .tools-toggle { padding-block: 0.55rem; }
   .site-footer { padding-block: 0.6rem 0.8rem; }
 }
+
+/* Narrow hero paint pass (profiled 2026-12-15): at 390px and 320px under
+   4x CPU throttling, resting frames measured ~90 ms (11 fps) while the
+   Tools-open parked hero measured 16.7 ms, identifying the decorative
+   atlas paint as the slowest visible interaction. #earth is aria-hidden,
+   is not focusable, and already follows the equation and voice controls
+   on narrow screens; removing its paint below 52rem keeps every control,
+   accessible name, DOM/tab order and the desktop hero intact, and leaves
+   the listening orb (the perceptible feedback for voice input) unchanged.
+   The forced-colors rules above already hide #earth, so this extends an
+   existing pattern rather than inventing a new one. */
+@media (max-width: 52rem) {
+  .workspace #earth { display: none; }
+}
