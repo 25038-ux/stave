@@ -4552,3 +4552,19 @@ body:focus-within .earth-stage { display: none; }
   #speak-equation[aria-pressed="true"] { box-shadow: 0 0 0 2px #c4a9ff; }
   #speak-equation[aria-pressed="true"] #orb { transform: scale(1.08); opacity: 1; }
 }
+
+/* Resting Undo beside Tools: DOM order stays kind-select < remove < undo < redo
+   (review-25/38 pins), so no markup move. When Tools is closed the panel is
+   display:contents (no box, height 0) and every branch is hidden except the
+   path to #undo-button, which renders at rest just below the Tools toggle.
+   When open, panel.hidden=false and none of these rules apply. The pinned
+   .tools-panel[hidden]{display:none} rule above is left intact. */
+#tools-disclosure:not([open]) > .tools-panel[hidden] { display: contents; }
+#tools-disclosure:not([open]) .tools-panel > * { display: none; }
+#tools-disclosure:not([open]) .tools-panel > #edit-tools { display: contents; }
+#tools-disclosure:not([open]) #edit-tools > * { display: none; }
+#tools-disclosure:not([open]) #edit-tools > .insert-row { display: contents; }
+#tools-disclosure:not([open]) .insert-row > * { display: none; }
+#tools-disclosure:not([open]) .insert-row > .field-row { display: contents; }
+#tools-disclosure:not([open]) .field-row > * { display: none; }
+#tools-disclosure:not([open]) .field-row > #undo-button { display: block; justify-self: end; margin: 0.35rem 0 0.5rem; }
