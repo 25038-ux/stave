@@ -278,6 +278,8 @@ export type MotionStage = {
   step(deltaSeconds?: number): void;
   reset(): void;
   seek(seconds: number): void;
+  /** Seeks without announcing, so the caller can speak one fuller explanation instead of two fragments. */
+  seekSilent(seconds: number): MotionSnapshot;
   /** Advances by measured milliseconds; the rAF driver calls this, tests may too. */
   advance(deltaMs: number): MotionSnapshot;
   snapshot(): MotionSnapshot;
@@ -588,6 +590,14 @@ export function createMotionStage(opts: {
     announcePaused("Time set.");
   }
 
+  function seekSilent(seconds: number): MotionSnapshot {
+    if (!params || destroyed) return snapshot();
+    stopPlayback();
+    t = clampMotionTime(seconds, duration);
+    draw();
+    return snapshot();
+  }
+
   function setSolution(solution: PhysicsStudio | null): void {
     const next = motionParamsFromSolution(solution);
     if (!next) {
@@ -705,6 +715,7 @@ export function createMotionStage(opts: {
     step,
     reset,
     seek,
+    seekSilent,
     advance,
     snapshot,
     draw,

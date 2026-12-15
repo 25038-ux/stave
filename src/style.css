@@ -2899,8 +2899,17 @@ html:has(#subject-algebra[aria-pressed="true"]) #phys-studio{display:none}
 .motion-help{margin:.45rem 0 0;font-size:.72rem;line-height:1.5;color:#8fa8c2}
 .motion-status{margin:0;font-size:.72rem;line-height:1.45;color:#a9c8e0}
 .motion-status:empty{display:none}
+.motion-spoken{margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.35rem .5rem;align-items:center}
+.motion-spoken label{font-size:.78rem;font-weight:600;color:#d7e6f5}
+.motion-spoken input{flex:1 1 12rem;min-width:10rem;min-height:2.2rem;padding:.35rem .5rem;color:#eaf7ff;background:#0b1220;border:1px solid #2b3f5c;border-radius:.5rem}
+.motion-spoken input:focus-visible{outline:2px solid #7fdcff;outline-offset:2px}
+.motion-spoken button{min-height:2.2rem;padding:0 .65rem;font:600 .78rem var(--sans);color:#d7e6f5;background:#182233;border:1px solid #2b3f5c;border-radius:.5rem;cursor:pointer}
+.motion-spoken button:focus-visible{outline:2px solid #7fdcff;outline-offset:2px}
+.motion-practice-status{flex-basis:100%;margin:.2rem 0 0;font-size:.78rem;line-height:1.5;color:#a9c8e0}
+.motion-practice-status:empty{display:none}
+@media(max-width:30rem){.motion-spoken button{min-height:2.75rem}.motion-spoken input{min-height:2.75rem}}
 @media(max-width:30rem){.motion-controls button{min-height:2.75rem}}
-@media(forced-colors:active){#phys-studio{border-color:CanvasText}.phys-block{stroke:CanvasText}.phys-arrow{stroke:CanvasText}.phys-arrow-head{fill:CanvasText}.phys-ground{stroke:CanvasText}.motion-canvas{border:1px solid CanvasText}.motion-stage{border-color:CanvasText}.motion-controls button{border-color:CanvasText}}
+@media(forced-colors:active){#phys-studio{border-color:CanvasText}.phys-block{stroke:CanvasText}.phys-arrow{stroke:CanvasText}.phys-arrow-head{fill:CanvasText}.phys-ground{stroke:CanvasText}.motion-canvas{border:1px solid CanvasText}.motion-stage{border-color:CanvasText}.motion-controls button{border-color:CanvasText}.motion-spoken button{border-color:CanvasText}.motion-spoken input{border-color:CanvasText}}
 @media(max-width:30rem){.phys-input-row label{flex-basis:100%}#phys-input{width:7rem}}
 .compose [hidden]{display:none!important}
 @media(max-width:52rem){#subjects{align-self:center}}

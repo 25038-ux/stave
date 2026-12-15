@@ -222,6 +222,15 @@
                 </div>
                 <p id="motion-help" class="motion-help">The block starts from rest (x₀ = 0 m, v₀ = 0 m/s) under the force solved above: <kbd>Space</kbd> or <kbd>K</kbd> plays/pauses, <kbd>←</kbd>/<kbd>→</kbd> step 0.1 s (Shift: 1 s), <kbd>R</kbd> resets, <kbd>Home</kbd> goes to t = 0. The position is to scale on the axis; arrows show direction and change, not a force scale. Nothing plays by itself — press Play when you are ready.</p>
                 <p id="motion-status" class="motion-status" aria-live="off"></p>
+                <div class="motion-spoken">
+                  <label for="motion-ask-input">Ask the motion (mass, force or time)</label>
+                  <input id="motion-ask-input" type="text" autocomplete="off" spellcheck="false" placeholder="Try “push two kilograms with six newtons for two seconds” or “how far after 2 seconds?”" aria-describedby="motion-practice-status" />
+                  <button id="motion-ask-button" type="button">Ask</button>
+                  <label for="motion-answer-input">Practice answer (m)</label>
+                  <input id="motion-answer-input" type="text" autocomplete="off" spellcheck="false" placeholder="Displacement in metres" aria-describedby="motion-practice-status" />
+                  <button id="motion-answer-button" type="button">Check</button>
+                  <p id="motion-practice-status" class="motion-practice-status" aria-live="off"></p>
+                </div>
               </section>
             </section>
             <form id="voice-form" autocomplete="off">
