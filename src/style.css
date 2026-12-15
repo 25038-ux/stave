@@ -4469,3 +4469,40 @@ html:has(#tools-disclosure[open]) .earth-stage { display: none; }
    and every control are unchanged; <=52rem already hides it, and
    reduced-motion behaviour is untouched. */
 body:focus-within .earth-stage { display: none; }
+
+/* Open-Tools target floor, measured (visual pass, 2026-12-15, Playwright,
+   Tools open at 320x779 / 390x844 / 1280x800): the earlier
+   ".tools-panel button" floor loses on specificity at desktop widths
+   (.equation-tools .button / .panel-graph .button, 2.15rem) so graph,
+   edit, palette and document-action buttons measured 29-41px tall and
+   palette keys 42px wide; #pack-select measured 42px; switch-row labels
+   (export scope, haptics, reduced motion, contrast) inherit only the
+   24px --target-size floor; register choice labels measured 43px at
+   1280px. Resting, #quick-play measured 43px and #voice-text 29-30px.
+   This block scopes the same 2.75rem (44px) floor to the OPEN sheet with
+   enough specificity to win, plus the two resting controls. Radio and
+   checkbox targets are their labels: the label row becomes the 44px
+   target (native glyphs stay 24px). IDs, accessible names, DOM/tab
+   order, shortcuts and the bounded internal-scroll sheet are unchanged;
+   the closed panel is [hidden], so collapsed density is untouched. */
+.tools-disclosure[open] .tools-panel button { min-height: 2.75rem; min-width: 2.75rem; }
+.tools-disclosure[open] .tools-panel input[type="text"],
+.tools-disclosure[open] .tools-panel input[type="password"],
+.tools-disclosure[open] .tools-panel input[type="range"],
+.tools-disclosure[open] .tools-panel select { min-height: 2.75rem; }
+.tools-disclosure[open] .tools-panel .switch-row { align-items: center; }
+.tools-disclosure[open] .tools-panel .switch-row label { min-height: 2.75rem; display: flex; align-items: center; }
+.tools-disclosure[open] .tools-panel .sidebar .choice-list label { min-height: 2.75rem; }
+#quick-play { min-height: 2.75rem; }
+#voice-form #voice-text { min-height: 2.75rem; }
+
+/* Open-sheet transport/probe targets (measured 1280x800 after the block
+   above): specificity still lost for rail/probe buttons declared at
+   2.55rem/2.35rem/2.2rem — transport .button measured 41px,
+   #piecewise-button 38px, probe submits Evaluate/Find x 35px. This scoped
+   !important (11 precedents in this file) applies only inside the OPEN
+   sheet, so the collapsed resting layout, IDs, accessible names and tab
+   order stay unchanged; the bounded internal-scroll sheet absorbs the
+   few px of growth. */
+.tools-disclosure[open] .tools-panel .playback .button,
+.tools-disclosure[open] .tools-panel .probe-row .button { min-height: 2.75rem !important; min-width: 2.75rem; }
