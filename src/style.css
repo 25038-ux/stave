@@ -4522,3 +4522,33 @@ body:focus-within .earth-stage { display: none; }
 #orb[data-state="listening"] { transform: scale(calc(1 + var(--orb-level, 0) * .12)); opacity: 1; }
 #orb[data-state="thinking"] { transform: scale(.94) rotate(12deg); opacity: .65; }
 #orb[data-state="speaking"] { transform: scale(calc(1 + var(--orb-level, 0) * .08)); opacity: 1; }
+
+/* Listening tick carrier (profiled 2026-12-15, 4x CPU throttle +
+   unthrottled; mobile 390/320): below 52rem .earth-stage is display:none,
+   so the sky.ts IntersectionObserver on .earth-stage reports
+   non-intersecting and the shared sky tick never runs; the visible #orb
+   inside #speak-equation was therefore a frozen canvas on phones (pixel
+   hash unchanged over 600 ms while display:block at ~81 px), leaving the
+   one perceptible listening cue dead where voice-first learners use it.
+   voice.ts sets the real listening signal, aria-pressed="true" on
+   #speak-equation. While that is true -- and only then -- the stage
+   becomes a 1 px opacity:0 absolute carrier: the observer intersects,
+   the tick resumes and redraws the orb at its listening rate, while the
+   aria-hidden earth stays invisible and adds no layout height, so
+   collapsed density is unchanged. The orb also morphs through the
+   existing transform/opacity transition (zero-duration under the
+   reduced-motion rules above, so it steps instantly there), and a
+   persistent ring marks the pressed state even in browsers without
+   :has (where the tick simply stays parked, as before). Scoped to
+   forced-colors:none so forced-colors mode never revives paint: #orb
+   remains display:none in the single existing forced-colors block and
+   no new block is added. Desktop resting hero, ids, accessible names,
+   DOM/tab order and every control are unchanged. */
+@media (max-width: 52rem) and (forced-colors: none) {
+  html:has(#speak-equation[aria-pressed="true"]) .earth-stage {
+    display: block; position: absolute; left: 50%; top: 0;
+    width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none;
+  }
+  #speak-equation[aria-pressed="true"] { box-shadow: 0 0 0 2px #c4a9ff; }
+  #speak-equation[aria-pressed="true"] #orb { transform: scale(1.08); opacity: 1; }
+}
