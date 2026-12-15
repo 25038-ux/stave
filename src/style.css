@@ -2646,6 +2646,7 @@ html:not([data-mirror]) body {background:#050508;color:#f2f2fa}
 #expression:not(:focus-within) .math-surface .m-node[data-selected=true]:first-child {background:transparent}
 .quick-row button {min-height:43px;padding:.3rem 1.07rem;font-size:.875rem;border:1px solid var(--edge-night,#3a384b);border-radius:4rem;color:#e9e8fa;background:#12121a}
 .quick-row #quick-play{background:#d6c8ff;border-color:#d6c8ff;color:#180f2c;font-weight:700}
+.quick-row #quick-show-graph{flex:0 0 auto;background:#171724}
 .quick-row #quick-stop {width:43px;padding:0}
 .quick-row button:hover,#voice-form button:hover{box-shadow:0 0 0 2px #a88cfe}
 #voice-form{display:flex;align-items:center;border-radius:1.45rem;border:1px solid #474057;background:linear-gradient(114deg,#1c1534,#100f1a 60%,#151322);box-shadow:inset 0 1px #ffffff09;gap:.5rem;padding:.45rem .95rem .45rem .5rem;margin:1.85rem 0 0;max-width:36rem}
