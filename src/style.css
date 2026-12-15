@@ -3818,3 +3818,10 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
 /* Rest-state density tightening (visual pass): secondary panels remain fully reachable; no controls hidden. */
 .panel{margin-block:12px;padding:20px 22px}
 .site-header{padding-block:14px}
+
+
+/* Voice-first resting stage: one native Tools disclosure holds secondary panels. */
+.tools-disclosure { margin: 0.75rem 0 0; border: 1px solid currentColor; border-radius: 0.9rem; }
+.tools-toggle { cursor: pointer; padding: 0.85rem 1rem; font-weight: 600; min-height: 44px; }
+.tools-panel { display: grid; gap: 0.75rem; padding: 0 0.75rem 0.75rem; }
+.tools-panel[hidden] { display: none; }
