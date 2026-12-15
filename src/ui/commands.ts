@@ -1,5 +1,6 @@
 import { dictate } from "./dictation";
 import type { StaveTree } from "../core/types";
+import { clampSpeechSpeed, SPEECH_SPEED } from "../core/speech";
 
 /**
  * Shared typed/spoken intent layer for the one voice field.
@@ -40,6 +41,7 @@ export type VoiceCommand =
   | { kind: "help" }
   | { kind: "undo" }
   | { kind: "tools" }
+  | { kind: "speech-speed"; mode: "faster" | "slower" | "normal" | "set" | "query"; value?: number }
   | { kind: "voice-status" };
 
 export type VoiceParse =
@@ -132,8 +134,51 @@ export function commandLabel(command: VoiceCommand): string {
     }
     case "tools":
       return "Toggle the Tools panel";
+    case "speech-speed":
+      switch (command.mode) {
+        case "faster":
+          return "Speak faster";
+        case "slower":
+          return "Speak slower";
+        case "normal":
+          return "Set speech speed to normal";
+        case "set":
+          return `Set speech speed to ${speechSpeedWords(command.value ?? SPEECH_SPEED.default)}`;
+        case "query":
+          return "Check speech speed";
+      }
     case "voice-status":
       return "Check voice model status";
+  }
+}
+
+/** Spoken/written label for one clamped speed multiplier ("normal" at 1x). */
+function speechSpeedWords(value: number): string {
+  const v = clampSpeechSpeed(value);
+  return v === SPEECH_SPEED.default ? "normal" : `${v.toFixed(1)} times`;
+}
+
+/**
+ * Resolve a pace command against the current setting, using the same clamp
+ * and 0.1 step as the Settings slider, so voice, typed input and the slider
+ * can never disagree about the outcome.
+ */
+export function resolveSpeechSpeedCommand(
+  command: Extract<VoiceCommand, { kind: "speech-speed" }>,
+  current: number,
+): number {
+  const cur = clampSpeechSpeed(current);
+  switch (command.mode) {
+    case "faster":
+      return clampSpeechSpeed(cur + SPEECH_SPEED.step);
+    case "slower":
+      return clampSpeechSpeed(cur - SPEECH_SPEED.step);
+    case "normal":
+      return SPEECH_SPEED.default;
+    case "set":
+      return clampSpeechSpeed(command.value);
+    case "query":
+      return cur;
   }
 }
 
@@ -530,6 +575,42 @@ export function parseVoiceInput(raw: string): VoiceParse {
       command: { kind: "voice-status" },
       label: commandLabel({ kind: "voice-status" }),
     };
+  }
+
+  // Pass 339: pace is already adjustable in Settings, but the shared
+  // typed/spoken field could not reach it (live probe: every pace phrasing
+  // fell through to "did not catch" at 1280x800, 390x844 and 320x700). These
+  // whole-string forms reuse the existing speed setting/slider step; they do
+  // not compress sentences or change wording. plainWords turns "1.5" into
+  // "1 5", so absolute values also accept that spaced fractional digit.
+  const paceAbsolute =
+    /^(?:(?:set|change)(?: the)? (?:speech )?speed (?:to|at)|speak (?:at|with)|speech speed(?: (?:to|at))?|speed (?:to|at)) (\d+)(?: (\d+))?(?: times)?$/.exec(s);
+  if (paceAbsolute) {
+    const value = paceAbsolute[2] ? Number(`${paceAbsolute[1]}.${paceAbsolute[2]}`) : Number(paceAbsolute[1]);
+    const command: VoiceCommand = { kind: "speech-speed", mode: "set", value };
+    return { status: "command", command, label: commandLabel(command) };
+  }
+  if (
+    /^(?:faster|speed up|increase (?:the )?(?:speech )?speed|(?:make|let|speak|talk|read|say|go)(?: it| this| that| the speech| the voice)? (?:a (?:little|bit) |much )?faster)$/.test(s)
+  ) {
+    const command: VoiceCommand = { kind: "speech-speed", mode: "faster" };
+    return { status: "command", command, label: commandLabel(command) };
+  }
+  if (
+    /^(?:slower|slow down|slow (?:it|this|that|the speech|the voice)(?: down)?|decrease (?:the )?(?:speech )?speed|(?:make|let|speak|talk|read|say|go)(?: it| this| that| the speech| the voice)? (?:a (?:little|bit) |much )?slower)$/.test(s)
+  ) {
+    const command: VoiceCommand = { kind: "speech-speed", mode: "slower" };
+    return { status: "command", command, label: commandLabel(command) };
+  }
+  if (
+    /^(?:normal speed|reset (?:the )?(?:speech )?speed|(?:set|change)(?: the)? (?:speech )?speed to normal|back to normal(?: speed)?)$/.test(s)
+  ) {
+    const command: VoiceCommand = { kind: "speech-speed", mode: "normal" };
+    return { status: "command", command, label: commandLabel(command) };
+  }
+  if (/^(?:speech speed|current speech speed|what is (?:the )?speech speed)$/.test(s)) {
+    const command: VoiceCommand = { kind: "speech-speed", mode: "query" };
+    return { status: "command", command, label: commandLabel(command) };
   }
 
   // Not a command: fall through to the existing strict whole-quadratic parser.

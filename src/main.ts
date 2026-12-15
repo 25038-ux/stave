@@ -2,6 +2,7 @@ import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
 import { toolsDisclosure } from "./ui/tools-disclosure";
 import type { VoiceCommand } from "./ui/commands";
+import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
 import {
@@ -4250,6 +4251,22 @@ function bootStudentWindow(): void {
           toolsDisclosure.open();
           status.textContent = "Tools expanded. Graph, edit, export, preferences and mirror are available. Tab moves into Tools; Escape closes it.";
           announce("Tools expanded. Graph, edit, export, preferences and mirror are available.");
+        }
+        return;
+      }
+      case "speech-speed": {
+        // Pass 339: reuse the exact settings patch the slider commits, so
+        // the announcement ("Speech speed ..."), slider position and
+        // persisted value stay identical across voice, typing and slider.
+        // At a bound (or on a query) nothing changes and the current value
+        // is read back instead of claiming a change that did not happen.
+        const next = resolveSpeechSpeedCommand(command, state.settings.speechSpeed);
+        if (next === state.settings.speechSpeed) {
+          const text = `Speech speed ${speedLabel(next)}.`;
+          status.textContent = text;
+          announceVisible(text);
+        } else {
+          apply({ type: "settings", patch: { speechSpeed: next } });
         }
         return;
       }

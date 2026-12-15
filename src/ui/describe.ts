@@ -393,6 +393,7 @@ export function helpRows(): HelpRow[] {
     { keys: "Click or tap the curve", action: "Hear the graph sample under the pointer and park the marker on it, then focus the scrub slider so the arrow keys continue one sample from there; a click within half a sample of a root, the vertex or the y intercept names that exact landmark, and pointing stops a running sweep" },
     { keys: "Space (in graph controls)", action: "Play or stop the sweep; arrowing scrubs points" },
     { keys: "Say or type “voice model status”", action: "Hear the Voice model status exactly: Not connected — no voice model is configured, with typed commands and browser speech still available; opens Settings where the key fields stay disabled and empty until server configuration" },
+    { keys: "Say or type “speak faster”, “speak slower”, “normal speed”, or “set speech speed to 1.5”", action: "Step the existing Speech speed setting by 0.1 (or set 0.6 to 1.8 times); “speech speed” alone reads the current value; wording and pitch do not change and no sentence compression is applied" },
   ];
 }
 
