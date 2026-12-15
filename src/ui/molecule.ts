@@ -101,7 +101,7 @@ export function moleculeForFormula(formula: string): MoleculeModel | null {
     return {
       formula: "H2", display: "H₂", commonName: "hydrogen gas", shape: "linear",
       bondAngleDeg: null, atoms, bonds,
-      speech: "Hydrogen gas, H2. Linear molecule: two hydrogen atoms joined by one bond, 0.74 angstroms long, one atom at each end. Use the arrow keys to rotate, plus and minus to zoom, and brackets to inspect each atom.",
+      speech: "Hydrogen gas, H2. Linear molecule: two hydrogen atoms joined by one bond, 0.74 angstroms long, one atom at each end. Use the arrow keys to rotate, plus and minus to zoom, brackets or a tap on an atom to inspect it.",
     };
   }
   if (key === "O2") {
@@ -113,7 +113,7 @@ export function moleculeForFormula(formula: string): MoleculeModel | null {
     return {
       formula: "O2", display: "O₂", commonName: "oxygen gas", shape: "linear",
       bondAngleDeg: null, atoms, bonds,
-      speech: "Oxygen gas, O2. Linear molecule: two oxygen atoms joined by a double bond, 1.21 angstroms long, drawn as two parallel sticks. Use the arrow keys to rotate, plus and minus to zoom, and brackets to inspect each atom.",
+      speech: "Oxygen gas, O2. Linear molecule: two oxygen atoms joined by a double bond, 1.21 angstroms long, drawn as two parallel sticks. Use the arrow keys to rotate, plus and minus to zoom, brackets or a tap on an atom to inspect it.",
     };
   }
   if (key === "H2O") {
@@ -128,7 +128,7 @@ export function moleculeForFormula(formula: string): MoleculeModel | null {
     return {
       formula: "H2O", display: "H₂O", commonName: "water", shape: "bent",
       bondAngleDeg: 104.5, atoms, bonds,
-      speech: "Water, H2O. Bent molecule: one oxygen atom with two hydrogen atoms below it, the H-O-H angle is 104.5 degrees and each O-H bond is 0.958 angstroms. The bend is why water is polar. Use the arrow keys to rotate it, plus and minus to zoom, and brackets to inspect each atom.",
+      speech: "Water, H2O. Bent molecule: one oxygen atom with two hydrogen atoms below it, the H-O-H angle is 104.5 degrees and each O-H bond is 0.958 angstroms. The bend is why water is polar. Use the arrow keys to rotate it, plus and minus to zoom, brackets or a tap on an atom to inspect it.",
     };
   }
   return null;
@@ -259,6 +259,31 @@ export function moleculeAtomSpeech(model: MoleculeModel, view: MoleculeView, pro
   return `Atom ${atomIndex + 1} of ${model.atoms.length}: ${projected.name} (${projected.symbol}), ${facing}${partner.length ? `, ${partner.join(", ")}` : ""}.`;
 }
 
+
+/**
+ * Index (in model order) of the front-most atom whose projected disc, plus a
+ * small touch slop, contains the point - or null for a background tap.
+ * Front-most (greatest depth) wins overlaps, matching what the painter
+ * actually drew on top, so a tap picks the atom the learner can see.
+ */
+export function pickMoleculeAtom(
+  atoms: readonly ProjectedAtom[],
+  x: number,
+  y: number,
+  slopPx = 8,
+): number | null {
+  let bestIndex: number | null = null;
+  let bestDepth = -Infinity;
+  atoms.forEach((atom, index) => {
+    const distance = Math.hypot(atom.x - x, atom.y - y);
+    if (distance <= atom.radius + slopPx && atom.depth > bestDepth) {
+      bestIndex = index;
+      bestDepth = atom.depth;
+    }
+  });
+  return bestIndex;
+}
+
 export type MoleculeSpeciesRef = { nodeId: string; formula: string; label: string; phrase: string };
 
 export type MoleculeViewer = {
@@ -284,6 +309,7 @@ type CanvasLike = {
   addEventListener(type: string, listener: (event: never) => void): void;
   removeEventListener(type: string, listener: (event: never) => void): void;
   setPointerCapture?(id: number): void;
+  getBoundingClientRect?(): { left: number; top: number; width: number; height: number };
   dataset: DOMStringMap;
   tabIndex: number;
 };
@@ -314,8 +340,10 @@ export function createMoleculeViewer(opts: {
   let model: MoleculeModel | null = null;
   let view: MoleculeView = { ...DEFAULT_MOLECULE_VIEW };
   let visible = true;
-  const pointers = new Map<number, { x: number; y: number }>();
+  type PointerGesture = { x: number; y: number; startX: number; startY: number; startView: MoleculeView; travelPx: number; pinched: boolean };
+  const pointers = new Map<number, PointerGesture>();
   let pinchDistance = 0;
+  let wheelZoomTimer: ReturnType<typeof setTimeout> | null = null;
 
   function currentRef(): MoleculeSpeciesRef | null {
     return list.find((entry) => entry.nodeId === selectedNode) ?? null;
@@ -510,13 +538,37 @@ export function createMoleculeViewer(opts: {
     applySpecies(preferred, false);
   }
 
+  // A press that travels no further than this on release is a tap, not a
+  // drag: it should inspect the atom under the finger instead of rotating
+  // by a degree and announcing an unchanged orientation.
+  const TAP_MAX_TRAVEL_PX = 6;
+  function canvasPoint(event: PointerEvent): { x: number; y: number } {
+    const rect = typeof canvas.getBoundingClientRect === "function" ? canvas.getBoundingClientRect() : null;
+    if (rect && rect.width > 0 && rect.height > 0) {
+      return {
+        x: ((event.clientX - rect.left) * (canvas.width || rect.width)) / rect.width,
+        y: ((event.clientY - rect.top) * (canvas.height || rect.height)) / rect.height,
+      };
+    }
+    return { x: event.clientX, y: event.clientY };
+  }
   const onPointerDown = (event: PointerEvent) => {
     // Capture is an enhancement for real touch/mouse drags. Synthetic
     // pointers and some assistive tech/no-active-pointer paths can lack an
     // active capture target; failing here would abort registration of the
     // drag and make rotation disappear entirely.
     try { canvas.setPointerCapture?.(event.pointerId); } catch { /* drag registration continues */ }
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const isSecondPointer = pointers.size > 0;
+    if (isSecondPointer) for (const gesture of pointers.values()) gesture.pinched = true;
+    pointers.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+      startX: event.clientX,
+      startY: event.clientY,
+      startView: { ...view },
+      travelPx: 0,
+      pinched: isSecondPointer,
+    });
     if (pointers.size === 2) {
       const [p, q] = [...pointers.values()];
       pinchDistance = Math.hypot(p!.x - q!.x, p!.y - q!.y);
@@ -525,8 +577,16 @@ export function createMoleculeViewer(opts: {
   const onPointerMove = (event: PointerEvent) => {
     const prev = pointers.get(event.pointerId);
     if (!prev || !model) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const dx = event.clientX - prev.x;
+    const dy = event.clientY - prev.y;
+    prev.x = event.clientX;
+    prev.y = event.clientY;
+    prev.travelPx = Math.max(
+      prev.travelPx,
+      Math.hypot(event.clientX - prev.startX, event.clientY - prev.startY),
+    );
     if (pointers.size === 2 && pinchDistance > 0) {
+      for (const gesture of pointers.values()) gesture.pinched = true;
       const [p, q] = [...pointers.values()];
       const next = Math.hypot(p!.x - q!.x, p!.y - q!.y);
       if (next > 0) view = { ...view, zoom: clampZoom(view.zoom * (next / pinchDistance)) };
@@ -535,8 +595,6 @@ export function createMoleculeViewer(opts: {
       return;
     }
     if (pointers.size !== 1) return;
-    const dx = event.clientX - prev.x;
-    const dy = event.clientY - prev.y;
     view = {
       ...view,
       yawDeg: view.yawDeg + dx * 0.35,
@@ -546,12 +604,39 @@ export function createMoleculeViewer(opts: {
     draw();
   };
   const onPointerEnd = (event: PointerEvent) => {
-    const wasDragging = pointers.has(event.pointerId);
+    const gesture = pointers.get(event.pointerId);
     pointers.delete(event.pointerId);
-    if (pointers.size === 0) pinchDistance = 0;
-    if (wasDragging && model) {
+    const isLastPointer = pointers.size === 0;
+    if (isLastPointer) pinchDistance = 0;
+    // Summary (and any tap pick) only when the whole gesture has finished:
+    // lifting the first of two pinch fingers must not speak twice, and the
+    // remaining finger may still be rotating.
+    if (!gesture || !model || !isLastPointer) return;
+    const isTap = event.type === "pointerup" && !gesture.pinched && gesture.travelPx <= TAP_MAX_TRAVEL_PX;
+    if (isTap) {
+      // Undo the sub-threshold micro-rotation, then inspect the atom under
+      // the tap. A background tap changes nothing and says nothing.
+      view = { ...gesture.startView };
+      const point = canvasPoint(event);
+      const projected = projectMolecule(model, view, canvas.width || 640, canvas.height || 400);
+      const picked = pickMoleculeAtom(projected.atoms, point.x, point.y);
+      if (picked !== null) {
+        view = { ...view, selected: picked };
+        draw();
+        announceAtom();
+      } else {
+        draw();
+      }
+      return;
+    }
+    if (gesture.pinched || gesture.travelPx > TAP_MAX_TRAVEL_PX) {
       // One spoken summary per gesture, not one per pixel of travel.
       opts.onAnnounce(`Rotated ${model.display}: yaw ${Math.round(view.yawDeg)} degrees, pitch ${Math.round(view.pitchDeg)} degrees, zoom ${Math.round(view.zoom * 100)} percent.`);
+    } else {
+      // Cancelled or sub-threshold: restore the start pose silently rather
+      // than announcing an orientation that did not meaningfully change.
+      view = { ...gesture.startView };
+      draw();
     }
   };
   const onWheel = (event: WheelEvent) => {
@@ -559,6 +644,13 @@ export function createMoleculeViewer(opts: {
     event.preventDefault();
     view = { ...view, zoom: clampZoom(view.zoom * Math.exp(-event.deltaY * 0.0012)) };
     draw();
+    // Wheel zoom used to be silent while buttons/keys spoke. Announce once
+    // the stream settles instead of on every wheel tick.
+    if (wheelZoomTimer !== null) clearTimeout(wheelZoomTimer);
+    wheelZoomTimer = setTimeout(() => {
+      wheelZoomTimer = null;
+      if (model) opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`);
+    }, 300);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (!model) return;
@@ -684,6 +776,7 @@ export function createMoleculeViewer(opts: {
       opts.zoomInEl.removeEventListener("click", onZoomIn);
       opts.zoomOutEl.removeEventListener("click", onZoomOut);
       opts.resetEl.removeEventListener("click", onReset);
+      if (wheelZoomTimer !== null) clearTimeout(wheelZoomTimer);
       observer?.disconnect();
     },
   };
