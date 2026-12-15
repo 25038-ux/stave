@@ -4356,3 +4356,22 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
 @media (max-width: 52rem) {
   .tools-disclosure[open] .tools-panel > .tools-jump-row { position: static; box-shadow: none; }
 }
+
+/* Seamless learner flow (visual pass, 2026-12-15): the no-sight sentence is
+   subjects -> equation -> speak/type -> one feedback stack -> Play. The
+   Play-curve row used to interrupt equation->voice in both sight and tab
+   order; it now follows the tutor answer as a secondary action. The three
+   feedback lines the app actually writes (#voice-note preview/echo,
+   #speech-info privacy note, persistent tutor #status) sit in one stack
+   directly under the voice form, so preview, answer and undo echo are read
+   in the place the learner is already working. No control, id, accessible
+   name or target size changes; heights are unchanged at rest (empty lines
+   stay hidden), so the density law is untouched. */
+.tutor-feedback { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.55rem; max-width: 36rem; }
+.tutor-feedback #voice-note, .tutor-feedback #speech-info { margin: 0 0.2rem; }
+.tutor-feedback #status { margin: 0.15rem 0 0; }
+.compose .quick-row { margin-top: 0.85rem; }
+@media (max-width: 52rem) {
+  .tutor-feedback { max-width: none; }
+  .compose .quick-row { margin-top: 0.6rem; }
+}
