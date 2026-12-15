@@ -4317,3 +4317,28 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
 @media (max-width: 52rem) {
   .workspace #earth { display: none; }
 }
+
+/* Hero paint budget (proof profile, 2026-12-15, 4x CPU throttle): isolating
+   the canvases showed #earth dominates frame cost at 1280px (hiding #earth
+   12.2 -> 24 fps; hiding #orb 12.2 -> 12 fps), while at 390px the canvas is
+   already display:none below 52rem yet still costs the same frames
+   (13.2 fps baseline vs 61 fps paused) because sky.ts keeps drawing an
+   invisible canvas: its IntersectionObserver watches the canvas parent,
+   which is the always-visible sheet. The canvas now sits in .earth-stage,
+   which carries the exact absolute hero box #earth had at every width
+   (54% / -4.4% base, 49% at <=66rem, 47% / -2% at >=70rem) and is
+   display:none at <=52rem, so the observer pauses the tick instead of
+   painting unseen frames on phones -- freeing mobile physics/molecule
+   playback that shares the frame budget. #earth fills the stage with
+   object-fit:contain, so the visible desktop atlas renders identically;
+   DOM order, ids, accessible names and tab order are unchanged (the
+   canvas stays aria-hidden and unfocusable, before .compose). The plot
+   glow filter is removed at every width: desktop scrub measured
+   ~187 ms against ~92 ms on small screens where the filter was already
+   off, and the curve keeps its stroke colour and contrast. */
+.earth-stage { position: absolute; z-index: -1; right: -4.4%; top: 0; width: 54%; height: calc(100% - 3.25rem); pointer-events: none; }
+.workspace #earth { position: absolute; left: 0; top: 0; right: auto; width: 100%; height: 100%; margin: 0; object-fit: contain; pointer-events: none; }
+@media (max-width: 66rem) { .earth-stage { width: 49%; } }
+@media (min-width: 70rem) { .workspace .earth-stage { right: -2%; width: 47%; height: calc(100% - 0.5rem); opacity: 0.94; } }
+@media (max-width: 52rem) { .earth-stage { display: none; } }
+#graph-path { filter: none; }
