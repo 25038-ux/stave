@@ -3969,3 +3969,26 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   }
   .tools-panel .palette button { flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; }
 }
+
+/* Open-Tools repair (2026-12-15 visual pass). The panel now lives inside
+   .workspace, so legacy workspace placements (.workspace .equation-tools,
+   .panel-graph, .document-tools, .sidebar) still match its children and
+   crush the Edit column / strand the jump row at the bottom when open.
+   Neutralize placement for direct panel children only, then give the open
+   panel its own coherent order: jump row, Graph + Edit side by side on
+   wide screens, then export/settings/coordinates/mirror. DOM and tab order
+   are unchanged; the collapsed resting layout is untouched. */
+.workspace .tools-panel > * { grid-column: auto; grid-row: auto; min-width: 0; }
+.workspace .tools-panel > .tools-jump-row { grid-column: 1 / -1; }
+@media (min-width: 70rem) {
+  .workspace .tools-panel > #graph-panel { grid-column: 1; grid-row: 2; }
+  .workspace .tools-panel > #edit-tools { grid-column: 2; grid-row: 2; }
+  .workspace .tools-panel > #export-panel { grid-column: 1; grid-row: 3; }
+  .workspace .tools-panel > #settings-panel { grid-column: 2; grid-row: 3; }
+  .workspace .tools-panel > #coordinate-table { grid-column: 1; grid-row: 4; }
+  .workspace .tools-panel > #mirror-section { grid-column: 2; grid-row: 4; }
+}
+/* The one feedback line is the tutor's voice made visible: keep it at the
+   panel's reading size, never below the 0.8rem floor. Empty stays hidden,
+   so resting density is unchanged. */
+.workspace .compose #voice-note:not(:empty) { font-size: 1rem; line-height: 1.5; }
