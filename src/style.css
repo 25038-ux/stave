@@ -4230,3 +4230,18 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
   .workspace .tools-panel > .document-tools { grid-column: 1; grid-row: 3; }
   .workspace .tools-panel > .sidebar { grid-column: 2; grid-row: 3; }
 }
+
+/* Parked hero behind the open Tools sheet (profile pass, 2026-12-15).
+   Measured at 320x915, 6x CPU throttle, motion on: with Tools open the
+   page averaged 134ms frames and scrub feedback took 409-624ms while
+   the hero canvas tick kept drawing behind the opaque fixed sheet; the
+   same page with motion paused ran 16.2ms frames and 18-35ms scrub.
+   The open sheet covers the stage, so while it is open the covered
+   .equation-sheet is parked with display:none: the IntersectionObserver
+   in sky.ts then pauses the earth/orb tick instead of painting unseen
+   frames, and collapsing Tools restores the stage exactly as it was.
+   The :focus-within guard keeps the stage rendered whenever focus is
+   inside it (for example Tools opened by voice or keyboard mid-edit),
+   so focus is never dropped by a display:none subtree. DOM/tab order,
+   accessible names and the collapsed resting layout are untouched. */
+.workspace:has(#tools-disclosure[open]):not(:has(.equation-sheet:focus-within)) .equation-sheet { display: none; }
