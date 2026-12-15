@@ -140,6 +140,24 @@
                 <p id="chem-map-help" class="chem-map-help">Use the arrow keys to inspect atoms; Home and End jump to the first or last atom.</p>
                 <div id="chem-map-grid" class="chem-map-grid" role="grid" aria-labelledby="chem-map-summary" aria-describedby="chem-map-help"></div>
               </section>
+              <section id="molecule-stage" class="molecule-stage" aria-labelledby="molecule-stage-heading">
+                <div class="molecule-stage-head">
+                  <h4 id="molecule-stage-heading">3D molecule</h4>
+                  <p id="molecule-label" class="molecule-label">No molecule selected</p>
+                </div>
+                <div id="molecule-species" class="molecule-species" role="group" aria-label="Species to model in 3D"></div>
+                <canvas id="molecule-canvas" class="molecule-canvas" width="640" height="400" tabindex="0" role="application"
+                  aria-label="Rotatable 3D molecule. Drag to rotate, scroll or pinch to zoom. Arrow keys rotate, plus and minus zoom, brackets move between atoms, R resets the view."
+                  aria-describedby="molecule-help molecule-shape"></canvas>
+                <div class="molecule-controls">
+                  <button id="molecule-zoom-in" type="button">Zoom in</button>
+                  <button id="molecule-zoom-out" type="button">Zoom out</button>
+                  <button id="molecule-reset" type="button">Reset view</button>
+                </div>
+                <p id="molecule-shape" class="molecule-shape">Load the chemistry example (2H₂ + O₂ → 2H₂O) or pick a species to see its molecule.</p>
+                <p id="molecule-help" class="molecule-help">Drag to rotate, scroll or pinch to zoom. Keyboard: arrow keys rotate, <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>[</kbd> and <kbd>]</kbd> inspect atoms, <kbd>R</kbd> resets. Shift with an arrow rotates finely. The yellow ring marks the inspected atom.</p>
+                <p id="molecule-status" class="molecule-status" aria-live="off"></p>
+              </section>
               <div class="chem-guidance">
                 <h4 id="chem-guidance-heading">What to try next</h4>
                 <ul id="chem-guidance" aria-labelledby="chem-guidance-heading"></ul>

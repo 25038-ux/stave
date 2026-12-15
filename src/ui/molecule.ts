@@ -1,0 +1,607 @@
+import { elementNameFor } from "../core/elements";
+
+/**
+ * Pass 295: a real rotatable molecular model for the Chemistry view.
+ *
+ * The reaction studio already counted atoms and drew a composition map, but
+ * explicitly drew no bonds and no geometry ("Squares mark atoms; no bonds are
+ * drawn"). A learner who heard "2H2 + O2 -> 2H2O" still had no molecule to
+ * turn over. This module is that molecule: a ball-and-stick model projected
+ * from real 3D coordinates with perspective, depth sorting and occlusion,
+ * rendered on a <canvas> on demand (no animation loop, so no idle CPU and no
+ * motion when the learner asked for none).
+ *
+ * Honesty rules (science-motion skill): a formula alone cannot resolve
+ * connectivity, so only three known structures are modelled - H2, O2 and
+ * bent H2O, with their measured bond lengths and the H-O-H angle. Any other
+ * species gets an explicit refusal, never an invented shape. Atom centres
+ * come from those constants; the centroid is subtracted so rotation is
+ * about the molecule, not a corner of it.
+ *
+ * The projection is CPU arithmetic, not WebGL: it runs identically in
+ * headless Chromium, needs no GPU and no dependency beyond the canvas API,
+ * and can be unit-tested pixel-free. Depths, radii and bond offsets all
+ * scale through the same perspective divide, so a nearer atom is drawn
+ * bigger and covers what is behind it (painter's order, far to near).
+ */
+
+export type Vec3 = [number, number, number];
+
+export type MoleculeAtomSpec = {
+  symbol: string;
+  /** 1-based position in the molecule, in written order. */
+  position: number;
+  xyz: Vec3;
+};
+
+export type MoleculeBondSpec = { a: number; b: number; order: 1 | 2; lengthAngstrom: number };
+
+export type MoleculeModel = {
+  formula: string;
+  /** Display label with subscripts, e.g. "H₂O". */
+  display: string;
+  commonName: string;
+  shape: string;
+  /** Present only where the angle is part of the known structure. */
+  bondAngleDeg: number | null;
+  atoms: MoleculeAtomSpec[];
+  bonds: MoleculeBondSpec[];
+  /** One sentence a screen-reader user hears on selection. */
+  speech: string;
+};
+
+export type MoleculeView = { yawDeg: number; pitchDeg: number; zoom: number; selected: number };
+
+export const MOLECULE_VIEW_LIMITS = {
+  minZoom: 0.55,
+  maxZoom: 2.75,
+  /** Pitch stops short of the poles so "up" on the keyboard never flips. */
+  maxPitchDeg: 85,
+  keyboardStepDeg: 6,
+  fineStepDeg: 1,
+} as const;
+
+export const DEFAULT_MOLECULE_VIEW: MoleculeView = { yawDeg: -18, pitchDeg: 12, zoom: 1, selected: 0 };
+
+function centred(atoms: MoleculeAtomSpec[]): MoleculeAtomSpec[] {
+  const c: Vec3 = [0, 0, 0];
+  for (const atom of atoms) {
+    c[0] += atom.xyz[0];
+    c[1] += atom.xyz[1];
+    c[2] += atom.xyz[2];
+  }
+  const n = Math.max(1, atoms.length);
+  return atoms.map((atom) => ({
+    ...atom,
+    xyz: [atom.xyz[0] - c[0] / n, atom.xyz[1] - c[1] / n, atom.xyz[2] - c[2] / n] as Vec3,
+  }));
+}
+
+function bondBetween(atoms: readonly MoleculeAtomSpec[], a: number, b: number, order: 1 | 2): MoleculeBondSpec {
+  const pa = atoms[a - 1]!.xyz;
+  const pb = atoms[b - 1]!.xyz;
+  const length = Math.hypot(pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]);
+  return { a, b, order, lengthAngstrom: Math.round(length * 1000) / 1000 };
+}
+
+/**
+ * The three known structures. Bond lengths are the measured gas-phase values
+ * (H-H 0.74 A, O=O 1.21 A, O-H 0.958 A) and water's H-O-H angle is 104.5
+ * degrees, which is what makes it bent rather than linear. Coordinates are
+ * placed symmetric about the y axis, oxygen up for water.
+ */
+export function moleculeForFormula(formula: string): MoleculeModel | null {
+  const key = formula.trim().toUpperCase();
+  if (key === "H2") {
+    const atoms = centred([
+      { symbol: "H", position: 1, xyz: [-0.37, 0, 0] },
+      { symbol: "H", position: 2, xyz: [0.37, 0, 0] },
+    ]);
+    const bonds = [bondBetween(atoms, 1, 2, 1)];
+    return {
+      formula: "H2", display: "H₂", commonName: "hydrogen gas", shape: "linear",
+      bondAngleDeg: null, atoms, bonds,
+      speech: "Hydrogen gas, H2. Linear molecule: two hydrogen atoms joined by one bond, 0.74 angstroms long, one atom at each end. Use the arrow keys to rotate, plus and minus to zoom, and brackets to inspect each atom.",
+    };
+  }
+  if (key === "O2") {
+    const atoms = centred([
+      { symbol: "O", position: 1, xyz: [-0.605, 0, 0] },
+      { symbol: "O", position: 2, xyz: [0.605, 0, 0] },
+    ]);
+    const bonds = [bondBetween(atoms, 1, 2, 2)];
+    return {
+      formula: "O2", display: "O₂", commonName: "oxygen gas", shape: "linear",
+      bondAngleDeg: null, atoms, bonds,
+      speech: "Oxygen gas, O2. Linear molecule: two oxygen atoms joined by a double bond, 1.21 angstroms long, drawn as two parallel sticks. Use the arrow keys to rotate, plus and minus to zoom, and brackets to inspect each atom.",
+    };
+  }
+  if (key === "H2O") {
+    const half = (104.5 / 2) * (Math.PI / 180);
+    const r = 0.958;
+    const atoms = centred([
+      { symbol: "H", position: 1, xyz: [-r * Math.sin(half), -r * Math.cos(half), 0] },
+      { symbol: "H", position: 2, xyz: [r * Math.sin(half), -r * Math.cos(half), 0] },
+      { symbol: "O", position: 3, xyz: [0, 0, 0] },
+    ]);
+    const bonds = [bondBetween(atoms, 3, 1, 1), bondBetween(atoms, 3, 2, 1)];
+    return {
+      formula: "H2O", display: "H₂O", commonName: "water", shape: "bent",
+      bondAngleDeg: 104.5, atoms, bonds,
+      speech: "Water, H2O. Bent molecule: one oxygen atom with two hydrogen atoms below it, the H-O-H angle is 104.5 degrees and each O-H bond is 0.958 angstroms. The bend is why water is polar. Use the arrow keys to rotate it, plus and minus to zoom, and brackets to inspect each atom.",
+    };
+  }
+  return null;
+}
+
+/** Refusal for a species with no known structure in this viewer. */
+export function moleculeRefusal(formula: string): string {
+  return `No 3D model for ${formula}: a formula alone cannot settle its bonds, so STAVE only models known structures - H2, O2 and bent H2O. The atom map still shows its composition.`;
+}
+
+export function clampZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  return Math.min(MOLECULE_VIEW_LIMITS.maxZoom, Math.max(MOLECULE_VIEW_LIMITS.minZoom, zoom));
+}
+
+export function resetView(view: MoleculeView = DEFAULT_MOLECULE_VIEW): MoleculeView {
+  return { ...view, yawDeg: DEFAULT_MOLECULE_VIEW.yawDeg, pitchDeg: DEFAULT_MOLECULE_VIEW.pitchDeg, zoom: 1 };
+}
+
+/** One keyboard step on the stage. Unknown keys return the view unchanged. */
+export function stepMoleculeView(
+  view: MoleculeView,
+  key: string,
+  opts: { fine?: boolean; atomCount?: number } = {},
+): MoleculeView {
+  const step = opts.fine ? MOLECULE_VIEW_LIMITS.fineStepDeg : MOLECULE_VIEW_LIMITS.keyboardStepDeg;
+  const pitchMax = MOLECULE_VIEW_LIMITS.maxPitchDeg;
+  switch (key) {
+    case "ArrowLeft": return { ...view, yawDeg: view.yawDeg - step };
+    case "ArrowRight": return { ...view, yawDeg: view.yawDeg + step };
+    case "ArrowUp": return { ...view, pitchDeg: Math.min(pitchMax, view.pitchDeg + step) };
+    case "ArrowDown": return { ...view, pitchDeg: Math.max(-pitchMax, view.pitchDeg - step) };
+    case "+": case "=": return { ...view, zoom: clampZoom(view.zoom * 1.12) };
+    case "-": case "_": return { ...view, zoom: clampZoom(view.zoom / 1.12) };
+    case "0": case "r": case "R": return resetView(view);
+    case "[": case ",": {
+      const n = Math.max(1, opts.atomCount ?? 1);
+      return { ...view, selected: ((view.selected - 1 + n) % n) };
+    }
+    case "]": case ".": {
+      const n = Math.max(1, opts.atomCount ?? 1);
+      return { ...view, selected: (view.selected + 1) % n };
+    }
+    default: return view;
+  }
+}
+
+export type ProjectedAtom = {
+  position: number; symbol: string; name: string;
+  x: number; y: number; radius: number; depth: number; selected: boolean;
+  /** "front", "centre" or "back" relative to the other atoms. */
+  facing: "front" | "centre" | "back";
+};
+
+export type ProjectedBond = { a: ProjectedAtom; b: ProjectedAtom; order: 1 | 2; width: number; depth: number };
+
+const ATOM_RADIUS_ANGSTROM: Readonly<Record<string, number>> = { H: 0.32, O: 0.48 };
+
+function rotatePoint([x, y, z]: Vec3, yawRad: number, pitchRad: number): Vec3 {
+  const cy = Math.cos(yawRad), sy = Math.sin(yawRad);
+  const cp = Math.cos(pitchRad), sp = Math.sin(pitchRad);
+  const x1 = x * cy + z * sy;
+  const z1 = -x * sy + z * cy;
+  const y1 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+  return [x1, y1, z2];
+}
+
+/**
+ * Perspective projection of one model. Same yaw/pitch/zoom always yields the
+ * same pixels, so rotation is provable without a screenshot: a quarter turn
+ * swaps screen x for depth, and zoom multiplies every radius.
+ */
+export function projectMolecule(
+  model: MoleculeModel,
+  view: MoleculeView,
+  width: number,
+  height: number,
+): { atoms: ProjectedAtom[]; bonds: ProjectedBond[]; drawOrder: ProjectedAtom[] } {
+  const yaw = (view.yawDeg * Math.PI) / 180;
+  const pitch = (view.pitchDeg * Math.PI) / 180;
+  const zoom = clampZoom(view.zoom);
+  const camera = 5.2 / zoom;
+  const focal = Math.min(width, height) * 2.4;
+  const rotated = model.atoms.map((atom) => rotatePoint(atom.xyz, yaw, pitch));
+  const depths = rotated.map((p) => p[2]);
+  const maxDepth = Math.max(...depths);
+  const minDepth = Math.min(...depths);
+  const atoms: ProjectedAtom[] = model.atoms.map((atom, i) => {
+    const [x, y, z] = rotated[i]!;
+    const scale = focal / Math.max(0.6, camera - z);
+    const symbolRadius = ATOM_RADIUS_ANGSTROM[atom.symbol] ?? 0.4;
+    const facing = z === maxDepth && maxDepth !== minDepth ? "front" : z === minDepth && maxDepth !== minDepth ? "back" : "centre";
+    return {
+      position: atom.position,
+      symbol: atom.symbol,
+      name: elementNameFor(atom.symbol) ?? atom.symbol,
+      x: width / 2 + x * scale,
+      y: height / 2 - y * scale,
+      radius: Math.max(6, symbolRadius * scale),
+      depth: z,
+      selected: i === view.selected,
+      facing,
+    };
+  });
+  const byPosition = new Map(atoms.map((atom) => [atom.position, atom]));
+  const bonds: ProjectedBond[] = model.bonds.map((bond) => {
+    const a = byPosition.get(bond.a)!;
+    const b = byPosition.get(bond.b)!;
+    const scale = focal / Math.max(0.6, camera - (a.depth + b.depth) / 2);
+    return { a, b, order: bond.order, width: Math.max(2, 0.1 * scale), depth: (a.depth + b.depth) / 2 };
+  });
+  // Painter's order: far (small depth) first so nearer atoms cover bonds
+  // and atoms behind them - real occlusion, not a flat diagram.
+  const drawOrder = [...atoms].sort((p, q) => p.depth - q.depth);
+  return { atoms, bonds, drawOrder };
+}
+
+/** Spoken name for one atom in its current orientation. */
+export function moleculeAtomSpeech(model: MoleculeModel, view: MoleculeView, projected: ProjectedAtom): string {
+  const atomIndex = model.atoms.findIndex((atom) => atom.position === projected.position);
+  const bonds = model.bonds.filter((bond) => bond.a === projected.position || bond.b === projected.position);
+  const partner = bonds.map((bond) => {
+    const other = model.atoms.find((entry) => entry.position === (bond.a === projected.position ? bond.b : bond.a));
+    return `${bond.order === 2 ? "double" : "single"} bond to ${other ? (elementNameFor(other.symbol) ?? other.symbol) : "an atom"}`;
+  });
+  const facing = projected.facing === "front" ? "at the front, nearest you" : projected.facing === "back" ? "at the back, farthest from you" : "in the middle depth";
+  return `Atom ${atomIndex + 1} of ${model.atoms.length}: ${projected.name} (${projected.symbol}), ${facing}${partner.length ? `, ${partner.join(", ")}` : ""}.`;
+}
+
+export type MoleculeSpeciesRef = { nodeId: string; formula: string; label: string; phrase: string };
+
+export type MoleculeViewer = {
+  setSpeciesList(list: readonly MoleculeSpeciesRef[]): void;
+  selectNode(nodeId: string, opts?: { announce?: boolean }): boolean;
+  getView(): MoleculeView;
+  getModel(): MoleculeModel | null;
+  getSelectedNodeId(): string | null;
+  draw(): void;
+  destroy(): void;
+};
+
+type CanvasLike = {
+  width: number; height: number;
+  getContext(kind: "2d"): CanvasRenderingContext2D | null;
+  addEventListener(type: string, listener: (event: never) => void): void;
+  removeEventListener(type: string, listener: (event: never) => void): void;
+  setPointerCapture?(id: number): void;
+  dataset: DOMStringMap;
+  tabIndex: number;
+};
+
+const ATOM_FILL: Readonly<Record<string, string>> = { H: "#f4f1e8", O: "#e0483a" };
+const ATOM_TEXT: Readonly<Record<string, string>> = { H: "#26212e", O: "#ffffff" };
+
+/**
+ * Binds a model to the #molecule-stage elements. Rendering is on demand:
+ * drag, wheel, keys and buttons redraw once per change; there is no loop to
+ * pause, and an IntersectionObserver only defers a draw while off-screen.
+ */
+export function createMoleculeViewer(opts: {
+  stage: HTMLElement;
+  canvas: CanvasLike;
+  labelEl: HTMLElement;
+  shapeEl: HTMLElement;
+  statusEl: HTMLElement;
+  speciesEl: HTMLElement;
+  zoomInEl: HTMLButtonElement;
+  zoomOutEl: HTMLButtonElement;
+  resetEl: HTMLButtonElement;
+  onAnnounce(text: string): void;
+}): MoleculeViewer {
+  const { canvas, labelEl, shapeEl, statusEl, speciesEl } = opts;
+  let list: MoleculeSpeciesRef[] = [];
+  let selectedNode: string | null = null;
+  let model: MoleculeModel | null = null;
+  let view: MoleculeView = { ...DEFAULT_MOLECULE_VIEW };
+  let visible = true;
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinchDistance = 0;
+
+  function currentRef(): MoleculeSpeciesRef | null {
+    return list.find((entry) => entry.nodeId === selectedNode) ?? null;
+  }
+
+  function announceAtom(): void {
+    if (!model) return;
+    const width = canvas.width || 640;
+    const height = canvas.height || 400;
+    const projected = projectMolecule(model, view, width, height).atoms[view.selected];
+    if (projected) opts.onAnnounce(moleculeAtomSpeech(model, view, projected));
+  }
+
+  function syncLabels(): void {
+    const ref = currentRef();
+    for (const child of Array.from(speciesEl.children)) {
+      const button = child as HTMLButtonElement;
+      const isCurrent = button.dataset.moleculeNode === selectedNode;
+      button.setAttribute("aria-pressed", String(isCurrent));
+      if (isCurrent) button.dataset.current = "true"; else delete button.dataset.current;
+    }
+    if (!model) {
+      labelEl.textContent = ref ? `${ref.label} - no 3D model` : "No molecule selected";
+      shapeEl.textContent = ref ? moleculeRefusal(ref.formula) : "Load the chemistry example (2H2 + O2 -> 2H2O) or pick a species to see its molecule.";
+      opts.zoomInEl.disabled = true;
+      opts.zoomOutEl.disabled = true;
+      opts.resetEl.disabled = true;
+    } else {
+      const refText = ref ? `${ref.phrase}: ` : "";
+      labelEl.textContent = `${model.display} - ${model.commonName}`;
+      shapeEl.textContent = `${refText}${model.speech}`;
+      opts.zoomInEl.disabled = false;
+      opts.zoomOutEl.disabled = false;
+      opts.resetEl.disabled = false;
+      if (model.bondAngleDeg !== null) shapeEl.dataset.bondAngle = String(model.bondAngleDeg);
+      else delete shapeEl.dataset.bondAngle;
+    }
+    canvas.dataset.species = model?.formula ?? ref?.formula ?? "";
+    canvas.dataset.yaw = String(Math.round(view.yawDeg));
+    canvas.dataset.pitch = String(Math.round(view.pitchDeg));
+    canvas.dataset.zoom = String(Math.round(view.zoom * 100) / 100);
+    canvas.dataset.selectedAtom = model ? String(model.atoms[view.selected]?.position ?? "") : "";
+    canvas.dataset.atoms = model ? String(model.atoms.length) : "0";
+    canvas.dataset.bonds = model ? String(model.bonds.length) : "0";
+    statusEl.dataset.orientation = model
+      ? `yaw ${Math.round(view.yawDeg)} degrees, pitch ${Math.round(view.pitchDeg)} degrees, zoom ${Math.round(view.zoom * 100)} percent`
+      : "";
+  }
+
+  function draw(): void {
+    if (!visible) return;
+    // Headless/stub DOMs (unit tests) may have no canvas implementation at
+    // all; degrade to labels + datasets instead of throwing at boot, so the
+    // prose description of the molecule still appears.
+    const ctx = typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+    if (!ctx) { syncLabels(); return; }
+    const width = canvas.width || 640;
+    const height = canvas.height || 400;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#100d18";
+    ctx.fillRect(0, 0, width, height);
+    if (!model) {
+      ctx.fillStyle = "#cfc8e8";
+      ctx.font = "600 20px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(currentRef() ? "No 3D model for this species" : "No molecule yet", width / 2, height / 2 - 8);
+      ctx.font = "400 15px system-ui, sans-serif";
+      ctx.fillStyle = "#a79fc4";
+      ctx.fillText("Known structures: H2, O2 and bent H2O", width / 2, height / 2 + 24);
+      syncLabels();
+      return;
+    }
+    const projected = projectMolecule(model, view, width, height);
+    // Bonds first, far to near, so atoms occlude the sticks behind them.
+    const bonds = [...projected.bonds].sort((p, q) => p.depth - q.depth);
+    for (const bond of bonds) {
+      const fade = 0.55 + 0.45 * Math.min(1, Math.max(0, (bond.depth + 1.2) / 2.4));
+      ctx.strokeStyle = `rgba(226,218,248,${fade.toFixed(2)})`;
+      ctx.lineCap = "round";
+      if (bond.order === 2) {
+        const dx = bond.b.x - bond.a.x;
+        const dy = bond.b.y - bond.a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ox = (-dy / len) * bond.width * 0.85;
+        const oy = (dx / len) * bond.width * 0.85;
+        ctx.lineWidth = Math.max(2, bond.width * 0.55);
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(bond.a.x + ox * s, bond.a.y + oy * s);
+          ctx.lineTo(bond.b.x + ox * s, bond.b.y + oy * s);
+          ctx.stroke();
+        }
+      } else {
+        ctx.lineWidth = bond.width;
+        ctx.beginPath();
+        ctx.moveTo(bond.a.x, bond.a.y);
+        ctx.lineTo(bond.b.x, bond.b.y);
+        ctx.stroke();
+      }
+    }
+    for (const atom of projected.drawOrder) {
+      const fill = ATOM_FILL[atom.symbol] ?? "#cfc8e8";
+      const radius = atom.radius;
+      ctx.beginPath();
+      ctx.arc(atom.x, atom.y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      // Lit from upper-left: a small offset highlight sells the sphere
+      // without a gradient dependency or a WebGL shader.
+      ctx.beginPath();
+      ctx.arc(atom.x - radius * 0.35, atom.y - radius * 0.35, radius * 0.28, 0, Math.PI * 2);
+      ctx.fillStyle = atom.symbol === "H" ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.45)";
+      ctx.fill();
+      if (atom.selected) {
+        ctx.beginPath();
+        ctx.arc(atom.x, atom.y, radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(atom.x, atom.y, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(10,8,18,0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = ATOM_TEXT[atom.symbol] ?? "#171321";
+      ctx.font = `700 ${Math.max(11, Math.round(radius * 0.85))}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(atom.symbol, atom.x, atom.y + 1);
+      ctx.textBaseline = "alphabetic";
+    }
+    syncLabels();
+  }
+
+  function applySpecies(ref: MoleculeSpeciesRef | null, announce: boolean): void {
+    selectedNode = ref?.nodeId ?? null;
+    model = ref ? moleculeForFormula(ref.formula) : null;
+    view = { ...DEFAULT_MOLECULE_VIEW, selected: 0 };
+    draw();
+    if (announce) {
+      opts.onAnnounce(model ? `${ref?.phrase ?? model.display}: ${model.speech}` : ref ? moleculeRefusal(ref.formula) : "No molecule selected.");
+    }
+  }
+
+  function setSpeciesList(next: readonly MoleculeSpeciesRef[]): void {
+    list = [...next];
+    speciesEl.replaceChildren();
+    for (const ref of list) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "molecule-species-button";
+      button.dataset.moleculeNode = ref.nodeId;
+      button.dataset.moleculeFormula = ref.formula;
+      button.textContent = ref.label;
+      button.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-label", `Show ${ref.phrase} in 3D`);
+      button.addEventListener("click", () => viewer.selectNode(ref.nodeId));
+      speciesEl.append(button);
+    }
+    // Keep the learner's molecule across coefficient edits (render rebuilds
+    // the list on every keystroke); only fall back when it leaves the tree.
+    const kept = list.find((entry) => entry.nodeId === selectedNode);
+    if (kept) {
+      const keptModel = moleculeForFormula(kept.formula);
+      const sameModel = keptModel?.formula === model?.formula;
+      selectedNode = kept.nodeId;
+      model = keptModel;
+      if (!sameModel) view = { ...DEFAULT_MOLECULE_VIEW, selected: view.selected };
+      draw();
+      return;
+    }
+    const preferred =
+      list.find((entry) => entry.formula === "H2O") ??
+      list.find((entry) => moleculeForFormula(entry.formula)) ??
+      list[0] ??
+      null;
+    applySpecies(preferred, false);
+  }
+
+  const onPointerDown = (event: PointerEvent) => {
+    canvas.setPointerCapture?.(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2) {
+      const [p, q] = [...pointers.values()];
+      pinchDistance = Math.hypot(p!.x - q!.x, p!.y - q!.y);
+    }
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    const prev = pointers.get(event.pointerId);
+    if (!prev || !model) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 2 && pinchDistance > 0) {
+      const [p, q] = [...pointers.values()];
+      const next = Math.hypot(p!.x - q!.x, p!.y - q!.y);
+      if (next > 0) view = { ...view, zoom: clampZoom(view.zoom * (next / pinchDistance)) };
+      pinchDistance = next;
+      draw();
+      return;
+    }
+    if (pointers.size !== 1) return;
+    const dx = event.clientX - prev.x;
+    const dy = event.clientY - prev.y;
+    view = {
+      ...view,
+      yawDeg: view.yawDeg + dx * 0.35,
+      pitchDeg: Math.min(MOLECULE_VIEW_LIMITS.maxPitchDeg, Math.max(-MOLECULE_VIEW_LIMITS.maxPitchDeg, view.pitchDeg + dy * 0.35)),
+    };
+    pinchDistance = 0;
+    draw();
+  };
+  const onPointerEnd = (event: PointerEvent) => {
+    const wasDragging = pointers.has(event.pointerId);
+    pointers.delete(event.pointerId);
+    if (pointers.size === 0) pinchDistance = 0;
+    if (wasDragging && model) {
+      // One spoken summary per gesture, not one per pixel of travel.
+      opts.onAnnounce(`Rotated ${model.display}: yaw ${Math.round(view.yawDeg)} degrees, pitch ${Math.round(view.pitchDeg)} degrees, zoom ${Math.round(view.zoom * 100)} percent.`);
+    }
+  };
+  const onWheel = (event: WheelEvent) => {
+    if (!model) return;
+    event.preventDefault();
+    view = { ...view, zoom: clampZoom(view.zoom * Math.exp(-event.deltaY * 0.0012)) };
+    draw();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!model) return;
+    const handled = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "_", "0", "[", "]", ",", "."].includes(event.key)
+      || (event.key.toLowerCase() === "r" && event.key.length === 1);
+    if (!handled) return;
+    event.preventDefault();
+    const before = view;
+    view = stepMoleculeView(view, event.key, { fine: event.shiftKey, atomCount: model.atoms.length });
+    draw();
+    if (view.selected !== before.selected) announceAtom();
+    else if (event.key.toLowerCase() === "r" || event.key === "0") opts.onAnnounce(`View reset: ${model.display}, ${model.shape}.`);
+    else if (event.key === "+" || event.key === "=" || event.key === "-" || event.key === "_") {
+      statusEl.dataset.orientation = `zoom ${Math.round(view.zoom * 100)} percent`;
+      opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`);
+    }
+  };
+  const onZoomIn = () => { if (!model) return; view = { ...view, zoom: clampZoom(view.zoom * 1.2) }; draw(); opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`); };
+  const onZoomOut = () => { if (!model) return; view = { ...view, zoom: clampZoom(view.zoom / 1.2) }; draw(); opts.onAnnounce(`Zoom ${Math.round(view.zoom * 100)} percent.`); };
+  const onReset = () => { if (!model) return; view = resetView(view); draw(); opts.onAnnounce(`View reset: ${model.display}, ${model.shape}.`); };
+
+  canvas.addEventListener("pointerdown", onPointerDown as never);
+  canvas.addEventListener("pointermove", onPointerMove as never);
+  canvas.addEventListener("pointerup", onPointerEnd as never);
+  canvas.addEventListener("pointercancel", onPointerEnd as never);
+  canvas.addEventListener("wheel", onWheel as never);
+  canvas.addEventListener("keydown", onKeyDown as never);
+  opts.zoomInEl.addEventListener("click", onZoomIn);
+  opts.zoomOutEl.addEventListener("click", onZoomOut);
+  opts.resetEl.addEventListener("click", onReset);
+
+  let observer: IntersectionObserver | null = null;
+  if (typeof IntersectionObserver !== "undefined") {
+    observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        visible = entry.isIntersecting;
+        if (visible) draw();
+      }
+    });
+    observer.observe(opts.stage);
+  }
+
+  const viewer: MoleculeViewer = {
+    setSpeciesList,
+    selectNode(nodeId, selectOpts) {
+      const ref = list.find((entry) => entry.nodeId === nodeId);
+      if (!ref) return false;
+      applySpecies(ref, selectOpts?.announce ?? true);
+      return true;
+    },
+    getView: () => ({ ...view }),
+    getModel: () => model,
+    getSelectedNodeId: () => selectedNode,
+    draw,
+    destroy() {
+      canvas.removeEventListener("pointerdown", onPointerDown as never);
+      canvas.removeEventListener("pointermove", onPointerMove as never);
+      canvas.removeEventListener("pointerup", onPointerEnd as never);
+      canvas.removeEventListener("pointercancel", onPointerEnd as never);
+      canvas.removeEventListener("wheel", onWheel as never);
+      canvas.removeEventListener("keydown", onKeyDown as never);
+      opts.zoomInEl.removeEventListener("click", onZoomIn);
+      opts.zoomOutEl.removeEventListener("click", onZoomOut);
+      opts.resetEl.removeEventListener("click", onReset);
+      observer?.disconnect();
+    },
+  };
+
+  draw();
+  return viewer;
+}

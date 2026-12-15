@@ -183,6 +183,7 @@ import {
   stepCoefficient,
 } from "./core/chemistry-studio";
 import type { ChemistrySpecies, MoleculeMapAtom } from "./core/chemistry-studio";
+import { createMoleculeViewer } from "./ui/molecule";
 import { formatNumber, physicsStudioFor } from "./core/physics-studio";
 import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
@@ -1224,6 +1225,24 @@ function bootStudentWindow(): void {
   const chemMapGrid = el<HTMLElement>("chem-map-grid");
   const chemBalance = el<HTMLButtonElement>("chem-balance");
   const chemBalanceNote = el<HTMLElement>("chem-balance-note");
+  // Pass 295: the rotatable molecule lives in #molecule-stage inside this
+  // panel. The module is self-contained (projection, drag/touch/keyboard,
+  // spoken labels); here we only hand it elements and feed it the studio's
+  // species list on every render, so cursor-following and coefficient edits
+  // never leave it describing a stale document. announceVisible is the
+  // single speech path, so atom names reach the same live region as edits.
+  const moleculeViewer = createMoleculeViewer({
+    stage: el<HTMLElement>("molecule-stage"),
+    canvas: el<HTMLCanvasElement>("molecule-canvas") as never,
+    labelEl: el<HTMLElement>("molecule-label"),
+    shapeEl: el<HTMLElement>("molecule-shape"),
+    statusEl: el<HTMLElement>("molecule-status"),
+    speciesEl: el<HTMLElement>("molecule-species"),
+    zoomInEl: el<HTMLButtonElement>("molecule-zoom-in"),
+    zoomOutEl: el<HTMLButtonElement>("molecule-zoom-out"),
+    resetEl: el<HTMLButtonElement>("molecule-reset"),
+    onAnnounce: (text) => announceVisible(text),
+  });
   const CHEM_BALANCE_HELP =
     "Finds the smallest whole-number coefficients when the reaction has exactly one balance.";
   // Which species' atom map is open, or null for none. Held outside the model
@@ -1384,6 +1403,7 @@ function bootStudentWindow(): void {
       chemMap.hidden = true;
       chemMapSummary.textContent = "";
       chemMapGrid.replaceChildren();
+      moleculeViewer.setSpeciesList([]);
       return;
     }
     chemVerdict.textContent = model.verdict;
@@ -1412,6 +1432,21 @@ function bootStudentWindow(): void {
         return row;
       }),
     );
+    // Species switching follows the cursor: the row under the student's
+    // cursor wins, else the open atom map, else the viewer's own preference
+    // (water first, then any known structure). setSpeciesList keeps the
+    // current molecule and view across coefficient edits, so a stepper press
+    // does not spin the molecule back to its starting pose.
+    const cursorSpecies = model.species.find((entry) => entry.nodeId === state.cursor.nodeId);
+    moleculeViewer.setSpeciesList(
+      model.species.map((entry) => ({
+        nodeId: entry.nodeId,
+        formula: entry.formula,
+        label: entry.label,
+        phrase: speciesPhrase(entry),
+      })),
+    );
+    if (cursorSpecies) moleculeViewer.selectNode(cursorSpecies.nodeId, { announce: false });
     chemGuidance.replaceChildren(
       ...model.guidance.map((line) => {
         const item = document.createElement("li");

@@ -2773,6 +2773,30 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 .chem-guidance{margin-top:.95rem}
 .chem-guidance ul{margin:0;padding-left:1.1rem;display:grid;gap:.3rem;font-size:.82rem;line-height:1.5;color:#c9c4dd}
 .chem-help{margin:.85rem 0 0;font-size:.75rem;line-height:1.5;color:#9993b6}
+
+/* Pass 295: rotatable molecule viewer inside the chemistry studio. */
+.molecule-stage{margin-top:.95rem;padding:.7rem .75rem;border:1px solid #3a3350;border-radius:.6rem;background:#171321}
+.molecule-stage h4{margin:0;font:600 .7rem var(--sans);letter-spacing:.06em;text-transform:uppercase;color:#a9a2c8}
+.molecule-stage-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.35rem .75rem}
+.molecule-label{margin:0;font:700 .85rem var(--sans);color:#efe9ff}
+.molecule-species{display:flex;flex-wrap:wrap;gap:.4rem;margin:.55rem 0}
+.molecule-species-button{min-height:2.2rem;padding:0 .65rem;font:600 .78rem var(--sans);color:#e6dfff;background:#292138;border:1px solid #4a3f68;border-radius:.5rem;cursor:pointer}
+.molecule-species-button:hover{background:#3a3054}
+.molecule-species-button:focus-visible{outline:2px solid #c8b2ff;outline-offset:2px}
+.molecule-species-button[aria-pressed="true"]{background:#3a3054;border-color:#c8b2ff;color:#fff}
+.molecule-canvas{display:block;width:100%;height:auto;max-width:100%;border-radius:.45rem;background:#100d18;touch-action:none;cursor:grab}
+.molecule-canvas:active{cursor:grabbing}
+.molecule-canvas:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
+.molecule-controls{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+.molecule-controls button{min-height:2.2rem;padding:0 .65rem;font:600 .78rem var(--sans);color:#e6dfff;background:#292138;border:1px solid #4a3f68;border-radius:.5rem;cursor:pointer}
+.molecule-controls button:hover:not(:disabled){background:#3a3054}
+.molecule-controls button:focus-visible{outline:2px solid #c8b2ff;outline-offset:2px}
+.molecule-controls button:disabled{opacity:.45;cursor:not-allowed}
+.molecule-shape{margin:.6rem 0 0;font-size:.8rem;line-height:1.5;color:#ddd6f5}
+.molecule-help{margin:.45rem 0 0;font-size:.72rem;line-height:1.45;color:#b9b2d2}
+.molecule-status{margin:0;font-size:.72rem;line-height:1.45;color:#b9b2d2}
+.molecule-status:empty{display:none}
+@media (max-width:480px){.molecule-stage{padding:.6rem}.molecule-controls button,.molecule-species-button{min-height:2.75rem}}
 html:has(#subject-phys[aria-pressed="true"]) #chem-studio{display:none}
 
 /* Pass 246: force studio (F = ma). One mass read from the document, one value
