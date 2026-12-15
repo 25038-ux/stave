@@ -2368,6 +2368,9 @@ html:not([data-mirror="1"]) #play-button:hover {
 
 /* Keep structural selection and plot cues in the system contrast palette. */
 @media (forced-colors: active) {
+  /* The Tools jump row keeps the same system-palette borders in forced colors. */
+  .tools-jump-row button { border: 1px solid ButtonText; }
+
   /* Keep the focused notation outline in the user-selected system palette. */
   #expression:focus-visible {
     outline-color: Highlight;
@@ -3825,3 +3828,18 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
 .tools-toggle { cursor: pointer; padding: 0.85rem 1rem; font-weight: 600; min-height: 44px; }
 .tools-panel { display: grid; gap: 0.75rem; padding: 0 0.75rem 0.75rem; }
 .tools-panel[hidden] { display: none; }
+
+/* Open-Tools layout: graph + edit-tools side by side as in the former workspace grid. */
+.tools-jump-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; grid-column: 1 / -1; }
+.tools-jump-row .nova-nav { display: flex; flex-wrap: wrap; gap: .5rem; }
+@media (min-width: 70rem) {
+  .tools-panel { grid-template-columns: minmax(0, 1.56fr) minmax(20rem, 1fr); align-items: start; }
+  .tools-panel #export-panel { grid-column: 1; grid-row: 3; }
+  .tools-panel #settings-panel { grid-column: 2; grid-row: 3; }
+  .tools-panel #coordinate-table { grid-column: 1; grid-row: 4; }
+  .tools-panel #mirror-section { grid-column: 2; grid-row: 4; }
+}
+/* Canvas paint cost: script redraws these canvases; CSS transform promotion is not used.
+   Drop the plot glow filter on small screens where scrub/play repaint is slowest. */
+#earth, #orb { will-change: auto; transform: none; }
+@media (max-width: 52rem) { #graph-path { filter: none; } }
