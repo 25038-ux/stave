@@ -581,6 +581,26 @@ export function parseVoiceInput(raw: string): VoiceParse {
     };
   }
 
+  // Pass 347: a live Chromium probe (1280x800, 390x844, 320x700) found
+  // 23 further natural ways of asking for this same notice still fell
+  // through to "I did not catch ..." in the voice-note, even though the
+  // disabled Settings > Voice model fields, the scroll-into-view and the
+  // exact unconnected announcement already worked end to end. These
+  // whole-string forms map to the identical voice-status command: they
+  // reveal Settings and read the not-connected notice; they never enable
+  // a field, store a key or call a network.
+  if (
+    /^(?:(?:(?:the|my|a)\s+)?voice\s+(?:settings|setup|api\s+key)|(?:(?:the|my|a)\s+)?voice\s+model\s+(?:setup|configuration|api\s+key|not\s+connected)|(?:configure|enable|setup|set\s+up|connect\s+to)\s+(?:(?:the|a|my)\s+)?voice\s+model|(?:open|show|check)(?:\s+me)?\s+(?:(?:the|my)\s+)?voice\s+settings|(?:what\s+is|what's|whats)\s+(?:(?:the|my|a)\s+)?voice\s+model|is\s+(?:(?:the|my|a)\s+)?voice(?:\s+model\s+(?:connected|configured|on)|\s+(?:connected|configured))|how\s+do\s+i\s+(?:configure|set\s+up|setup|enable)\s+(?:(?:the|a|my)\s+)?voice\s+model|where\s+(?:are|is)\s+(?:(?:the|my)\s+)?voice\s+(?:settings|model\s+settings))$/.test(
+      s,
+    )
+  ) {
+    return {
+      status: "command",
+      command: { kind: "voice-status" },
+      label: commandLabel({ kind: "voice-status" }),
+    };
+  }
+
   // Pass 339: pace is already adjustable in Settings, but the shared
   // typed/spoken field could not reach it (live probe: every pace phrasing
   // fell through to "did not catch" at 1280x800, 390x844 and 320x700). These
