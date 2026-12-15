@@ -4342,3 +4342,17 @@ html[data-contrast="high"] .workspace .compose #status:not(:empty){color:#ffffff
 @media (min-width: 70rem) { .workspace .earth-stage { right: -2%; width: 47%; height: calc(100% - 0.5rem); opacity: 0.94; } }
 @media (max-width: 52rem) { .earth-stage { display: none; } }
 #graph-path { filter: none; }
+
+/* Jump cluster scrolls with the narrow Tools sheet (visual pass, 2026-12-15):
+   Playwright measured the sticky jump row at 161px at 320px (3 rows) and
+   110-112px from 390px through 832px (2 rows), against a fixed 68px
+   scroll-padding-top, so Graph/Export/Settings/Edit and coordinate-table
+   jumps landed 34-93px beneath it at narrow widths. Below 52rem (832px)
+   the cluster is in flow and scrolls with the sheet, leaving focused
+   section headings uncovered; at 833px and above the one-row (60px)
+   sticky bar and its 68px clearance are unchanged. DOM/tab order,
+   accessible names, IDs, controls and collapsed density are unchanged,
+   and every jump target remains at least 44px tall. */
+@media (max-width: 52rem) {
+  .tools-disclosure[open] .tools-panel > .tools-jump-row { position: static; box-shadow: none; }
+}
