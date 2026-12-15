@@ -1,5 +1,6 @@
 import { dictate } from "./dictation";
 import type { StaveTree } from "../core/types";
+import { parseSpokenPhysicsUtterance, type SpokenPhysicsRequest } from "./spoken-physics";
 import { clampSpeechSpeed, SPEECH_SPEED } from "../core/speech";
 
 /**
@@ -33,6 +34,7 @@ export type VoiceCommand =
       formula?: MoleculeFormulaWord;
       direction?: "left" | "right" | "up" | "down";
     }
+  | { kind: "physics"; text: string; request: SpokenPhysicsRequest }
   | { kind: "plot"; expression?: { tree: StaveTree; display: string } }
   | { kind: "read"; scope: "equation" | "part" }
   | { kind: "explain"; scope: "graph" | "part" }
@@ -132,6 +134,8 @@ export function commandLabel(command: VoiceCommand): string {
           return "Describe selected atom";
       }
     }
+    case "physics":
+      return "Ask the motion stage";
     case "tools":
       return "Toggle the Tools panel";
     case "speech-speed":
@@ -610,6 +614,19 @@ export function parseVoiceInput(raw: string): VoiceParse {
   }
   if (/^(?:speech speed|current speech speed|what is (?:the )?speech speed)$/.test(s)) {
     const command: VoiceCommand = { kind: "speech-speed", mode: "query" };
+    return { status: "command", command, label: commandLabel(command) };
+  }
+
+  // Pass 342: spoken physics from the main voice field. This parses the
+  // ORIGINAL text, not `s`: plainWords replaces "." with a space ("2.5 kg"
+  // becomes "2 5 kg"), which would corrupt decimals, while the spoken-physics
+  // tokeniser protects them. It sits after every exact command above and
+  // before dictation below, and claims only utterances the physics parser
+  // recognises (a mass/force/time quantity or a how-far cue), so dictated
+  // equations are never captured. main.ts re-validates before any edit.
+  const physicsRequest = parseSpokenPhysicsUtterance(original);
+  if (physicsRequest) {
+    const command: VoiceCommand = { kind: "physics", text: original, request: physicsRequest };
     return { status: "command", command, label: commandLabel(command) };
   }
 

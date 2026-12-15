@@ -114,7 +114,7 @@ describe("pass338 main.ts wiring is refusal-before-edit on the one speech path",
     ]) expect(main).toContain(needle);
   });
   test("every refusal is validated before the first set-value apply", () => {
-    const ask = main.slice(main.indexOf("bindSpokenPhysicsControls({"));
+    const ask = main.slice(main.indexOf("function runMotionAsk")); // pass342: runner extracted for the main voice field
     const firstApply = ask.indexOf('type: "set-value"');
     expect(firstApply).toBeGreaterThan(ask.indexOf("spokenSecondsRefusal(request.seconds)"));
     expect(firstApply).toBeGreaterThan(ask.indexOf("mass must be greater than zero"));

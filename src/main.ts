@@ -1727,24 +1727,26 @@ function bootStudentWindow(): void {
     announceVisible(message);
   };
 
-  bindSpokenPhysicsControls({
-    askInput: el<HTMLInputElement>("motion-ask-input") as never,
-    askButton: el<HTMLButtonElement>("motion-ask-button") as never,
-    answerInput: el<HTMLInputElement>("motion-answer-input") as never,
-    checkButton: el<HTMLButtonElement>("motion-answer-button") as never,
-    onAsk: (text) => {
+  // Pass 342: ONE ask runner for both entries. The dedicated Ask field and
+  // the main voice field ("push two kilograms with six newtons for two
+  // seconds") previously diverged: the dedicated field drove the stage, the
+  // main field answered "did not catch". Every refusal is validated before
+  // any edit; the optional voice entry may load the mechanics example, but
+  // only AFTER the seconds/mass/force value refusals, so a refused voice ask
+  // still leaves the document untouched. Returns true only on a seeked ask.
+  function runMotionAsk(text: string, fromVoice = false): boolean {
       const request = parseSpokenPhysicsUtterance(text);
       if (!request) {
         refuseMotionAsk(
           "I could not hear a mass, force or time in that. Try \u201Cpush two kilograms with six newtons for two seconds\u201D or \u201Chow far after 2 seconds?\u201D Nothing moved.",
         );
-        return;
+        return false;
       }
       if (request.seconds !== null) {
         const refusal = spokenSecondsRefusal(request.seconds);
         if (refusal) {
           refuseMotionAsk(refusal);
-          return;
+          return false;
         }
       }
       let massNodeId: string | null = null;
@@ -1754,17 +1756,8 @@ function bootStudentWindow(): void {
           refuseMotionAsk(
             `A mass of ${formatNumber(request.mass)} kg cannot be pushed: mass must be greater than zero. Nothing moved.`,
           );
-          return;
+          return false;
         }
-        const first = authoredMassQuantities(state.tree)[0];
-        if (!first) {
-          refuseMotionAsk(
-            "This document states no mass to change. Add a number followed by kg, for example 2 kg, then ask again. Nothing moved.",
-          );
-          return;
-        }
-        massNodeId = first.nodeId;
-        massCurrentValue = findNode(state.tree, first.nodeId)?.value ?? "";
       }
       if (
         request.force !== null &&
@@ -1773,7 +1766,23 @@ function bootStudentWindow(): void {
         refuseMotionAsk(
           `A force of ${formatNumber(request.force)} N is outside what this studio accepts (up to ${formatNumber(PHYSICS_STUDIO.maxMagnitude)} N). Nothing moved.`,
         );
-        return;
+        return false;
+      }
+      // Pass 342: voice entry from another subject loads the mechanics
+      // example (the only document with a mass) so the ask can proceed,
+      // mirroring ensureMolecule. Refused values above never reach this.
+      if (fromVoice && state.pack !== "mech") loadMechanicsExample();
+      if (fromVoice) el<HTMLInputElement>("motion-ask-input").value = text;
+      if (request.mass !== null) {
+        const first = authoredMassQuantities(state.tree)[0];
+        if (!first) {
+          refuseMotionAsk(
+            "This document states no mass to change. Add a number followed by kg, for example 2 kg, then ask again. Nothing moved.",
+          );
+          return false;
+        }
+        massNodeId = first.nodeId;
+        massCurrentValue = findNode(state.tree, first.nodeId)?.value ?? "";
       }
       if (massNodeId !== null && request.mass !== null) {
         apply({
@@ -1798,20 +1807,38 @@ function bootStudentWindow(): void {
             ? "The motion stage has no solved model yet, so nothing moved. Solve the studio above first."
             : model.message,
         );
-        return;
+        return false;
       }
       const seconds = request.seconds ?? motionStage.snapshot().t;
       const snap = motionStage.seekSilent(seconds);
       if (!snap.params) {
         motionPractice = null;
         refuseMotionAsk("The motion stage has no solved model yet, so nothing moved.");
-        return;
+        return false;
       }
       const practice = buildPracticeQuestion(snap.params, snap.t);
       motionPractice = practice;
       motionPracticeStatus.textContent = practice.prompt;
       announceVisible(`${spokenPhysicsExplanation(snap.params, snap)} ${practice.prompt}`);
-    },
+    return true;
+  }
+
+  // Pass 342: a successful voice ask must be VISIBLE, like revealMolecule.
+  // The studio is hidden unless the pack is mech, so loading mechanics (in
+  // the runner) unhides it; this scrolls and focuses the stage. Refusals
+  // never call it: focus stays on the voice field.
+  function revealMotion(): void {
+    const canvas = el<HTMLCanvasElement>("motion-canvas");
+    canvas.scrollIntoView({ block: "start" });
+    canvas.focus({ preventScroll: true });
+  }
+
+  bindSpokenPhysicsControls({
+    askInput: el<HTMLInputElement>("motion-ask-input") as never,
+    askButton: el<HTMLButtonElement>("motion-ask-button") as never,
+    answerInput: el<HTMLInputElement>("motion-answer-input") as never,
+    checkButton: el<HTMLButtonElement>("motion-answer-button") as never,
+    onAsk: (text) => { runMotionAsk(text); },
     onCheck: (text) => {
       if (!motionPractice) {
         const message =
@@ -4269,6 +4296,15 @@ function bootStudentWindow(): void {
           else handled = true;
         }
         if (handled) revealMolecule();
+        return;
+      }
+      case "physics": {
+        // Pass 342: the golden-path spoken physics ask. Delegates to the
+        // same runner as the dedicated Ask field (which validates before
+        // editing and speaks once via announceVisible), loading mechanics
+        // only after value refusals; on success the stage is revealed and
+        // focused. Refusals announce through the runner and move nothing.
+        if (runMotionAsk(command.text, true)) revealMotion();
         return;
       }
       case "tools": {
