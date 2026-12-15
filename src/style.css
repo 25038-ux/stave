@@ -3968,6 +3968,11 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
     scrollbar-gutter: stable;
   }
   .tools-panel .palette button { flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; }
+  /* Contain the nowrap strip locally: Chromium propagated its overflow
+     past visible ancestors to the document (1066px at 320px), even though
+     .palette itself is the horizontal scroller. Clip only this block so
+     the strip, its focus scrolling and vertical focus cues stay intact. */
+  .tools-panel .palette-block { overflow-x: clip; }
 }
 
 /* Open-Tools repair (2026-12-15 visual pass). The panel now lives inside
