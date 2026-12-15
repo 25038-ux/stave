@@ -511,7 +511,11 @@ export function createMoleculeViewer(opts: {
   }
 
   const onPointerDown = (event: PointerEvent) => {
-    canvas.setPointerCapture?.(event.pointerId);
+    // Capture is an enhancement for real touch/mouse drags. Synthetic
+    // pointers and some assistive tech/no-active-pointer paths can lack an
+    // active capture target; failing here would abort registration of the
+    // drag and make rotation disappear entirely.
+    try { canvas.setPointerCapture?.(event.pointerId); } catch { /* drag registration continues */ }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size === 2) {
       const [p, q] = [...pointers.values()];
