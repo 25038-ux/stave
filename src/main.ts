@@ -4131,7 +4131,16 @@ function bootStudentWindow(): void {
         // unconnected notice exactly once. Deliberately no panel focus:
         // voice.ts refocuses the command field on submit, so moving focus
         // here would be overridden and would strand keyboard learners.
+        // Pass 327: reveal alone leaves that fieldset thousands of pixels
+        // below the viewport on narrow screens — a sighted learner sees
+        // nothing change. The fieldset is located structurally (the sole
+        // masked key field inside Settings), never by its key identifiers,
+        // so no client secret path is introduced.
         toolsDisclosure.revealFor(el<HTMLElement>("settings-panel"));
+        el<HTMLElement>("settings-panel")
+          .querySelector('input[type="password"]')
+          ?.closest("fieldset")
+          ?.scrollIntoView({ block: "start" });
         announceVisible("Not connected — no voice model is configured. Typed commands and browser speech remain available.");
         return;
       }
