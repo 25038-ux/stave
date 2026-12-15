@@ -4558,8 +4558,12 @@ body:focus-within .earth-stage { display: none; }
    display:contents (no box, height 0) and every branch is hidden except the
    path to #undo-button, which renders at rest just below the Tools toggle.
    When open, panel.hidden=false and none of these rules apply. The pinned
-   .tools-panel[hidden]{display:none} rule above is left intact. */
-#tools-disclosure:not([open]) > .tools-panel[hidden] { display: contents; }
+   .tools-panel[hidden]{display:none} rule above is left intact. The scoped
+   !important below is required: the global `[hidden]{display:none!important}`
+   reset (kept intact for the mirror guard) otherwise beats this rule and the
+   promoted Undo never renders; here the id-scoped selector outranks the bare
+   attribute selector among !important rules, only while Tools is closed. */
+#tools-disclosure:not([open]) > .tools-panel[hidden] { display: contents !important; }
 #tools-disclosure:not([open]) .tools-panel > * { display: none; }
 #tools-disclosure:not([open]) .tools-panel > #edit-tools { display: contents; }
 #tools-disclosure:not([open]) #edit-tools > * { display: none; }
@@ -4567,4 +4571,4 @@ body:focus-within .earth-stage { display: none; }
 #tools-disclosure:not([open]) .insert-row > * { display: none; }
 #tools-disclosure:not([open]) .insert-row > .field-row { display: contents; }
 #tools-disclosure:not([open]) .field-row > * { display: none; }
-#tools-disclosure:not([open]) .field-row > #undo-button { display: block; justify-self: end; margin: 0.35rem 0 0.5rem; }
+#tools-disclosure:not([open]) .field-row > #undo-button { display: flex; align-items: center; justify-content: center; width: fit-content; min-height: 2.75rem; margin: 0.35rem 0.75rem 0.5rem auto; }
