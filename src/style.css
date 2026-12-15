@@ -4075,3 +4075,35 @@ html[data-contrast="high"]:has(#subject-chem[aria-pressed="true"]) .equation-she
   padding: 0.55rem 0.75rem;
   margin: 0.6rem 0.2rem 0;
 }
+
+/* Open-Tools viewport sheet (visual pass): collapsed resting stage is
+   untouched. When open, the native disclosure anchors to the viewport
+   bottom as one calm sheet; summary stays as its header (Escape/focus
+   return unchanged), panel fills remaining height and scrolls internally
+   once, instead of starting below the fold and double-scrolling. */
+.tools-disclosure[open] {
+  position: fixed;
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  top: auto;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.5rem);
+  margin: 0;
+  background: #11111b;
+  border-radius: 0.9rem;
+  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.55);
+}
+.tools-disclosure[open] .tools-toggle {
+  flex: 0 0 auto;
+  background: #171426;
+  border-radius: 0.9rem 0.9rem 0 0;
+}
+.tools-disclosure[open] .tools-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
