@@ -213,11 +213,6 @@ button {
   gap: 0.75rem;
 }
 
-.brand-mark {
-  color: var(--structure);
-  font-size: var(--text-xl);
-}
-
 .tagline {
   margin-top: 0.4rem;
   color: var(--ink-dim);
@@ -1608,35 +1603,6 @@ html:not([data-mirror="1"]) {
   letter-spacing: 0.13em;
 }
 
-.brand-mark {
-  display: grid;
-  grid-template-columns: repeat(3, 0.24rem);
-  align-items: end;
-  justify-content: center;
-  gap: 0.18rem;
-  width: 2rem;
-  height: 2rem;
-  padding-bottom: 0.45rem;
-  border: 1px solid #c6b6ff;
-  border-radius: 0.375rem;
-  background: #242538;
-}
-
-.brand-mark i {
-  height: 0.52rem;
-  border-radius: 0.2rem;
-  background: #95deff;
-}
-
-.brand-mark i:nth-child(2) {
-  height: 0.95rem;
-  background: var(--lime);
-}
-
-.brand-mark i:nth-child(3) {
-  height: 0.72rem;
-}
-
 .tagline,
 .session-note {
   margin-top: 0;
@@ -2355,11 +2321,6 @@ html:not([data-mirror="1"]) #play-button:hover {
     font-size: var(--text-lg);
   }
 
-  .brand-mark {
-    width: 1.7rem;
-    height: 1.7rem;
-    padding-bottom: 0.3rem;
-  }
 
   #help-open {
     padding: 0.25rem 0.45rem;
@@ -2416,10 +2377,13 @@ html:not([data-mirror="1"]) #play-button:hover {
     outline-offset: 1px;
   }
 
-  .brand-mark i,
   .session-note::before {
     background: Canvas;
     border: 1px solid CanvasText;
+  }
+
+  .wordmark-dot {
+    color: Highlight;
   }
 
   html:not([data-mirror="1"]) .math-surface .m-node[data-selected="true"] {
@@ -2654,10 +2618,8 @@ html:not([data-mirror]) body {background:#050508;color:#f2f2fa}
 .site-header {background:#060609;border-bottom:1px solid #21212c}
 .masthead {display:flex;max-width:96rem;align-items:center;gap:1.3rem;padding:0 var(--gutter);min-height:4.5rem;margin:auto}
 .brand {display:flex;align-items:center;gap:.85rem}
-.brand h1 {font:700 1.2rem/1 var(--sans);letter-spacing:.22em;color:#fff}
-.brand-mark {display:flex;align-items:center;justify-content:center;gap:3px;width:35px;height:36px;border:none;background:none;transform:skew(-14deg)}
-.brand-mark i,.brand-mark i:nth-child(n){position:static;display:block;border-radius:6px;width:4px;height:22px;background:#c7b3ff;transform:none}
-.brand-mark i:nth-child(2){height:34px;background:white}.brand-mark i:nth-child(3){height:17px}
+.brand h1 {font:600 1.2rem/1 var(--serif);letter-spacing:.04em;color:#EDEDF2}
+.wordmark-dot{color:#B0793F}
 .nova-nav,.quick-row {display:flex;align-items:center;gap:.5rem}
 .nova-nav {margin:auto;gap:clamp(.45rem,2.2vw,2.4rem)}
 .nova-nav button,.motion,.quick-row button,#voice-form button,#help-open {font:550 .875rem/1.2 var(--sans);background:none;cursor:pointer;border:0;color:#c0becf;display:inline-flex;align-items:center;justify-content:center;gap:.55rem;min-height:44px;padding:.3rem .4rem}
@@ -3202,8 +3164,7 @@ html[data-contrast="high"] .quick-row button,
 html[data-contrast="high"] #voice-form button,
 html[data-contrast="high"] #help-open { color: #ffffff; }
 html[data-contrast="high"] .nova-nav button:first-child { box-shadow: 0 2px #ffe45c; }
-html[data-contrast="high"] .brand-mark i,
-html[data-contrast="high"] .brand-mark i:nth-child(2) { background: #ffffff; }
+html[data-contrast="high"] .wordmark-dot { color: #ffe45c; }
 html[data-contrast="high"] :focus-visible { outline: 3px solid #ffe45c; outline-offset: 3px; }
 
 /* The paper: expression, selected node, status and footer. */
@@ -4506,3 +4467,16 @@ body:focus-within .earth-stage { display: none; }
    few px of growth. */
 .tools-disclosure[open] .tools-panel .playback .button,
 .tools-disclosure[open] .tools-panel .probe-row .button { min-height: 2.75rem !important; min-width: 2.75rem; }
+
+/* Wordmark and orb states (visual pass, section 10): the brand is set in
+   type (lowercase serif stave with a bronze dot, inside the existing h1 so
+   its size contract is unchanged), and the listening orb morphs between
+   idle/listening/thinking/speaking with transform and opacity transitions
+   only. Reduced-motion blocks above zero every transition duration, and
+   forced-colors already hides #orb, so both preferences stay static. */
+#orb{transform:scale(1);opacity:.85;transform-origin:center;transition:transform .45s ease,opacity .45s ease}
+#speak-equation[data-state="idle"] #orb{transform:scale(1);opacity:.85}
+#speak-equation[data-state="listening"] #orb{transform:scale(calc(1 + var(--orb-level,0)*.12));opacity:1}
+#speak-equation[data-state="thinking"] #orb{transform:scale(.94);opacity:.65}
+#speak-equation[data-state="speaking"] #orb{transform:scale(calc(1 + var(--orb-level,0)*.08));opacity:1}
+.tools-panel #subjects{margin-top:0}
