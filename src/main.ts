@@ -7,6 +7,7 @@ import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
+import { createTeachingLoop } from "./ui/teaching-loop";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
@@ -4501,12 +4502,14 @@ function bootStudentWindow(): void {
         return;
       case "clear":
         visualFactory.clear();
+        lesson.reset();
         return;
       case "next":
         visualFactory.next();
         return;
       case "got-it":
         visualFactory.gotIt();
+        lesson.reset();
         return;
       case "molecule": {
         // Pass 317: spoken/typed control of the Chemistry 3D viewer. Every
@@ -4636,12 +4639,27 @@ function bootStudentWindow(): void {
     modelRouter.cancelAll();
     tutorPanel?.controller.cancel();
   });
+  // Pass 512 (marker: teaching-loop): the free-text path is a lesson loop, not
+  // a one-shot question. A learner who names a topic gets a diagnosis, an
+  // explanation, and a quiz; "got it" clears the visual and the topic. The
+  // loop speaks through announceVisible so the eye, the ear and the mirror
+  // hear one sentence, and it draws through the same visual factory.
+  const lesson = createTeachingLoop({
+    onSpeech: (line) => announceVisible(line.say),
+    onVisual: (visual) => {
+      if (!visual) { visualFactory.clear(); return; }
+      const choice = chooseVisual(visual.topic, state.pack);
+      if (choice.kind === "none") return;
+      const label = visualLabelFor(choice);
+      visualFactory.show(choice.kind, choice.data, label ? { label } : {});
+    },
+  });
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
     cancelSweep();
     piecewiseMode = false;
     apply({ type: "dictate", tree });
   }, runVoiceCommand, (text) => {
-    void tutorPanel?.controller.askQuestion(text);
+    void lesson.handle(text);
   });
   status.textContent = loaded
     ? "Saved document restored from this browser."
