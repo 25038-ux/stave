@@ -296,6 +296,19 @@
             <p id="spoken-chemistry-status" class="motion-practice-status"></p>
           </div>
         </section>
+        <section class="panel" id="fluid-speech" aria-labelledby="fluid-speech-heading">
+          <h2 id="fluid-speech-heading">Fluid speech</h2>
+          <p class="hint">Fix what you just heard without starting over: type the correction and choose Use correction — the current line stops and the corrected line replaces it. Repeat hears the last line again, Slower steps the speech speed down, and Stop silences playback. Typing works with no microphone; “repeat”, “slower” and “stop” mean the same spoken or typed.</p>
+          <div class="motion-spoken">
+            <label for="fluid-speech-correction-input">Correction — replace the last spoken line</label>
+            <input id="fluid-speech-correction-input" type="text" autocomplete="off" spellcheck="false" placeholder="correction: x squared minus four" aria-describedby="fluid-speech-status" />
+            <button type="button" id="fluid-speech-use-button">Use correction</button>
+            <button type="button" id="fluid-speech-repeat-button">Repeat last line</button>
+            <button type="button" id="fluid-speech-slower-button">Slower</button>
+            <button type="button" id="fluid-speech-stop-button">Stop</button>
+            <p id="fluid-speech-status" class="motion-practice-status"></p>
+          </div>
+        </section>
         <div class="tools-jump-row">
 <nav class="nova-nav" aria-label="Workspace">
           <button type="button" data-go="editor">Compose</button>

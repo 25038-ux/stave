@@ -211,6 +211,7 @@ import {
   parseSpokenChemistryUtterance,
   type SpokenChemistryQuiz,
 } from "./ui/spoken-chemistry";
+import { bindFluidSpeechControls, parseFluidSpeechInput, type FluidSpeechIntent } from "./ui/fluid-speech";
 import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
 import { exportTree } from "./core/export";
@@ -2016,6 +2017,67 @@ function bootStudentWindow(): void {
       chemSpokenStatus.textContent = check.message;
       announceVisible(check.message);
     },
+  });
+
+  // Pass 383 (#fluid-speech): corrections interrupt and replace the last
+  // spoken line. Every outcome goes through announceVisible — the one path
+  // that cancels queued browser speech before the new line — or the shared
+  // settings patch, so the correction field can never fork speech routing
+  // or double-speak into a screen reader. Focus never moves.
+  const fluidSpeechStatus = el<HTMLElement>("fluid-speech-status");
+  function runFluidSpeechIntent(intent: FluidSpeechIntent): void {
+    switch (intent.kind) {
+      case "correction":
+        fluidSpeechStatus.textContent = `Corrected — ${intent.text}`;
+        announceVisible(intent.text);
+        return;
+      case "repeat":
+        fluidSpeechStatus.textContent = "Repeating the last line.";
+        handleShortcut("repeat-announcement");
+        return;
+      case "slower": {
+        const next = resolveSpeechSpeedCommand(
+          { kind: "speech-speed", mode: "slower" },
+          state.settings.speechSpeed,
+        );
+        if (next === state.settings.speechSpeed) {
+          fluidSpeechStatus.textContent = `Already at the slowest speed, ${speedLabel(next)}.`;
+          announceVisible(`Already at the slowest speech speed, ${speedLabel(next)}.`);
+          return;
+        }
+        fluidSpeechStatus.textContent = `Slower — ${speedLabel(next)}.`;
+        apply({ type: "settings", patch: { speechSpeed: next } });
+        return;
+      }
+      case "speed": {
+        const next = resolveSpeechSpeedCommand(intent.command, state.settings.speechSpeed);
+        if (intent.command.mode === "query" || next === state.settings.speechSpeed) {
+          fluidSpeechStatus.textContent = `Speech speed ${speedLabel(next)}.`;
+          announceVisible(`Speech speed ${speedLabel(next)}.`);
+          return;
+        }
+        fluidSpeechStatus.textContent = `Speech speed ${speedLabel(next)}.`;
+        apply({ type: "settings", patch: { speechSpeed: next } });
+        return;
+      }
+      case "stop":
+        fluidSpeechStatus.textContent = "Stopped. Nothing is queued.";
+        stopAudio();
+        return;
+      case "unknown":
+        fluidSpeechStatus.textContent = intent.message;
+        announceVisible(intent.message);
+        return;
+    }
+  }
+  bindFluidSpeechControls({
+    input: el<HTMLInputElement>("fluid-speech-correction-input") as never,
+    useButton: el<HTMLButtonElement>("fluid-speech-use-button") as never,
+    repeatButton: el<HTMLButtonElement>("fluid-speech-repeat-button") as never,
+    slowerButton: el<HTMLButtonElement>("fluid-speech-slower-button") as never,
+    stopButton: el<HTMLButtonElement>("fluid-speech-stop-button") as never,
+    onSubmit: (text) => { runFluidSpeechIntent(parseFluidSpeechInput(text)); },
+    onAction: (intent) => { runFluidSpeechIntent(intent); },
   });
 
   function render(): void {
