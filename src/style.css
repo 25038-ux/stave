@@ -597,6 +597,18 @@ select:focus {
   opacity: 0.55;
 }
 
+/*
+ * Pass 507: both Voice model fields are disabled, so they sit outside the tab
+ * order and a keyboard or screen-reader learner could never reach the
+ * "Not connected" status. The fieldset itself is the tab stop (tabindex="0")
+ * and carries the status as its description; give it a visible focus ring so
+ * the stop is not silent for sighted keyboard users.
+ */
+.voice-model-field:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .button {
   min-height: 2.6rem;
   padding: 0.4rem 0.9rem;

@@ -146,3 +146,7 @@ Catalog: **126 entries**, mirrored from `/control/voice-providers.json`. Generat
   enforce this.
 * Licence cells marked "see upstream" are unverified and must be checked
   before use. Placeholders do not imply production readiness.
+* The Settings > Voice model placeholder (pass 309) has its own two empty
+  server-side placeholders, documented in README: `VOICE_MODEL_API_KEY` and
+  `VOICE_MODEL_ID`. They are not provider entries in the catalog above, and
+  no client source reads them.
