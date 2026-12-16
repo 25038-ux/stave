@@ -279,6 +279,19 @@
           <button type="button" id="tutor-check">Check answer</button>
           <p id="tutor-result"></p>
         </section>
+        <section class="panel" id="spoken-chemistry" aria-labelledby="spoken-chemistry-heading">
+          <h2 id="spoken-chemistry-heading">Spoken chemistry</h2>
+          <p class="hint">Ask in words — “show water”, “describe the shape”, “next atom”, “rotate right”, “balance”, “hint” or “quiz me”. Every answer is spoken and shown here, so no sight is needed.</p>
+          <div class="motion-spoken">
+            <label for="spoken-chemistry-ask-input">Ask about chemistry</label>
+            <input id="spoken-chemistry-ask-input" type="text" autocomplete="off" spellcheck="false" placeholder="show water" />
+            <button type="button" id="spoken-chemistry-ask-button">Ask</button>
+            <label for="spoken-chemistry-answer-input">Quiz answer</label>
+            <input id="spoken-chemistry-answer-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="4" />
+            <button type="button" id="spoken-chemistry-check-button">Check answer</button>
+            <p id="spoken-chemistry-status" class="motion-practice-status"></p>
+          </div>
+        </section>
         <div class="tools-jump-row">
 <nav class="nova-nav" aria-label="Workspace">
           <button type="button" data-go="editor">Compose</button>

@@ -198,6 +198,19 @@ import {
   spokenSecondsRefusal,
   type SpokenPractice,
 } from "./ui/spoken-physics";
+import {
+  balanceSentence,
+  bindSpokenChemistryControls,
+  buildChemistryQuiz,
+  checkChemistryAnswer,
+  describeAtomAt,
+  describeShapeSentence,
+  describeSpeciesSentence,
+  hintSentence,
+  nextAtomPosition,
+  parseSpokenChemistryUtterance,
+  type SpokenChemistryQuiz,
+} from "./ui/spoken-chemistry";
 import type { PhysicsMode, PhysicsSolution } from "./core/physics-studio";
 
 import { exportTree } from "./core/export";
@@ -1849,6 +1862,158 @@ function bootStudentWindow(): void {
       }
       const check = checkPracticeAnswer(text, motionPractice.expectedDisplacement);
       motionPracticeStatus.textContent = check.message;
+      announceVisible(check.message);
+    },
+  });
+
+  // Pass 377: spoken chemistry, mounted in the Tools panel as
+  // #spoken-chemistry. One runner for the dedicated Ask field: every
+  // refusal is validated before any edit, the single announceVisible at
+  // the end is the only voice of a successful ask (the viewer announces
+  // its own atom/rotation steps, so those paths only update the visible
+  // status line), and focus never moves — the learner stays in the field.
+  // The chemistry example is loaded only to reach a reaction to talk
+  // about, mirroring the spoken-physics voice entry.
+  const chemSpokenStatus = el<HTMLElement>("spoken-chemistry-status");
+  let chemSpokenQuiz: SpokenChemistryQuiz | null = null;
+
+  const refuseChemAsk = (message: string): void => {
+    chemSpokenStatus.textContent = message;
+    announceVisible(message);
+  };
+  const speakChem = (message: string): void => {
+    chemSpokenStatus.textContent = message;
+    announceVisible(message);
+  };
+
+  function ensureChemStudio(): ReturnType<typeof chemistryStudioFor> {
+    let studio = chemistryStudioFor(state.tree);
+    if (!studio) {
+      loadChemistryExample();
+      studio = chemistryStudioFor(state.tree);
+    }
+    return studio;
+  }
+
+  /** Selects a named species silently; speaks the refusal when absent. */
+  function selectChemSpecies(formula: string | null): boolean {
+    if (!formula) return true;
+    if (moleculeViewer.getModel()?.formula === formula) return true;
+    if (moleculeViewer.selectFormula(formula, { announce: false })) return true;
+    refuseChemAsk(
+      `${formula} is not a species in the current reaction, so there is no ${formula} molecule to show. Nothing changed.`,
+    );
+    return false;
+  }
+
+  function runChemAsk(text: string): void {
+    const request = parseSpokenChemistryUtterance(text);
+    if (!request) {
+      refuseChemAsk(
+        "I could not hear a chemistry action in that. Try \u201Cshow water\u201D, \u201Cdescribe the shape\u201D, \u201Cnext atom\u201D, \u201Cbalance\u201D, \u201Chint\u201D or \u201Cquiz me\u201D. Nothing changed.",
+      );
+      return;
+    }
+    if (request.action === "balance") {
+      const model = chemistryStudioFor(state.tree);
+      if (!model) {
+        refuseChemAsk(`${CHEMISTRY_STUDIO_REFUSAL} Nothing changed.`);
+        return;
+      }
+      const proposal = balanceProposal(model.species);
+      if (!proposal.ok) {
+        refuseChemAsk(`${proposal.message} Nothing changed.`);
+        return;
+      }
+      if (proposal.unchanged) {
+        speakChem(`Already balanced as ${proposal.equation}; no coefficient changed.`);
+        return;
+      }
+      apply({
+        type: "set-values",
+        edits: proposal.coefficients.map((entry) => ({ nodeId: entry.nodeId, value: entry.value })),
+        notice: `Balanced as ${proposal.equation}.`,
+      });
+      chemSpokenQuiz = null;
+      speakChem(`${balanceSentence(chemistryStudioFor(state.tree))} Balanced as ${proposal.equation}.`);
+      return;
+    }
+    const studio = ensureChemStudio();
+    if (!studio) {
+      refuseChemAsk(`${CHEMISTRY_STUDIO_REFUSAL} Nothing changed.`);
+      return;
+    }
+    if (request.action === "hint") {
+      speakChem(hintSentence(studio));
+      return;
+    }
+    if (request.action === "quiz") {
+      const quiz = buildChemistryQuiz(studio);
+      if (!quiz) {
+        refuseChemAsk("No element counts to quiz on in this reaction. Nothing changed.");
+        return;
+      }
+      chemSpokenQuiz = quiz;
+      speakChem(quiz.prompt);
+      return;
+    }
+    if (!selectChemSpecies(request.formula)) return;
+    const model = moleculeViewer.getModel();
+    if (request.action === "show") {
+      speakChem(describeSpeciesSentence(studio, request.formula, model));
+      return;
+    }
+    if (request.action === "describe") {
+      if (!model) {
+        speakChem(describeSpeciesSentence(studio, request.formula, model));
+        return;
+      }
+      speakChem(`${describeShapeSentence(model)} ${describeSpeciesSentence(studio, request.formula, model)}`);
+      return;
+    }
+    if (!model) {
+      refuseChemAsk(describeSpeciesSentence(studio, request.formula, model));
+      return;
+    }
+    if (request.action === "next-atom" || request.action === "previous-atom") {
+      const delta = request.action === "next-atom" ? 1 : -1;
+      const from = moleculeViewer.getView().selected + 1;
+      if (!moleculeViewer.stepAtom(delta)) {
+        refuseChemAsk("No atom to step to in this molecule. Nothing changed.");
+        return;
+      }
+      const now = moleculeViewer.getView().selected + 1;
+      void nextAtomPosition(model, from, delta);
+      chemSpokenStatus.textContent = describeAtomAt(model, now);
+      return;
+    }
+    if (request.action === "selected-atom") {
+      if (!moleculeViewer.describeSelectedAtom()) {
+        refuseChemAsk("No selected atom to describe. Nothing changed.");
+        return;
+      }
+      chemSpokenStatus.textContent = describeAtomAt(model, moleculeViewer.getView().selected + 1);
+      return;
+    }
+    if (request.action === "rotate") {
+      const direction = request.direction ?? "right";
+      if (!moleculeViewer.rotate(direction)) {
+        refuseChemAsk("The molecule could not be rotated. Nothing changed.");
+        return;
+      }
+      chemSpokenStatus.textContent = `Rotated ${direction}. ${describeShapeSentence(model)}`;
+    }
+  }
+
+  bindSpokenChemistryControls({
+    askInput: el<HTMLInputElement>("spoken-chemistry-ask-input") as never,
+    askButton: el<HTMLButtonElement>("spoken-chemistry-ask-button") as never,
+    answerInput: el<HTMLInputElement>("spoken-chemistry-answer-input") as never,
+    checkButton: el<HTMLButtonElement>("spoken-chemistry-check-button") as never,
+    onAsk: (text) => { runChemAsk(text); },
+    onCheck: (text) => {
+      const check = checkChemistryAnswer(text, chemSpokenQuiz);
+      chemSpokenStatus.textContent = check.message;
       announceVisible(check.message);
     },
   });
