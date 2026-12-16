@@ -5,6 +5,8 @@ import { createStaveRouter } from "./ui/model-setup";
 import { bindTutorPanel } from "./ui/tutor-panel";
 import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
+import { visualFactory } from "./ui/visual-factory";
+import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
@@ -2271,6 +2273,19 @@ function bootStudentWindow(): void {
   function announceVisible(text: string, haptic: "" | Parameters<Presenter["announce"]>[1] = ""): void {
     status.textContent = text;
     announce(text, haptic);
+    showVisualFor(text);
+  }
+
+  /**
+   * Pass 489: the voice agent chooses a provisional visual from the sentence
+   * it just spoke. The factory draws it near the orb (data-provisional=true,
+   * aria-hidden until confirmed) and erases it on clear / next / got it.
+   */
+  function showVisualFor(text: string): void {
+    const choice = chooseVisual(text, state.pack);
+    if (choice.kind === "none") return;
+    const label = visualLabelFor(choice);
+    visualFactory.show(choice.kind, choice.data, label ? { label } : {});
   }
 
   function apply(action: AppAction): void {
@@ -4483,6 +4498,15 @@ function bootStudentWindow(): void {
         return;
       case "undo":
         handleShortcut("undo");
+        return;
+      case "clear":
+        visualFactory.clear();
+        return;
+      case "next":
+        visualFactory.next();
+        return;
+      case "got-it":
+        visualFactory.gotIt();
         return;
       case "molecule": {
         // Pass 317: spoken/typed control of the Chemistry 3D viewer. Every

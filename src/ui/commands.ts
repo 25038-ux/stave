@@ -43,6 +43,9 @@ export type VoiceCommand =
   | { kind: "stop" }
   | { kind: "help" }
   | { kind: "undo" }
+  | { kind: "clear" }
+  | { kind: "next" }
+  | { kind: "got-it" }
   | { kind: "tools" }
   | { kind: "speech-speed"; mode: "faster" | "slower" | "normal" | "set" | "query"; value?: number }
   | { kind: "voice-status" };
@@ -109,6 +112,12 @@ export function commandLabel(command: VoiceCommand): string {
       return "Open help";
     case "undo":
       return "Undo the last edit";
+    case "clear":
+      return "Clear the visual";
+    case "next":
+      return "Next visual";
+    case "got-it":
+      return "Got it, erase the visual";
     case "molecule": {
       const formulaLabel: Partial<Record<MoleculeFormulaWord, string>> = {
         H2: "hydrogen (H2)",
@@ -552,6 +561,17 @@ export function parseVoiceInput(raw: string): VoiceParse {
       command: { kind: "undo" },
       label: commandLabel({ kind: "undo" }),
     };
+  }
+
+  // Pass 489: the learner can dismiss or step the provisional visual by voice.
+  if (/^(?:clear|clear\s+(?:the\s+)?(?:visual|screen|stage|picture|diagram)|hide\s+(?:the\s+)?(?:visual|picture|diagram)|erase(?:\s+it)?)$/.test(s)) {
+    return { status: "command", command: { kind: "clear" }, label: commandLabel({ kind: "clear" }) };
+  }
+  if (/^(?:next|next\s+(?:visual|picture|diagram)|show\s+(?:me\s+)?(?:the\s+)?next\s+(?:visual|picture|diagram))$/.test(s)) {
+    return { status: "command", command: { kind: "next" }, label: commandLabel({ kind: "next" }) };
+  }
+  if (/^(?:got\s+it|gotcha|i\s+got\s+it|ok(?:ay)?\s+got\s+it|understood)$/.test(s)) {
+    return { status: "command", command: { kind: "got-it" }, label: commandLabel({ kind: "got-it" }) };
   }
 
   if (

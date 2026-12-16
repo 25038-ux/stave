@@ -1,0 +1,213 @@
+/* visual-factory: small, provisional science visuals around the orb. */
+export type VisualKind = "plot" | "number-line" | "unit-circle" | "geometry" | "vector" | "force" | "molecule" | "reaction" | "table" | "matrix" | "timeline";
+export type Point2 = { x: number; y: number };
+export type Quadratic = { a: number; b: number; c: number };
+export type VisualOptions = { alternative?: string; label?: string };
+export type VisualRecord = { kind: VisualKind; alternative: string; firstPaintMs: number; confirmed: boolean };
+
+export function quadraticGeometry(coefficients: Quadratic): { roots: number[]; vertex: Point2 } {
+  const { a, b, c } = coefficients;
+  const vertex = a === 0 ? { x: 0, y: c } : { x: -b / (2 * a), y: c - (b * b) / (4 * a) };
+  if (a === 0) return { roots: b === 0 ? [] : [-c / b], vertex };
+  const d = b * b - 4 * a * c;
+  const roots = d < 0 ? [] : d === 0 ? [-b / (2 * a)] : [(-b - Math.sqrt(d)) / (2 * a), (-b + Math.sqrt(d)) / (2 * a)].sort((x, y) => x - y);
+  return { roots, vertex };
+}
+
+export const MOLECULE_GEOMETRY = {
+  H2O: { shape: "bent", angleDeg: 104.5, dimension: "2D" },
+  "H3O+": { shape: "pyramidal", angleDeg: 107, dimension: "3D" },
+  CH4: { shape: "tetrahedral", angleDeg: 109.5, dimension: "3D" },
+  CO2: { shape: "linear", angleDeg: 180, dimension: "2D and 3D" },
+} as const;
+
+export function reactionAtomCounts(): { left: Record<string, number>; right: Record<string, number> } {
+  // 2 H2 contributes four H; O2 contributes two O; 2 H2O has the same totals.
+  return { left: { H: 4, O: 2 }, right: { H: 4, O: 2 } };
+}
+
+export function forceFromMassAcceleration(mass: number, acceleration: number): number {
+  return mass * acceleration;
+}
+
+export function visualAlternative(kind: VisualKind, data: unknown): string {
+  if (kind === "plot") {
+    const d = data as Partial<Quadratic>;
+    if ([d.a, d.b, d.c].every((x) => typeof x === "number" && Number.isFinite(x))) {
+      const g = quadraticGeometry(d as Quadratic);
+      return `Quadratic plot; ${g.roots.length ? `roots ${g.roots.join(" and ")}` : "no real roots"}; vertex ${g.vertex.x}, ${g.vertex.y}.`;
+    }
+    return "Quadratic plot.";
+  }
+  if (kind === "molecule") {
+    const formula = typeof data === "string" ? data : String((data as { formula?: unknown } | null)?.formula ?? "H2O");
+    const key = formula.toUpperCase().replace(/\s/g, "");
+    const geometry = MOLECULE_GEOMETRY[key as keyof typeof MOLECULE_GEOMETRY];
+    return geometry ? `${formula}: ${geometry.shape}, ${geometry.angleDeg} degrees; shown in ${geometry.dimension}.` : `Molecule ${formula}.`;
+  }
+  if (kind === "reaction") return "Reaction 2H2 + O2 to 2H2O; each side has 4 hydrogen atoms and 2 oxygen atoms.";
+  if (kind === "force") return "Force diagram; force equals mass times acceleration.";
+  const descriptions: Record<Exclude<VisualKind, "plot" | "molecule" | "reaction" | "force">, string> = {
+    "number-line": "Number line with marked values.", "unit-circle": "Unit circle with axes and angle.", geometry: "Geometry figure with labelled points.", vector: "Vector diagram with direction and magnitude.", table: "Data table.", matrix: "Matrix of values.", timeline: "Timeline with ordered events.",
+  };
+  return descriptions[kind];
+}
+
+type ElementLike = {
+  id?: string; tagName?: string; className?: string; textContent?: string | null; innerHTML?: string; dataset: Record<string, string>;
+  style?: { [key: string]: string | number | undefined }; children?: ElementLike[]; parentNode?: ElementLike | null; hidden?: boolean;
+  append?: (...nodes: ElementLike[]) => void; appendChild?: (node: ElementLike) => ElementLike; remove?: () => void;
+  setAttribute?: (name: string, value: string) => void; getAttribute?: (name: string) => string | null;
+  querySelector?: (selector: string) => ElementLike | null; getContext?: (kind: string) => CanvasRenderingContext2D | null;
+  width?: number; height?: number;
+};
+type DocumentLike = { querySelector: (selector: string) => ElementLike | null; createElement: (tag: string) => ElementLike; createElementNS?: (namespace: string, tag: string) => ElementLike; body?: ElementLike; documentElement?: ElementLike };
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const svgMarkup: Record<VisualKind, string> = {
+  plot: '<path d="M25 100H215M120 15V125"/><path d="M38 28Q120 130 202 28"/><circle cx="62" cy="50" r="3"/><circle cx="178" cy="50" r="3"/><circle cx="120" cy="74" r="3"/>',
+  "number-line": '<path d="M25 70H215M45 62V78M85 62V78M125 62V78M165 62V78M205 62V78"/>',
+  "unit-circle": '<circle cx="120" cy="70" r="45"/><path d="M55 70H185M120 5V125M120 70L151 38"/>',
+  geometry: '<path d="M55 105L120 25L195 105Z"/><path d="M120 25V105"/>',
+  vector: '<path d="M35 105H195M70 105L155 35"/><path d="M145 36L155 35L152 45"/>',
+  force: '<path d="M35 72H195M185 62L195 72L185 82"/><rect x="65" y="55" width="38" height="34" rx="5"/>',
+  molecule: '<path d="M120 65L75 100M120 65L165 100"/><circle cx="120" cy="65" r="14"/><circle cx="75" cy="100" r="9"/><circle cx="165" cy="100" r="9"/>',
+  reaction: '<path d="M35 70H185M175 60L185 70L175 80"/>',
+  table: '<path d="M35 30H205V110H35ZM35 56H205M35 83H205M90 30V110M148 30V110"/>',
+  matrix: '<path d="M78 28H60V112H78M162 28H180V112H162M95 45H105M135 45H145M95 70H105M135 70H145M95 95H105M135 95H145"/>',
+  timeline: '<path d="M30 75H210M55 68V82M115 68V82M175 68V82"/><circle cx="55" cy="75" r="5"/><circle cx="115" cy="75" r="5"/><circle cx="175" cy="75" r="5"/>',
+};
+
+function paint(canvas: ElementLike, kind: VisualKind): void {
+  const ctx = canvas.getContext?.("2d");
+  if (!ctx) return;
+  const c = ctx as CanvasRenderingContext2D;
+  c.clearRect(0, 0, canvas.width ?? 240, canvas.height ?? 140);
+  c.strokeStyle = "#cfc9e6"; c.lineWidth = 2; c.fillStyle = "#d6b477";
+  // Canvas primitives are deliberately simple and scale-independent in the view box.
+  c.beginPath();
+  if (kind === "plot") {
+    c.moveTo(24, 108); c.lineTo(216, 108); c.moveTo(120, 15); c.lineTo(120, 125);
+    c.moveTo(38, 30); c.quadraticCurveTo(120, 130, 202, 30);
+  } else if (kind === "unit-circle") {
+    c.arc(120, 70, 45, 0, Math.PI * 2); c.moveTo(55, 70); c.lineTo(185, 70); c.moveTo(120, 5); c.lineTo(120, 125);
+  } else if (kind === "molecule") {
+    c.moveTo(120, 65); c.lineTo(75, 100); c.moveTo(120, 65); c.lineTo(165, 100); c.stroke();
+    for (const [x, y, r] of [[120,65,14],[75,100,9],[165,100,9]]) { c.beginPath(); c.arc(x,y,r,0,Math.PI*2); c.fill(); }
+    return;
+  } else if (kind === "force" || kind === "vector") {
+    c.moveTo(35, 72); c.lineTo(195, 72); c.lineTo(183, 64); c.moveTo(195,72); c.lineTo(183,80);
+  } else {
+    c.moveTo(25, 70); c.lineTo(215, 70); c.moveTo(55, 62); c.lineTo(55,78); c.moveTo(120,62); c.lineTo(120,78); c.moveTo(185,62); c.lineTo(185,78);
+  }
+  c.stroke();
+}
+
+function appendNode(parent: ElementLike, child: ElementLike): void {
+  if (parent.append) parent.append(child); else parent.appendChild?.(child);
+}
+function removeNode(node: ElementLike): void { if (node.remove) node.remove(); else if (node.parentNode?.children) node.parentNode.children = node.parentNode.children.filter((c) => c !== node); }
+
+function createVisualDocument(doc: DocumentLike, kind: VisualKind, alternative: string, label: string, id: string): ElementLike {
+  const figure = doc.createElement("figure"); figure.className = "visual-card"; figure.dataset = figure.dataset ?? {};
+  figure.dataset.provisional = "true"; figure.dataset.kind = kind; figure.dataset.firstPaintMs = "0";
+  figure.setAttribute?.("data-provisional", "true"); figure.setAttribute?.("aria-hidden", "true"); figure.setAttribute?.("aria-label", alternative);
+  figure.style = { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" };
+  const canvas = doc.createElement("canvas"); canvas.width = 240; canvas.height = 140; canvas.setAttribute?.("aria-hidden", "true"); canvas.setAttribute?.("role", "img"); canvas.setAttribute?.("aria-label", alternative);
+  const svgFactory = doc.createElementNS;
+  if (svgFactory) {
+    const svg = svgFactory(SVG_NS, "svg"); svg.setAttribute?.("viewBox", "0 0 240 140"); svg.setAttribute?.("role", "img"); svg.setAttribute?.("aria-label", alternative); svg.setAttribute?.("aria-hidden", "true");
+    const path = svgFactory(SVG_NS, "path"); path.setAttribute?.("d", (svgMarkup[kind].match(/d="([^"]+)"/) ?? [])[1] ?? "M25 70H215"); path.setAttribute?.("fill", "none"); path.setAttribute?.("stroke", "currentColor"); appendNode(svg, path); appendNode(figure, svg);
+  } else { paint(canvas, kind); appendNode(figure, canvas); }
+  const caption = doc.createElement("figcaption"); caption.className = "visual-label"; caption.textContent = label;
+  caption.setAttribute?.("aria-hidden", "true"); appendNode(figure, caption);
+  figure.dataset.alternative = alternative; figure.dataset.visualId = id;
+  return figure;
+}
+
+export type VisualFactory = {
+  show(kind: VisualKind, data?: unknown, opts?: VisualOptions): VisualRecord;
+  confirm(): void;
+  clear(): void;
+  next(): void;
+  gotIt(): void;
+  records(): readonly VisualRecord[];
+  stage(): ElementLike | null;
+};
+
+export function createVisualFactory(getDocument: () => DocumentLike | null = () => (typeof document === "undefined" ? null : (document as unknown as DocumentLike))): VisualFactory {
+  type Entry = { record: VisualRecord; element: ElementLike; id: string };
+  const entries: Entry[] = [];
+  let serial = 0;
+  let stageEl: ElementLike | null = null;
+  const now = (): number => typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+
+  function ensureStage(): ElementLike | null {
+    const doc = getDocument(); if (!doc) return null;
+    const existing = doc.querySelector("#visual-stage");
+    if (existing) { stageEl = existing; return existing; }
+    const stage = doc.createElement("div"); stage.id = "visual-stage"; stage.className = "visual-stage"; stage.dataset = stage.dataset ?? {};
+    stage.dataset.visualFactory = "visual-factory"; stage.setAttribute?.("aria-hidden", "true");
+    stage.style = { position: "absolute", left: "50%", top: "calc(var(--orb-size, 14rem) + 1rem)", transform: "translateX(-50%)", width: "min(21rem, calc(100vw - 2rem))", maxHeight: "min(42vh, 18rem)", overflow: "auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.5rem", zIndex: "0" };
+    const orb = doc.querySelector("#orb-stage");
+    if (orb?.parentNode) appendNode(orb.parentNode, stage); else appendNode(doc.body ?? doc.documentElement ?? stage, stage);
+    stageEl = stage; return stage;
+  }
+
+  function markCurrent(): void {
+    entries.forEach((entry, index) => {
+      entry.element.style = entry.element.style ?? {};
+      entry.element.style.opacity = index === entries.length - 1 ? "1" : "0.5";
+      entry.element.style.transform = index === entries.length - 1 ? "scale(1)" : "scale(0.96)";
+      entry.element.dataset.primary = index === entries.length - 1 ? "true" : "false";
+    });
+  }
+
+  function erase(): void {
+    for (const entry of entries) {
+      entry.element.style = entry.element.style ?? {}; entry.element.style.opacity = "0";
+      entry.element.style.transitionDuration = "180ms";
+      entry.element.dataset.erasing = "true";
+      const el = entry.element;
+      setTimeout(() => removeNode(el), 180);
+    }
+    entries.length = 0;
+    if (stageEl) stageEl.dataset.count = "0";
+  }
+
+  const api: VisualFactory = {
+    show(kind, data = {}, opts = {}) {
+      const doc = getDocument(); const stage = ensureStage();
+      if (!doc || !stage) return { kind, alternative: opts.alternative ?? visualAlternative(kind, data), firstPaintMs: 0, confirmed: false };
+      if (entries.length >= 2) {
+        const old = entries.shift(); if (old) { old.element.style = old.element.style ?? {}; old.element.style.opacity = "0"; old.element.dataset.erasing = "true"; removeNode(old.element); }
+      }
+      const id = `visual-${++serial}`; const start = now();
+      const alternative = opts.alternative ?? visualAlternative(kind, data);
+      const figure = createVisualDocument(doc, kind, alternative, opts.label ?? alternative, id);
+      appendNode(stage, figure);
+      const elapsed = Math.max(0, now() - start);
+      figure.dataset.firstPaintMs = String(elapsed);
+      figure.setAttribute?.("data-first-paint-ms", String(elapsed));
+      const record = { kind, alternative, firstPaintMs: elapsed, confirmed: false };
+      entries.push({ record, element: figure, id });
+      markCurrent(); stage.dataset.count = String(entries.length);
+      return record;
+    },
+    confirm() {
+      for (const entry of entries) {
+        entry.record.confirmed = true; entry.element.dataset.provisional = "false";
+        entry.element.setAttribute?.("data-provisional", "false"); entry.element.setAttribute?.("aria-hidden", "false");
+      }
+      if (stageEl) stageEl.setAttribute?.("aria-hidden", "false");
+    },
+    clear: erase,
+    next: erase,
+    gotIt: erase,
+    records: () => entries.map((entry) => ({ ...entry.record })),
+    stage: () => stageEl,
+  };
+  return api;
+}
+
+export const visualFactory = createVisualFactory();
