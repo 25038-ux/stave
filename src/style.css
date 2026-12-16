@@ -4710,3 +4710,10 @@ html[data-contrast="high"] #space-field{display:none}
   .earth-stage { display: none !important; }
   #earth { will-change: auto; }
 }
+
+/* Resting screen: voice entry, help and quick actions live inside the
+   collapsed Tools panel (density/ENDGAME v8). Open state keeps them
+   operable in original order; the sheet stacks them at the panel top. */
+.tools-panel > #help-open { justify-self: start; }
+.tools-panel > #voice-form { margin-top: 0.5rem; max-width: 36rem; }
+.tools-panel > .quick-row { grid-column: 1 / -1; margin: 0.5rem 0; }
