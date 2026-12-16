@@ -4753,3 +4753,18 @@ html[data-contrast="high"] #space-field{display:none}
   .workspace .tools-panel > #spoken-chemistry { grid-column: 2; grid-row: 7; }
 }
 .tools-panel #voice-form #speak-equation { width: clamp(6rem, 20vw, 8.5rem); height: clamp(6rem, 20vw, 8.5rem); }
+
+/* Voice-first calm stage (2026-12-16): #voice-form now lives in .compose
+   after .tutor-feedback (expression -> assistant line -> orb/voice entry ->
+   apply -> Tools summary), so speech is reachable at rest without opening
+   Tools; every id, accessible name and handler is unchanged and #help-open
+   remains first in the panel. The borderless orb-hero grid above now takes
+   effect on stage. Compact overrides keep the resting sheet within the
+   density height budget at short viewports. */
+.workspace .compose #voice-form{margin-top:.4rem;row-gap:.3rem}
+#voice-form #speak-equation{width:clamp(6rem,20vw,10rem);height:clamp(6rem,20vw,10rem)}
+@media (max-height: 44rem) {
+  .workspace .compose #expression{min-height:3.5rem}
+  #voice-form #speak-equation{width:5rem;height:5rem}
+  .workspace .compose #voice-form{margin-top:.25rem}
+}

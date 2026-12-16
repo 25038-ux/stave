@@ -101,6 +101,17 @@
             <div class="assistant-line"><span class="assistant-label" aria-hidden="true">Assistant</span><div id="voice-note" role="status"></div><p id="status" class="status" aria-live="off"></p></div><small id="speech-info">Optional voice input may send audio to your browser’s speech service.</small>
             </div>
             
+            <form id="voice-form" autocomplete="off">
+              <button id="speak-equation" type="button" title="Speak a command or equation" aria-label="Speak a command or equation" aria-pressed="false" aria-describedby="speech-info">
+                <canvas id="orb" width="240" height="240" aria-hidden="true"></canvas>
+                
+              </button>
+              <div class="voice-input">
+                <label for="voice-text">Speak or type a command or quadratic</label>
+                <input id="voice-text" type="text" placeholder="Try “why”, “read equation”, or “x squared minus four”" maxlength="165" spellcheck="false" aria-describedby="voice-note status"/>
+              </div>
+              <button id="voice-apply" type="submit" aria-label="Run command or apply equation" title="Run command or apply equation"><svg width="21" height="21" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M10 17V3M4 9l6-6 6 6"/></svg></button>
+            </form>
             <div id="science-guide" hidden></div>
             <section hidden id="chem-studio" class="chem-studio" aria-labelledby="chem-studio-heading">
               <div class="chem-studio-head">
@@ -246,17 +257,7 @@
           <summary id="tools-toggle" class="tools-toggle" aria-expanded="false" aria-controls="tools-panel">Tools — graph, edit, export, preferences and mirror</summary>
           <div id="tools-panel" class="tools-panel" hidden>
 <button id="help-open" type="button" class="button button-quiet">Keyboard help <kbd>?</kbd></button>
-<form id="voice-form" autocomplete="off">
-              <button id="speak-equation" type="button" title="Speak a command or equation" aria-label="Speak a command or equation" aria-pressed="false" aria-describedby="speech-info">
-                <canvas id="orb" width="240" height="240" aria-hidden="true"></canvas>
-                
-              </button>
-              <div class="voice-input">
-                <label for="voice-text">Speak or type a command or quadratic</label>
-                <input id="voice-text" type="text" placeholder="Try “why”, “read equation”, or “x squared minus four”" maxlength="165" spellcheck="false" aria-describedby="voice-note status"/>
-              </div>
-              <button id="voice-apply" type="submit" aria-label="Run command or apply equation" title="Run command or apply equation"><svg width="21" height="21" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M10 17V3M4 9l6-6 6 6"/></svg></button>
-            </form>
+
 <div class="quick-row">
               <button id="quick-play" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.8Q3 1 4 1.5L14 7.4Q15 8 14 8.6L4 14.5Q3 15 3 14Z" fill="currentColor"/></svg>Play curve</button>
               <button id="quick-show-graph" type="button" data-go="graph-panel"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.8 13.2h12.4M3 12.6Q5.8 3.4 8.2 6.8T13.2 3.8"/></svg>Show graph</button>
