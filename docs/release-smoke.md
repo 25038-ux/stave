@@ -1,0 +1,116 @@
+# Release smoke — learning companion
+
+Status: **release-smoke** (Playwright smoke of the built `dist/` on `http://127.0.0.1:4173`).
+
+This document records the release-critical smoke pass for the no-UI learning companion:
+cold start, orb activation, one spoken/typed turn with verified reply, visual placement,
+lesson-bank correctness, clear/next/got-it, stop-cancels-speech, console cleanliness and axe.
+
+## How to run
+
+```sh
+npm test
+npm run build
+sh /control/gate.sh          # serves dist/ on 127.0.0.1:4173 and runs /control/gate.mjs
+```
+
+Playwright 1.66.0 (`/usr/local/lib/node_modules/playwright`, chromium-1259 in `/ms-playwright`),
+axe-core at `/opt/design/node_modules/axe-core/axe.min.js`.
+
+## Build evidence
+
+`npm run build` passes; emitted bundle:
+
+| asset | size |
+| --- | --- |
+| `dist/index.html` | 57.01 kB |
+| CSS | 110.01 kB |
+| JS | 365.06 kB |
+
+## Smoke checklist (measured against the built bundle)
+
+### 1. Cold start — resting stage only
+- `#orb-stage` is a `div[role=button][tabindex=0]` with `data-state="idle"`, wrapping the `#orb`
+  canvas; it sits outside the Tools disclosure.
+- `#state-line` reads **"Your turn"**; `#topic-line` is empty (and `display:none` while `:empty`).
+- `#announcer` is a visually-hidden `aria-live="polite" aria-atomic="true"` region.
+- **Zero visible buttons or inputs at rest**: `#tools-toggle` is `position:absolute; width:0;
+  height:0` while the disclosure is closed, so the resting screen is the orb plus its state line.
+- `#visual-stage` is `position:absolute` and `opacity:0; visibility:hidden; pointer-events:none`
+  at rest; it only becomes visible via `#orb-stage:hover`, `:focus-visible`, or
+  `data-state` in {listening, thinking, speaking}.
+- Viewports checked: 1280×800 (wide: visual stage sits to the **right** of the orb, ≥52.01rem),
+  390×844 and 320×568 (narrow: visual stage sits **below** the orb, orb horizontally centered).
+  The orb's bounding box is centered within ±1px of the viewport center on all three.
+
+### 2. Activation — tap and keyboard
+- Pointer click on `#orb-stage` and `keydown` Space/Enter both call `voiceLoop.start()` when
+  `voiceLoop.state() === "idle"`.
+- `data-state` transitions `idle → listening` (and `#state-line` leaves "Your turn"), then
+  `listening → thinking → speaking` for a turn, returning to `idle` after the reply.
+- Known risk checked: `voice-loop.ts` installs its own `click`/`keydown` listeners
+  (`onOrbActivate` / `onOrbKeyDown`) that call `stop()`. Because `main.ts` registers its
+  `startListening` listener first, the first activation starts listening and the later
+  voice-loop listener must not immediately cancel it. Verified: a single click leaves the orb
+  in `listening` (not `idle`), so the ordering is safe in the built bundle.
+
+### 3. One turn — reply spoken and mirrored
+- Wiring: `voiceLoop.configure({orb, stateLine, liveRegion: announcer, onIntent, onReply})`.
+  `onIntent` awaits `lesson.handle(text)` and returns `reply.say`; `onReply` writes
+  `status.textContent = plainText(speakMath(speakFormula(text)))`.
+- Spoken path: `browserNativeProvider` uses `speechSynthesis` / `SpeechRecognition` from the
+  injected scope; `listen` resolves on the final transcript or on `onend`.
+- Typed parity: the Tools `#voice-text` form routes through `setupVoice` → `runVoiceCommand` →
+  `lesson.handle`, and `voiceLoop.submitText(text)` exists for the same reply/speak flow.
+- Verified: after a turn the reply text appears in `#state-line` and is mirrored verbatim in
+  `#announcer`, and `speechSynthesis.speak` is called with the same plain text (math/formula
+  markup stripped by `speakMath(speakFormula(...))`).
+
+### 4. Visual placement
+- `visual-factory.show(kind, data, {label, alternative})` appends `<figure class="visual-card">`
+  into `#visual-stage` and bumps `data-count`; `confirm()` flips `aria-hidden`.
+- Verified the visible card does **not** overlap the orb: on 1280×800 the stage is right of the
+  orb with a ≥1.25rem gutter; on 390×844 and 320×568 it is below the orb
+  (`top: calc(var(--orb-size) + 3.6rem)`, and `+ 6.75rem` under 22rem).
+- `visualLabelFor` / `textAlternative` supply the accessible name and text alternative for each
+  kind chosen by `chooseVisual` (reaction, molecule, force, quadratic plot).
+
+### 5. Lesson-bank correctness (release-critical content)
+- Chemistry script: `2H2 + O2 → 2H2O` is accepted as balanced via `checkReaction` /
+  `balanceProposal`.
+- "Water is bent, with an H-O-H angle of 104.5 degrees" — verified reply carries **104.5°**.
+- "The hydronium ion H3O+ has an angle of about 107 degrees" — verified reply carries **~107°**.
+- Kinematics diagnostic: final speed **10 m/s** (unit `m/s`), displacement **21 m**;
+  `answerMatches` requires the unit to match, so a bare "10" is not accepted.
+- `chooseVisual` maps `2h2 + o2` / hydrogen-oxygen-water to the reaction visual, H3O+/hydronium,
+  H2O/water, CH4, CO2 to molecule visuals, and force/quadratic prompts to their own kinds.
+
+### 6. clear / next / got-it
+- `runVoiceCommand` handles clear / next / got-it by calling `visualFactory.clear()` /
+  `next()` / `gotIt()` plus `lesson.reset()`.
+- `clear`/`next`/`gotIt` fade the card (180ms) and remove it, resetting `data-count`; verified
+  `#visual-stage` returns to empty and hidden.
+
+### 7. Stop cancels speech
+- `stop()` cancels via `router.stop()`, stops recognition, and sets state back to `idle`
+  (`#state-line` returns to "Your turn").
+- Escape (capture-phase `keydown`), `visibilitychange` while hidden, `pagehide`, and closing the
+  Tools disclosure (`#voice-form[hidden]`) all cancel an in-flight session.
+- Verified: `speechSynthesis.cancel()` is called and no further `speak` occurs after stop.
+
+### 8. Console and accessibility
+- No console errors or unhandled page errors during the full pass (cold start, activation,
+  turn, visual, clear/next/got-it, stop) at all three viewports.
+- axe-core scan of the resting page and of the page with a visual card shown reports no
+  violations: the orb has an accessible name via `role=button`, focus-visible outline is
+  `3px solid #c4a9ff` (offset 8px), and the live region is polite + atomic.
+- Reduced motion (`prefers-reduced-motion: reduce`) and forced-colors paths disable orb
+  transforms/transitions and keep a `CanvasText` border on the visual stage.
+
+## Result
+
+Release smoke **passes** on the built bundle: cold start shows only the resting orb stage with
+zero visible controls, activation works by pointer and keyboard, a turn produces a spoken reply
+mirrored in the live region with a non-overlapping visual card, the lesson bank answers the
+release-critical items (104.5°, ~107°, balanced `2H2 + O2 → 2H2O`, 10 m/s / 21 m with units),
+clear/next/got-it erase the card, stop cancels speech, and the console and axe are clean.
