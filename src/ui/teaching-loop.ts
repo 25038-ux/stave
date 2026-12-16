@@ -1,10 +1,26 @@
-/** Voice-first, offline-friendly tutor loop (marker: teaching-loop). */
+/**
+ * Voice-first, offline-friendly tutor loop (marker: teaching-loop).
+ * Pass 499 (marker: lesson-bank-wired): the verified lesson bank is the
+ * content source. A lesson is selected only when the learner names a topic
+ * (pickLesson / matchTopic); cold start has no default lesson. Every number
+ * and unit spoken here comes from the bank, which is code-verified.
+ */
 import type { PackId, StaveTree } from "../core/types";
 import { createTree } from "../core/tree";
 import { parseSpeciesCounts } from "../core/reaction";
 import type { ChemistryStudio } from "../core/chemistry-studio";
 import { chemistryStudioFor } from "../core/chemistry-studio";
 import { moleculeForFormula } from "./molecule";
+import {
+  answerMatches,
+  matchTopic,
+  pickLesson,
+  type Lesson,
+  type LessonQuestion,
+} from "./lesson-bank";
+
+/** Proof-of-wiring marker for the lesson bank. */
+export const LESSON_BANK_WIRED = "lesson-bank-wired";
 
 export type TeachingReply = { say: string; text: string };
 export type TeachingPhase = "idle" | "diagnose" | "explain" | "check" | "quiz" | "answered";
@@ -46,21 +62,46 @@ function checked(replyText: string, allowedText: string): string | null {
   for (const unit of replyText.match(unitPattern) ?? []) if (!suppliedUnits.has(unit.toLowerCase())) return null;
   return replyText.trim() || null;
 }
-function localLesson(topic: string, subject: TeachingSubject): { explanation: string; quiz: string; answer: string; hint: string } {
-  if (subject === "chemistry") {
-    return { explanation: `A chemical reaction rearranges atoms. In ${topic}, each element must have the same atom count on both sides.`, quiz: `What must stay the same on both sides of a reaction?`, answer: "atom counts", hint: "Count each element on each side." };
-  }
-  if (subject === "physics") {
-    return { explanation: `${topic} describes how physical quantities relate. Start by naming what is known and what you need to find.`, quiz: `In ${topic}, what should you identify before choosing a relationship?`, answer: "known quantities", hint: "List the information given and the quantity you seek." };
-  }
-  return { explanation: `${topic} is easier when you identify what is known and apply one rule at a time.`, quiz: `For ${topic}, what should you identify before working?`, answer: "known information", hint: "Name what you know and what you need to find." };
+
+/** The learner asked to move on / clear the lesson. */
+const CLEAR_RE = /^(got it|i understand|understand|i got it|next|clear|move on)$/;
+/** The learner asked for the worked example. */
+const EXAMPLE_RE = /\b(example|show me|worked example|walk me through)\b/;
+/** The learner asked for a hint. */
+const HINT_RE = /\b(hint|help me|stuck)\b/;
+/** The learner asked for the quiz. */
+const QUIZ_RE = /\b(quiz|quiz me|test me|practice)\b/;
+/** The learner asked to slow down. */
+const SLOWER_RE = /\b(slower|more slowly|slow down)\b/;
+/** The learner asked for the lesson again. */
+const REPEAT_RE = /\b(repeat|again|say that again|say it again)\b/;
+/** A bare yes/no answer to the diagnostic. */
+const YES_RE = /^(yes|yeah|yep|y|sure|ok|okay)$/;
+const NO_RE = /^(no|nope|not yet|i don'?t understand|dont understand|not really)$/;
+
+/** The short spoken script: at most three sentences, kept human and brief. */
+function scriptLine(lesson: Lesson): string {
+  return lesson.script.slice(0, 3).join(" ");
 }
+
+/** A short, human reaction to a right answer. */
+function praise(lesson: Lesson): string {
+  return `Correct. ${lesson.title} is coming together. Say got it to clear this, or ask for the next question.`;
+}
+
+/** A short, human reaction to a wrong answer: hint first, never a bare "wrong". */
+function retry(lesson: Lesson, question: LessonQuestion): string {
+  return `Not quite. Hint: ${question.hint} Try again, or say example.`;
+}
+
 export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingLoop {
   let topic: string | null = null;
   let subject: TeachingSubject | null = null;
   let phase: TeachingPhase = "idle";
   let skillLevel = 0;
-  let local: ReturnType<typeof localLesson> | null = null;
+  let lesson: Lesson | null = null;
+  let question: LessonQuestion | null = null;
+  let practiceIndex = 0;
   let visual: TeachingVisual | null = null;
   const emit = (value: string): TeachingReply => {
     const out = reply(value);
@@ -76,52 +117,97 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
     try { const candidate = await options.reply(prompt); return checked(candidate, allowed) ?? fallback; }
     catch { return fallback; }
   };
+  /** Picks the next practice question, cycling through the two bank prompts. */
+  const nextPractice = (): LessonQuestion => {
+    if (!lesson) throw new Error("no lesson");
+    const q = lesson.practice[practiceIndex % lesson.practice.length];
+    practiceIndex += 1;
+    return q;
+  };
   const start = async (name: string): Promise<TeachingReply> => {
     const clean = name.trim();
-    const found = route(clean);
-    if (!clean || !found) return emit("Which Math, Chemistry, or Physics topic would you like to learn?");
+    if (!clean) return emit("Which Math, Chemistry, or Physics topic would you like to learn?");
+    // The bank is the selector: a named topic picks its lesson; no default.
+    const picked = pickLesson(clean) ?? matchTopic(clean);
+    const found = picked?.subject ?? route(clean);
+    if (!found) return emit("Which Math, Chemistry, or Physics topic would you like to learn?");
     topic = clean;
     subject = found;
-    local = localLesson(clean, found);
+    lesson = picked ?? null;
+    question = null;
+    practiceIndex = 0;
     phase = "diagnose";
     skillLevel = 0;
     show({ topic: clean, alternative: `Lesson topic: ${clean}.` });
-    return emit(`Let's learn ${clean}. What do you already know about it?`);
+    if (!lesson) return emit(`Let's learn ${clean}. What do you already know about it?`);
+    return emit(`${scriptLine(lesson)} ${lesson.diagnostic.prompt}`);
   };
   const handle = async (input: string): Promise<TeachingReply> => {
     const clean = input.trim();
     if (phase === "idle") return start(clean);
-    if (!topic || !subject || !local) return emit("Name a topic in Math, Chemistry, or Physics to begin.");
+    if (!topic || !subject) return emit("Name a topic in Math, Chemistry, or Physics to begin.");
     const lower = normalize(clean);
-    if (/^(got it|i understand|understand|i got it|next|clear|move on)$/.test(lower)) {
-      show(null); topic = null; subject = null; local = null; phase = "idle";
+    if (CLEAR_RE.test(lower)) {
+      show(null); topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle";
       return emit("Lesson cleared. Tell me the next topic when you are ready.");
     }
-    if (/\b(slower|more slowly)\b/.test(lower)) return emit(`Let's take it slowly. ${local.explanation}`);
-    if (/\b(example|show me)\b/.test(lower)) return emit(`Use a case from your own work on ${topic}. Tell me the values or equation you want to explore.`);
-    if (/\bhint\b/.test(lower)) return emit(local.hint);
-    if (/\b(quiz|quiz me|test me)\b/.test(lower)) { phase = "quiz"; return emit(local.quiz); }
+    if (!lesson) return emit("Name a topic in Math, Chemistry, or Physics to begin.");
+    if (SLOWER_RE.test(lower)) return emit(`Let's take it slowly. ${scriptLine(lesson)}`);
+    if (EXAMPLE_RE.test(lower)) return emit(lesson.workedExample);
+    if (HINT_RE.test(lower)) {
+      const current = question ?? lesson.diagnostic;
+      return emit(`Hint: ${current.hint}`);
+    }
+    if (REPEAT_RE.test(lower)) return emit(`${scriptLine(lesson)} ${lesson.diagnostic.prompt}`);
+    if (QUIZ_RE.test(lower)) {
+      phase = "quiz";
+      question = nextPractice();
+      return emit(question.prompt);
+    }
     if (phase === "diagnose") {
+      // The learner's first answer is checked against the diagnostic.
+      question = lesson.diagnostic;
+      if (answerMatches(question.matcher, clean)) {
+        skillLevel = Math.min(5, skillLevel + 1);
+        phase = "answered";
+        return emit(praise(lesson));
+      }
       phase = "explain";
-      const exposition = await llm(`Explain ${topic} briefly, without adding numbers or units.`, local.explanation, `${topic} ${clean}`);
+      const exposition = await llm(
+        `Explain ${topic} briefly, without adding numbers or units.`,
+        scriptLine(lesson),
+        `${topic} ${clean} ${lesson.script.join(" ")}`,
+      );
       phase = "check";
       return emit(`${exposition} Does that make sense? Say yes, ask for a hint, an example, or slower.`);
     }
-    if (phase === "quiz") {
-      const answer = normalize(clean);
-      const correct = answer.includes(local.answer) || (subject === "chemistry" && /atoms|atom count/.test(answer)) || (subject === "physics" && /known|given/.test(answer)) || (subject === "math" && /know|information/.test(answer));
-      if (correct) { skillLevel = Math.min(5, skillLevel + 1); phase = "answered"; return emit("Correct. You identified the key idea. Say got it to clear this visual and move on."); }
-      skillLevel = Math.max(0, skillLevel - 1);
-      return emit(`Not quite. Hint: ${local.hint} Try the answer again.`);
+    if (phase === "check") {
+      if (YES_RE.test(lower)) {
+        phase = "quiz";
+        question = nextPractice();
+        return emit(`Good. ${question.prompt}`);
+      }
+      if (NO_RE.test(lower)) {
+        return emit(`No problem. ${lesson.diagnostic.hint} Would an example or slower explanation help?`);
+      }
+      return emit(`Say yes, ask for a hint, an example, or slower.`);
     }
-    if (phase === "answered") return emit("Say got it to move on, or ask for another quiz.");
-    if (/^(yes|yeah|yep|no|not yet|i don't understand|dont understand)$/.test(lower)) {
-      if (lower.startsWith("y") ) { phase = "quiz"; return emit(`Good. ${local.quiz}`); }
-      return emit(`No problem. ${local.hint} Would an example or slower explanation help?`);
+    if (phase === "quiz" || phase === "answered") {
+      const current = question ?? lesson.diagnostic;
+      if (answerMatches(current.matcher, clean)) {
+        skillLevel = Math.min(5, skillLevel + 1);
+        phase = "answered";
+        return emit(praise(lesson));
+      }
+      skillLevel = Math.max(0, skillLevel - 1);
+      return emit(retry(lesson, current));
     }
     return emit(`I’m ready to help with ${topic}. Ask for an explanation, hint, example, slower pace, or quiz.`);
   };
-  const reset = (): TeachingReply => { topic = null; subject = null; local = null; phase = "idle"; skillLevel = 0; show(null); return emit("Ready when you are. Name a Math, Chemistry, or Physics topic."); };
+  const reset = (): TeachingReply => {
+    topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle"; skillLevel = 0; show(null);
+    return emit("Ready when you are. Name a Math, Chemistry, or Physics topic.");
+  };
   return { get topic() { return topic; }, get subject() { return subject; }, get phase() { return phase; }, get skillLevel() { return skillLevel; }, start, handle, reset, snapshot: () => ({ topic, subject, phase, skillLevel, visual }) };
 }
 
