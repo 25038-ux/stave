@@ -32,6 +32,12 @@ export type VoiceKind = "stt" | "tts" | "sts" | "vad" | "noise";
 export interface SpeakOptions {
   /** Fired when usable audio starts; enables the hedge to race actual playback. */
   onFirstAudio?: () => void;
+  /**
+   * Fired when the winning provider finishes its last sentence (or the race
+   * is cancelled). Lets the caller flip its orb state synchronously with the
+   * browser's `onend` instead of waiting for a microtask.
+   */
+  onEnd?: () => void;
   /** Spoken language, e.g. "en-US". */
   lang?: string;
   /** Dimensionless Web Speech rate (1 = voice default). */
@@ -120,6 +126,12 @@ export type VoiceProviderEntry = VoiceProvider | VoiceProviderConfig;
 
 export interface VoiceRouterConfig {
   providers?: readonly VoiceProviderEntry[];
+  /**
+   * Scope the browser-native provider reads `speechSynthesis` /
+   * `SpeechRecognition` from. Defaults to `globalThis`; the voice loop passes
+   * its injected env so tests and non-browser hosts stay deterministic.
+   */
+  host?: VoiceHost;
   /** Register browser-native Web Speech + SpeechSynthesis. Default true. */
   native?: boolean;
   /** Default hedge window for TTS providers. Default 300 ms. */
@@ -308,15 +320,15 @@ type RecognitionLike = {
 };
 type RecognitionCtor = new () => RecognitionLike;
 
-type VoiceHost = {
+export type VoiceHost = {
   speechSynthesis?: SynthLike;
   SpeechSynthesisUtterance?: UtteranceCtor;
   SpeechRecognition?: RecognitionCtor;
   webkitSpeechRecognition?: RecognitionCtor;
 };
 
-function host(): VoiceHost {
-  return globalThis as unknown as VoiceHost;
+function host(scope?: VoiceHost): VoiceHost {
+  return scope ?? (globalThis as unknown as VoiceHost);
 }
 
 function nativeSpeakAvailable(): boolean {
@@ -326,9 +338,9 @@ function nativeSpeakAvailable(): boolean {
   return true;
 }
 
-function nativeListenAvailable(): boolean {
-  const scope = host();
-  return typeof scope.SpeechRecognition === "function" || typeof scope.webkitSpeechRecognition === "function";
+function nativeListenAvailable(scope?: VoiceHost): boolean {
+  const s = host(scope);
+  return typeof s.SpeechRecognition === "function" || typeof s.webkitSpeechRecognition === "function";
 }
 
 function pickVoice(synth: SynthLike, lang: string): unknown {
@@ -351,16 +363,16 @@ function pickVoice(synth: SynthLike, lang: string): unknown {
  * It is registered last by priority and is never benched, so a dead network,
  * an expired key or a slow proxy cannot leave the learner without a voice.
  */
-export function browserNativeProvider(): VoiceProvider {
+export function browserNativeProvider(hostScope?: VoiceHost): VoiceProvider {
   return {
     id: NATIVE_ID,
     kind: "tts",
     priority: 1000,
     hedgeMs: DEFAULT_TTS_HEDGE_MS,
     timeoutMs: DEFAULT_VOICE_TIMEOUT_MS,
-    available: () => nativeSpeakAvailable() || nativeListenAvailable(),
+    available: () => nativeSpeakAvailable() || nativeListenAvailable(hostScope),
     speak(text, opts, signal) {
-      const scope = host();
+      const scope = host(hostScope);
       const synth = scope.speechSynthesis;
       const Ctor = scope.SpeechSynthesisUtterance;
       // No engine: the text answer still stands, so this is a success.
@@ -389,8 +401,14 @@ export function browserNativeProvider(): VoiceProvider {
           finish(new VoiceCancelledError());
         };
         utterance.onstart = () => opts.onFirstAudio?.();
-        utterance.onend = () => finish();
-        utterance.onerror = () => finish(new Error("voice-router: native speech failed"));
+        utterance.onend = () => {
+          finish();
+          opts.onEnd?.();
+        };
+        utterance.onerror = () => {
+          finish(new Error("voice-router: native speech failed"));
+          opts.onEnd?.();
+        };
         signal.addEventListener("abort", onAbort, { once: true });
         try {
           synth.speak(utterance);
@@ -400,7 +418,7 @@ export function browserNativeProvider(): VoiceProvider {
       });
     },
     listen(opts, signal) {
-      const scope = host();
+      const scope = host(hostScope);
       const Ctor = scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
       if (!Ctor) return Promise.resolve("");
       return new Promise<string>((resolve, reject) => {
@@ -448,8 +466,8 @@ export function browserNativeProvider(): VoiceProvider {
   };
 }
 
-function browserNativeListenProvider(): VoiceProvider {
-  const native = browserNativeProvider();
+function browserNativeListenProvider(scope?: VoiceHost): VoiceProvider {
+  const native = browserNativeProvider(scope);
   return { ...native, kind: "stt", priority: native.priority, speak: undefined };
 }
 
@@ -462,6 +480,7 @@ type HealthRow = {
 };
 
 export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
+  const scope = config.host;
   const ttsHedgeMs = Math.max(20, config.hedgeMs ?? DEFAULT_TTS_HEDGE_MS);
   const sttHedgeMs = Math.max(20, config.sttHedgeMs ?? DEFAULT_STT_HEDGE_MS);
   const timeoutMs = Math.max(200, config.timeoutMs ?? DEFAULT_VOICE_TIMEOUT_MS);
@@ -795,6 +814,7 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
 
     result.ms = Date.now() - started;
     if (active === turn) active = null;
+    opts.onEnd?.();
     return result;
   }
 
@@ -846,8 +866,8 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
   }
 
   if (config.native !== false) {
-    register(browserNativeProvider());
-    register(browserNativeListenProvider());
+    register(browserNativeProvider(scope));
+    register(browserNativeListenProvider(scope));
   }
   registerAll(config.providers ?? []);
 

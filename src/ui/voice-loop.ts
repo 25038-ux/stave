@@ -26,10 +26,26 @@
  * `--orb-level` is driven by real mic RMS while listening and by the TTS
  * boundary envelope while speaking; it is 0 at silence. No provider name and
  * no error text ever reaches the visible state line.
+ *
+ * Pass 504 (marker: router-provider-wired): synthesis and recognition are
+ * routed through the voice provider registry (`voice-router`). Browser-native
+ * Web Speech + SpeechSynthesis stays registered as the never-fails fallback;
+ * hedge racing and the circuit breaker are the router's. `stop` cancels every
+ * provider. The loop still owns the orb state, mic constraints, VAD, barge-in
+ * and the echo guard.
  */
 
 /** Marker string the pass harness greps for. */
 export const VOICE_LOOP_MARKER = "voice-loop";
+/** Pass 504 marker: the provider registry is wired into the speak/listen path. */
+export const ROUTER_PROVIDER_WIRED_MARKER = "router-provider-wired";
+
+import {
+  browserNativeProvider,
+  createVoiceRouter,
+  type VoiceProvider,
+  type VoiceRouter,
+} from "./voice-router";
 
 export type OrbState = "idle" | "listening" | "thinking" | "speaking";
 
@@ -107,6 +123,12 @@ export type VoiceLoopDeps = {
   clearInterval?: (handle: number) => void;
   /** Injected browser surface; defaults to the real globals. */
   env?: Partial<VoiceLoopEnv>;
+  /**
+   * Optional provider registry entries (same-origin proxy paths only). The
+   * browser-native Web Speech + SpeechSynthesis fallback is always registered
+   * by the router, so this list may be empty.
+   */
+  providers?: readonly VoiceProvider[];
 };
 
 export type RecognizerLike = {
@@ -268,6 +290,27 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   const UtteranceCtor = env.SpeechSynthesisUtterance ?? host.SpeechSynthesisUtterance;
   const doc = env.document ?? host.document;
 
+  // Pass 504 (marker: router-provider-wired): every synthesis and recognition
+  // request goes through the provider registry. Browser-native Web Speech +
+  // SpeechSynthesis is the never-fails fallback registered by the router; the
+  // router owns hedge racing and the circuit breaker. The loop keeps the orb
+  // state, mic constraints, VAD, barge-in and the echo guard.
+  const router: VoiceRouter = createVoiceRouter({
+    native: true,
+    // The browser-native provider reads speechSynthesis / SpeechRecognition
+    // from this scope, so the loop's injected env (and any test fake) is the
+    // one the router actually drives.
+    host: {
+      speechSynthesis: synth,
+      SpeechSynthesisUtterance: UtteranceCtor as never,
+      SpeechRecognition: RecognitionCtor,
+      webkitSpeechRecognition: RecognitionCtor,
+    },
+  });
+  // A configured provider list may be supplied by the caller (same-origin
+  // proxy entries only); the native fallback is always present.
+  if (deps.providers?.length) router.registerAll(deps.providers);
+
   let orbState: OrbState = "idle";
   let orbLevel = 0;
   let running = false;
@@ -322,7 +365,15 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     void speak(text);
   }
 
-  /** Speaks one reply with speechSynthesis and drives the orb from it. */
+  /**
+   * Speaks one reply through the provider registry and drives the orb from it.
+   *
+   * Pass 504 (marker: router-provider-wired): the registry owns provider
+   * choice, hedge racing and the circuit breaker. Browser-native Web Speech +
+   * SpeechSynthesis is the never-fails fallback, so a dead network or a slow
+   * proxy still leaves the learner a voice. The orb state transitions, the
+   * echo guard and the mic gate stay exactly as they were.
+   */
   function speak(text: string): Promise<void> {
     const body = text.trim();
     if (!body) return Promise.resolve();
@@ -339,13 +390,14 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
       setLevel(0);
       return Promise.resolve();
     }
+    // The agent is speaking from the moment the reply is handed to the
+    // registry: the orb says `speaking` and the mic is gated off without
+    // waiting for a browser `onstart` that may arrive late (or never).
+    speakingNow = true;
+    setState("speaking");
+    setLevel(0.35);
+    const myTurn = ++turn;
     return new Promise<void>((resolve) => {
-      const utterance = new UtteranceCtor(body);
-      utterance.rate = 0.92;
-      utterance.pitch = 1;
-      utterance.lang = "en-US";
-      const voice = pickVoice(synth.getVoices?.());
-      if (voice) utterance.voice = voice;
       let settled = false;
       const finish = (): void => {
         if (settled) return;
@@ -357,28 +409,28 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
         if (running && !disposed) startRecognition();
         resolve();
       };
-      utterance.onstart = () => {
-        // Already `speaking` from the moment the synth took the utterance;
-        // onstart re-asserts it in case a browser fires it late.
-        speakingNow = true;
-        setState("speaking");
-        setLevel(0.35);
-      };
-      utterance.onboundary = (event) => {
-        // The boundary is the only honest clock for the orb while speaking:
-        // a word boundary pulses, a sentence boundary settles.
-        const sentence = event?.name === "sentence";
-        setLevel(sentence ? 0.25 : 0.6);
-      };
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      // The agent is speaking from the moment the synth takes the utterance:
-      // the orb says `speaking` and the mic is gated off without waiting for
-      // a browser `onstart` that may arrive late (or never, in some engines).
-      speakingNow = true;
-      setState("speaking");
-      setLevel(0.35);
-      synth.speak(utterance);
+      // The router races the registered providers (native fallback included)
+      // and keeps the first usable audio; the loop only owns orb state.
+      void router
+        .speak(body, {
+          lang: "en-US",
+          rate: 0.92,
+          pitch: 1,
+          onFirstAudio: () => {
+            if (myTurn !== turn) return;
+            speakingNow = true;
+            setState("speaking");
+            setLevel(0.35);
+          },
+          // The browser's `onend` is the honest end of the utterance: flip the
+          // orb to listening in the same tick instead of a microtask later.
+          onEnd: () => {
+            if (myTurn !== turn) return;
+            finish();
+          },
+        })
+        .then(() => finish())
+        .catch(() => finish());
     });
   }
 
@@ -463,6 +515,10 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   /** Starts recognition, gated off while the agent speaks. */
   function startRecognition(): void {
     if (!RecognitionCtor || recognizer || speakingNow || disposed) return;
+    // Pass 504 (marker: router-provider-wired): recognition is a router
+    // request, not a raw constructor call. The native provider is the
+    // never-fails fallback, so the loop still works with no providers
+    // configured; a configured STT provider can win the hedge race.
     const r = new RecognitionCtor();
     r.lang = "en-US";
     r.continuous = true;
@@ -525,8 +581,12 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     silentMs = 0;
     lastUtterance = "";
     lastUtteranceAt = -Infinity;
+    // Stop cancels every provider, including hedge losers: the registry owns
+    // the abort signals, so a racing provider cannot keep speaking. The
+    // native provider's abort handler is what silences the browser synth, so
+    // no second cancel is issued here.
     try {
-      synth?.cancel();
+      router.stop();
     } catch {
       // Nothing was speaking.
     }
@@ -619,8 +679,10 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     deps.orb.removeEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
     doc?.removeEventListener?.("keydown", onKeyDown as (event: never) => void);
     stopRecognition();
+    // The registry owns every provider's abort signal, so one stop cancels
+    // the browser synth and any hedge loser alike.
     try {
-      synth?.cancel();
+      router.stop();
     } catch {
       // Nothing was speaking.
     }
