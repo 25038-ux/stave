@@ -4988,3 +4988,38 @@ html:not([data-mirror]) body { min-height: 100vh; }
 html[data-contrast="high"] #editor.workspace .compose #topic-line,
 html[data-contrast="high"] #editor.workspace .compose #state-line { color: #ffffff; }
 html[data-contrast="high"] #editor.workspace .compose #orb-stage:focus-visible { outline: 3px solid #ffffff; }
+
+/* Release-critical pass (2026-12-17): 320x640 resting stage geometry.
+   Measured before (Playwright, 320x640, reduced motion, before this block):
+   #orb-stage 128x128 at y=208-336, #topic-line (2 clamped lines) at
+   y=356-399, #state-line at y=411-432, and the hidden #visual-stage
+   (visibility:hidden, opacity:0) still occupied y=444-565 because the
+   hidden-state rule forced display:grid. A focused or listening orb
+   revealed that pop-up at y=444, only 12px under the state line, and the
+   @media (max-width:22rem) rule moved it to top:calc(orb + 6.75rem)=236px
+   which overlapped the orb and both text lines. This block reserves the
+   pop-up layer its own slot in the ensemble flow below the state line:
+   the hidden stage takes no layout space (display:none), and when shown
+   (hover, focus-visible, listening/thinking/speaking) it becomes a
+   static grid item under the state line, so it can never cover the orb,
+   the topic line or the state line at any width. No ids, names, DOM
+   order, handlers, controls or resting visibility change. */
+#editor.workspace .compose .orb-ensemble { gap: 0; }
+#editor.workspace .compose .visual-stage[hidden] { display: none !important; }
+#editor.workspace .compose .visual-stage { position: static; left: auto; top: auto; transform: none; width: min(21rem, calc(100vw - 2rem)); max-width: 100%; margin: 1rem auto 0; max-height: min(42vh, 18rem); overflow: auto; box-sizing: border-box; }
+@media (max-width: 22rem) {
+  #editor.workspace .compose .visual-stage { width: calc(100vw - 1.5rem); margin-top: 0.75rem; max-height: 15rem; }
+}
+#editor.workspace .compose #orb-stage:hover ~ .visual-stage,
+#editor.workspace .compose #orb-stage:focus-visible ~ .visual-stage,
+#editor.workspace .compose #orb-stage[data-state="listening"] ~ .visual-stage,
+#editor.workspace .compose #orb-stage[data-state="thinking"] ~ .visual-stage,
+#editor.workspace .compose #orb-stage[data-state="speaking"] ~ .visual-stage { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  #editor.workspace .compose .visual-stage,
+  #editor.workspace .compose #orb-stage:hover ~ .visual-stage,
+  #editor.workspace .compose #orb-stage:focus-visible ~ .visual-stage,
+  #editor.workspace .compose #orb-stage[data-state="listening"] ~ .visual-stage,
+  #editor.workspace .compose #orb-stage[data-state="thinking"] ~ .visual-stage,
+  #editor.workspace .compose #orb-stage[data-state="speaking"] ~ .visual-stage { transform: none; }
+}
