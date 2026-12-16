@@ -1,0 +1,10 @@
+[Unit]
+Description=STAVE model guard: keep the LLM layer wired and dist current
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+ExecStart=/usr/bin/python3 /opt/noesis/stave-control/model_guard.py
+TimeoutStartSec=300
