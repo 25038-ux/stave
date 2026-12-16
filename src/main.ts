@@ -7,6 +7,7 @@ import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
+import { plainText, speakFormula, speakMath, textAlternative } from "./ui/speech-format";
 import { createTeachingLoop } from "./ui/teaching-loop";
 import { voiceLoop, type VoiceLoopDeps } from "./ui/voice-loop";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
@@ -2287,7 +2288,13 @@ function bootStudentWindow(): void {
     const choice = chooseVisual(text, state.pack);
     if (choice.kind === "none") return;
     const label = visualLabelFor(choice);
-    visualFactory.show(choice.kind, choice.data, label ? { label } : {});
+    // Pass 500: every visual carries a spoken alternative built from its own
+    // data (marker: speech-format-wired) so the eye and the ear agree.
+    const alternative = textAlternative(choice.kind, choice.data);
+    visualFactory.show(choice.kind, choice.data, {
+      ...(label ? { label } : {}),
+      ...(alternative ? { alternative } : {}),
+    });
   }
 
   function apply(action: AppAction): void {
@@ -4651,19 +4658,27 @@ function bootStudentWindow(): void {
   let voiceTurn = false;
   const lesson = createTeachingLoop({
     onSpeech: (line) => {
+      // Pass 500 (marker: speech-format-wired): the teaching loop speaks
+      // notation ("x^2", "a/b", "H2O"); plainText strips Markdown and
+      // speakMath/speakFormula turn the notation into words the ear can use.
+      const spoken = plainText(speakMath(speakFormula(line.say)));
       if (voiceTurn) {
-        status.textContent = line.say;
-        showVisualFor(line.say);
+        status.textContent = spoken;
+        showVisualFor(spoken);
         return;
       }
-      announceVisible(line.say);
+      announceVisible(spoken);
     },
     onVisual: (visual) => {
       if (!visual) { visualFactory.clear(); return; }
       const choice = chooseVisual(visual.topic, state.pack);
       if (choice.kind === "none") return;
       const label = visualLabelFor(choice);
-      visualFactory.show(choice.kind, choice.data, label ? { label } : {});
+      const alternative = textAlternative(choice.kind, choice.data);
+      visualFactory.show(choice.kind, choice.data, {
+        ...(label ? { label } : {}),
+        ...(alternative ? { alternative } : {}),
+      });
     },
   });
   // Voice loop: the crystal orb listens, thinks and speaks. The resting
@@ -4687,7 +4702,9 @@ function bootStudentWindow(): void {
         }
       },
       onReply: (text) => {
-        status.textContent = text;
+        // Pass 500 (marker: speech-format-wired): the visible status line and
+        // the spoken reply stay one sentence, with notation spelled out.
+        status.textContent = plainText(speakMath(speakFormula(text)));
       },
     });
     const startListening = (): void => {
