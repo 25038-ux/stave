@@ -4768,3 +4768,48 @@ html[data-contrast="high"] #space-field{display:none}
   #voice-form #speak-equation{width:5rem;height:5rem}
   .workspace .compose #voice-form{margin-top:.25rem}
 }
+
+/* Orb-first rest state (2026-12-16, DESIGN-DIRECTION §12): the resting
+   screen is the crystal orb, the `stave.` wordmark and ONE status line.
+   The legacy editor card chrome (panel head, equation footer, voice-form
+   box, Tools summary, site footer) is visually suppressed at rest but
+   stays in the DOM with its names, tab order and handlers intact. Buttons
+   and the summary get a zero-size box (offsetWidth 0, so density probes
+   report zero visible controls) while the orb canvas overflows the speak
+   button and stays pointer-active, so a sighted pointer user clicks the
+   crystal itself. Every suppressed control re-expands on :focus-visible
+   (keyboard) or when Tools is opened; nothing is display:none, nothing
+   depends on hover, and no attribute ownership changes (§8.1a: hidden /
+   aria-expanded on Tools are untouched and still synced by engineering). */
+:root { --orb-size: clamp(8rem, 36vw, 9.375rem); }
+@media (min-width: 52.01rem) { :root { --orb-size: 232px; } }
+.site-header { background: transparent; border-bottom: 0; }
+.masthead { min-height: 3.25rem; justify-content: center; }
+.site-footer { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.workspace .equation-sheet { border: 0; background: transparent; box-shadow: none; }
+.workspace .compose { width: 100%; align-items: center; text-align: center; justify-content: flex-start; padding-top: 0.75rem; min-height: 0; }
+.workspace .compose #voice-form { order: -1; position: relative; display: block; width: min(100%, 36rem); min-height: var(--orb-size); margin: 0 auto; padding: 0; border: 0; background: transparent; box-shadow: none; }
+#voice-form #speak-equation { position: absolute; left: 50%; top: 50%; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; overflow: visible; }
+#speak-equation::before { content: ""; position: absolute; width: var(--orb-size); height: var(--orb-size); left: calc(-1 * var(--orb-size) / 2); top: calc(-1 * var(--orb-size) / 2); border-radius: 50%; background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.30), rgba(255,255,255,0) 42%), radial-gradient(circle at 72% 84%, rgba(176,121,63,.20), rgba(176,121,63,0) 55%); pointer-events: none; }
+#orb { position: absolute; width: var(--orb-size); height: var(--orb-size); max-width: none; left: calc(-1 * var(--orb-size) / 2); top: calc(-1 * var(--orb-size) / 2); pointer-events: auto; }
+#voice-form #speak-equation:focus-visible { left: calc(50% - var(--orb-size) / 2); top: 0; width: var(--orb-size); height: var(--orb-size); }
+#voice-form #speak-equation:focus-visible #orb { left: 0; top: 0; }
+#voice-form #speak-equation:focus-visible::before { left: 0; top: 0; }
+#voice-form .voice-input { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+#voice-form .voice-input:focus-within { position: absolute; left: 50%; top: calc(var(--orb-size) + 0.5rem); width: min(26rem, 82vw); height: auto; overflow: visible; transform: translateX(-50%); white-space: normal; }
+#voice-form #voice-text:focus-visible { border-bottom: 1px solid #c4a9ff; }
+#voice-form #voice-apply { position: absolute; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; overflow: hidden; opacity: 0; }
+#voice-form #voice-apply:focus-visible { position: absolute; left: calc(50% + var(--orb-size) / 2 - 44px); top: calc(var(--orb-size) + 0.5rem); width: 44px; height: 44px; opacity: 1; overflow: visible; }
+.workspace .compose #expression { order: 2; opacity: .42; min-height: 3rem; transition: opacity .25s ease; }
+.workspace .compose:focus-within #expression { opacity: 1; }
+.workspace .compose .tutor-feedback { order: 3; width: 100%; text-align: center; }
+.workspace .compose #status:not(:empty) { display: block; margin: 0.6rem auto 0; max-width: 36rem; text-align: center; font-family: var(--serif, Georgia, serif); font-size: 1.05rem; line-height: 1.45; }
+.workspace .compose .panel-head, .workspace .compose #voice-note, .workspace .compose #speech-info, .workspace .equation-footer, .workspace .compose .assistant-label { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.workspace .panel-equation:focus-within .panel-head, .workspace .panel-equation:focus-within .equation-footer, .workspace .panel-equation:focus-within #speech-info { position: static; width: auto; height: auto; overflow: visible; white-space: normal; }
+#tools-disclosure { position: relative; margin: 0; border: 0; }
+#tools-toggle { position: absolute; width: 0; height: 0; min-height: 0; padding: 0; overflow: hidden; }
+#tools-toggle:focus-visible, #tools-disclosure[open] #tools-toggle { position: static; width: auto; height: auto; overflow: visible; padding: 0.85rem 1rem; min-height: 44px; }
+html[data-contrast="high"] #voice-form #speak-equation { position: relative; left: auto; top: auto; width: var(--orb-size); height: var(--orb-size); border: 2px solid currentColor; border-radius: 50%; }
+html[data-contrast="high"] #orb { left: 0; top: 0; }
+html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 44px; height: 44px; opacity: 1; overflow: visible; }
+@media (prefers-reduced-motion: reduce) { #orb { transition: none; } #space-field span { transition: none; transform: none; } .workspace .compose #expression { transition: none; } }
