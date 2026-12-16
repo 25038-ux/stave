@@ -4699,3 +4699,22 @@ html[data-contrast="high"] #space-field{display:none}
   .workspace .compose #voice-form{margin-top:.35rem}
   .workspace .compose #expression{min-height:4.25rem}
 }
+
+/* Profile pass (2026-12-15): programmatic reveal latency.
+   Measured before (Playwright, local build): clicking #quick-show-graph
+   took 464 ms to settle at 320x877 and 508 ms at 1280x800 under
+   prefers-reduced-motion:no-preference, versus 52 ms / 60 ms under reduce.
+   Frame cost was not the cause (graph-visible frames p50/p95 16.7 ms,
+   0 jank >33 ms in both motion modes). The delay is the
+   html{scroll-behavior:smooth} rule above: every reveal in the app
+   (voice.ts jump buttons, main.ts scrollIntoView calls) omits a behavior
+   value and inherits it, so a focused panel takes ~0.5 s to arrive,
+   breaching the <250 ms first-visual and <100 ms local-feedback budgets
+   (DESIGN-DIRECTION sections 11.3 and 12.4) and delaying visible keyboard
+   focus. Programmatic focus reveals are now instant in both motion
+   modes, matching the reduced-motion experience; wheel/touch scrolling
+   and the button press transitions above are unchanged. No DOM,
+   accessible name, tab order, density or focus-visibility change. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: auto; }
+}
