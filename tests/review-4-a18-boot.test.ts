@@ -318,7 +318,7 @@ describe("review-4 A18: student boot", () => {
       helpRows().map((row) => row.action),
     );
     expect((byId.get("coordinate-body") as StubElement).descendants().length).toBeGreaterThan(0);
-    expect((byId.get("status") as StubElement).textContent).toMatch(/Quadratic demo loaded/);
+    expect((byId.get("status") as StubElement).textContent).toMatch(/Ready when you are/);
   });
 
   it("prints and names the digit of every palette slot that has one", async () => {

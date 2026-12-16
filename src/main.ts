@@ -8,6 +8,7 @@ import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { createTeachingLoop } from "./ui/teaching-loop";
+import { voiceLoop, type VoiceLoopDeps } from "./ui/voice-loop";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
@@ -4644,8 +4645,19 @@ function bootStudentWindow(): void {
   // explanation, and a quiz; "got it" clears the visual and the topic. The
   // loop speaks through announceVisible so the eye, the ear and the mirror
   // hear one sentence, and it draws through the same visual factory.
+  // Pass 497: the orb is the product loop. A spoken turn routes through the
+  // same teaching loop as a typed question, but the voice loop owns speech
+  // and the live region for that turn so a reply is never spoken twice.
+  let voiceTurn = false;
   const lesson = createTeachingLoop({
-    onSpeech: (line) => announceVisible(line.say),
+    onSpeech: (line) => {
+      if (voiceTurn) {
+        status.textContent = line.say;
+        showVisualFor(line.say);
+        return;
+      }
+      announceVisible(line.say);
+    },
     onVisual: (visual) => {
       if (!visual) { visualFactory.clear(); return; }
       const choice = chooseVisual(visual.topic, state.pack);
@@ -4654,6 +4666,38 @@ function bootStudentWindow(): void {
       visualFactory.show(choice.kind, choice.data, label ? { label } : {});
     },
   });
+  // Voice loop: the crystal orb listens, thinks and speaks. The resting
+  // stage stays "Your turn"; the first tap / Space / Enter on the orb opens
+  // the microphone (a user gesture, so the browser allows it), and from then
+  // on the loop owns the turn, the state line and the orb level.
+  const orbStage = document.querySelector<HTMLElement>("#orb-stage");
+  const stateLine = document.querySelector<HTMLElement>("#state-line");
+  if (orbStage && stateLine) {
+    voiceLoop.configure({
+      orb: orbStage as unknown as VoiceLoopDeps["orb"],
+      stateLine,
+      liveRegion: announcer,
+      onIntent: async (text) => {
+        voiceTurn = true;
+        try {
+          const reply = await lesson.handle(text);
+          return reply.say;
+        } finally {
+          voiceTurn = false;
+        }
+      },
+      onReply: (text) => {
+        status.textContent = text;
+      },
+    });
+    const startListening = (): void => {
+      if (voiceLoop.state() === "idle") void voiceLoop.start();
+    };
+    orbStage.addEventListener("click", startListening);
+    orbStage.addEventListener("keydown", (event) => {
+      if (event.key === " " || event.key === "Enter" || event.key === "Spacebar") startListening();
+    });
+  }
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
     cancelSweep();
     piecewiseMode = false;
@@ -4663,7 +4707,7 @@ function bootStudentWindow(): void {
   });
   status.textContent = loaded
     ? "Saved document restored from this browser."
-    : (unreadableNotice ?? "Quadratic demo loaded. Arrow keys move the structural cursor.");
+    : (unreadableNotice ?? "Ready when you are. Name a topic to begin.");
 
   // Pass 157: the heartbeat used to skip while `document.hidden`, which is
   // exactly the state the student window is in whenever the instructor is
