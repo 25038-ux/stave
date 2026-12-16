@@ -4717,3 +4717,39 @@ html[data-contrast="high"] #space-field{display:none}
 .tools-panel > #help-open { justify-self: start; }
 .tools-panel > #voice-form { margin-top: 0.5rem; max-width: 36rem; }
 .tools-panel > .quick-row { grid-column: 1 / -1; margin: 0.5rem 0; }
+
+/* Voice-first open sheet (profile pass 2026-12-16): measured before this
+   block (local Playwright, 390x844 / 1280x800, Tools open) frame times were
+   flat 60 fps everywhere (rest, Tools open, graph scrub dispatch 2-5 ms,
+   chem/molecule and phys/motion playing all p50/p95 16.7 ms, 0 jank), so
+   the slowest visible interaction was not paint: it was reach. #voice-form
+   (the orb speak button, typed entry, apply) auto-placed ~7,200 px down
+   the sheet at 390x844 and ~4,300 px at 1280x800, behind the graph/edit
+   columns, so the first thing a learner who opened Tools could not do was
+   speak. The open sheet now follows DOM order visually: sticky jump row,
+   help, then the voice form, quick actions, tutor, spoken chemistry, and
+   only then graph/editor and document/sidebar columns. Placement is CSS
+   grid only: no DOM, id, accessible name, tab order, handler or
+   hidden/aria-expanded change (tools-disclosure.ts still owns sync), and
+   the collapsed panel stays display:none so resting density is untouched.
+   The open-state orb button is capped at 8.5rem (still >=96 px) so speak +
+   entry fit near the sheet top instead of deep in its scroll. */
+.workspace .tools-panel > .tools-jump-row { grid-row: 1; grid-column: 1 / -1; }
+.workspace .tools-panel > #help-open { grid-row: 2; grid-column: 1; justify-self: start; }
+.workspace .tools-panel > #voice-form { grid-row: 3; grid-column: 1 / -1; width: min(100%, 36rem); margin: 0.5rem auto 0; }
+.workspace .tools-panel > .quick-row { grid-row: 4; grid-column: 1 / -1; margin: 0.5rem 0; justify-content: center; }
+.workspace .tools-panel > #tutor-panel { grid-row: 5; grid-column: 1 / -1; }
+.workspace .tools-panel > #spoken-chemistry { grid-row: 6; grid-column: 1 / -1; }
+.workspace .tools-panel > #graph-panel { grid-row: 7; }
+.workspace .tools-panel > #edit-tools { grid-row: 8; }
+.workspace .tools-panel > .document-tools { grid-row: 9; }
+.workspace .tools-panel > .sidebar { grid-row: 10; }
+@media (min-width: 70rem) {
+  .workspace .tools-panel > #graph-panel { grid-column: 1; grid-row: 5; }
+  .workspace .tools-panel > #edit-tools { grid-column: 2; grid-row: 5; }
+  .workspace .tools-panel > .document-tools { grid-column: 1; grid-row: 6; }
+  .workspace .tools-panel > .sidebar { grid-column: 2; grid-row: 6; }
+  .workspace .tools-panel > #tutor-panel { grid-column: 1; grid-row: 7; }
+  .workspace .tools-panel > #spoken-chemistry { grid-column: 2; grid-row: 7; }
+}
+.tools-panel #voice-form #speak-equation { width: clamp(6rem, 20vw, 8.5rem); height: clamp(6rem, 20vw, 8.5rem); }
