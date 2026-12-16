@@ -4557,25 +4557,7 @@ body:focus-within .earth-stage { display: none; }
   #speak-equation[aria-pressed="true"] #orb { transform: scale(1.08); opacity: 1; }
 }
 
-/* Resting Undo beside Tools: DOM order stays kind-select < remove < undo < redo
-   (review-25/38 pins), so no markup move. When Tools is closed the panel is
-   display:contents (no box, height 0) and every branch is hidden except the
-   path to #undo-button, which renders at rest just below the Tools toggle.
-   When open, panel.hidden=false and none of these rules apply. The pinned
-   .tools-panel[hidden]{display:none} rule above is left intact. The scoped
-   !important below is required: the global `[hidden]{display:none!important}`
-   reset (kept intact for the mirror guard) otherwise beats this rule and the
-   promoted Undo never renders; here the id-scoped selector outranks the bare
-   attribute selector among !important rules, only while Tools is closed. */
-#tools-disclosure:not([open]) > .tools-panel[hidden] { display: contents !important; }
-#tools-disclosure:not([open]) .tools-panel > * { display: none; }
-#tools-disclosure:not([open]) .tools-panel > #edit-tools { display: contents; }
-#tools-disclosure:not([open]) #edit-tools > * { display: none; }
-#tools-disclosure:not([open]) #edit-tools > .insert-row { display: contents; }
-#tools-disclosure:not([open]) .insert-row > * { display: none; }
-#tools-disclosure:not([open]) .insert-row > .field-row { display: contents; }
-#tools-disclosure:not([open]) .field-row > * { display: none; }
-#tools-disclosure:not([open]) .field-row > #undo-button { display: flex; align-items: center; justify-content: center; width: fit-content; min-height: 2.75rem; margin: 0.35rem 0.75rem 0.5rem auto; }
+/* Profile pass 2026-12-16: Undo lives inside Tools (DOM order unchanged); a closed panel paints nothing at rest. */
 
 
 /* Single assistant line (visual pass, 2026-12-15): the voice-entry feedback
@@ -4717,4 +4699,14 @@ html[data-contrast="high"] #space-field{display:none}
    accessible name, tab order, density or focus-visibility change. */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: auto; }
+}
+/* Profile pass 2026-12-16 (resting paint budget): the decorative, aria-hidden
+   #earth atlas was the slowest resting paint (prior in-CSS profile: ~90 ms/frame
+   unfocused at 1280px vs ~16.7 ms when parked). Park it on wide screens so the
+   resting composition is the crystal orb hero + equation + single assistant line;
+   it holds no focusable content, science canvases are unaffected, forced-colors
+   and reduced-motion rules above are untouched. */
+@media (min-width: 52.01rem) and (forced-colors: none) {
+  .earth-stage { display: none !important; }
+  #earth { will-change: auto; }
 }
