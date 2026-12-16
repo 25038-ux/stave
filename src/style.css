@@ -2489,6 +2489,27 @@ html:not([data-mirror="1"]) #play-button:hover {
 
   /* Section 11 decorative field: no paint in the user palette. */
   #space-field { display: none; }
+
+  /* Pass 509 — Voice model fields stay legible in forced-colors mode.
+     Measured in Chromium (390x844, forcedColors: active) before this rule:
+     #voice-api-key computed to rgb(96,0,0) at opacity 0.55 on a white
+     Canvas => effective rgb(168,115,115) = 3.91:1, below the 4.5:1
+     body-text floor. The 0.55 opacity is a dark-theme dimming cue; in the
+     user-selected system palette the disabled state is already carried by
+     the system GrayText colour and the "Not connected" status words, so the
+     opacity is reset to 1 and the system palette is left in charge. No
+     value, storage, network or secret path is added; the fields stay
+     disabled and empty. */
+  .voice-model-field input:disabled {
+    opacity: 1;
+    color: GrayText;
+    background: Canvas;
+    border: 1px solid GrayText;
+  }
+  .voice-model-field label,
+  .voice-model-field .hint {
+    color: CanvasText;
+  }
 }
 
 
