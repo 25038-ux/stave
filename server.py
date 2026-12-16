@@ -35,6 +35,11 @@ PORT = int(os.environ.get("STAVE_PORT", "8080"))
 GATEWAY_URL = os.environ.get("STAVE_GATEWAY", "http://172.30.77.1:4080/v1/chat/completions")
 GATEWAY_TOKEN = os.environ.get("STAVE_GATEWAY_TOKEN", "").strip()
 ALLOWED_MODELS = {
+    # The learner's brain. Ember and NIM are the development backbone for the
+    # STAVE agents, not the tutor: `noesis-tutor` leads with the fast healthy
+    # providers and keeps the rest as hedges. The others stay allowlisted so a
+    # future flash or voice model can be selected without a code change.
+    "noesis-tutor",
     "noesis-code",
     "noesis-primary",
     "noesis-fast",

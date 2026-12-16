@@ -19,7 +19,11 @@ declare global {
 export const ROUTER_LOCAL_FALLBACK =
   "I can still walk this through step by step. Ask me to repeat the last line.";
 
-const PROXY_MODEL = "noesis-code";
+// The learner's brain. `noesis-tutor` is the gateway alias led by the fast
+// healthy providers (Groq, Gemini); Ember and NIM are the development backbone
+// for the STAVE agents, not the tutor. Flash and voice models join the same
+// alias later through the provider registry, with no client change.
+const PROXY_MODEL = "noesis-tutor";
 const PROXY_PATH = "/v1/chat/completions";
 const PROBE_MS = 1500;
 
@@ -81,8 +85,10 @@ export function createStaveRouter(local: () => string = () => ROUTER_LOCAL_FALLB
     local,
     providers,
     hedgeMs: 900,
-    fallbackAfterMs: 1800,
-    timeoutMs: 7000,
+    // The gateway answers a small turn in under a second and has its own 12 s
+    // deadline. Wait long enough for a real answer, then answer locally.
+    fallbackAfterMs: 3500,
+    timeoutMs: 9000,
   });
 
   if (typeof window !== "undefined") {
