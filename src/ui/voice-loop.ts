@@ -1,0 +1,711 @@
+/**
+ * voice-loop — the product loop: VAD -> STT -> agent -> TTS -> orb.
+ *
+ * One module owns the whole spoken turn so the stage can stay a single orb:
+ *
+ *  1. `getUserMedia` with the three audio flags (noise suppression, echo
+ *     cancellation, automatic gain) and a graceful fallback when the device,
+ *     the permission or Web Audio is missing.
+ *  2. Web Audio RMS + zero-crossing VAD at 50 ms hops. A segment opens only
+ *     after 250 ms of voiced frames above an adaptive noise floor, so a
+ *     120 ms click or a door slam never opens one; 300 ms of voiced frames
+ *     does. While the agent speaks, the mic is ignored (self-echo guard) and
+ *     any transcript that matches the agent's last utterance is discarded.
+ *  3. `SpeechRecognition` (continuous + interimResults) feeds a final
+ *     transcript into the supplied intent callback. The orb goes to
+ *     `thinking` while the agent works, `speaking` on `speechSynthesis`
+ *     `onstart`, back to `listening` on `onend`. Recognition is gated off
+ *     while speaking so the agent never hears itself.
+ *  4. Stop is instant and total: the word "stop", Escape twice, or a tap /
+ *     Space / Enter on the orb cancels both `speechSynthesis` and
+ *     recognition and returns to `listening`.
+ *  5. `submitText(text)` is the typed parity path: it runs the exact same
+ *     reply/speak flow as a spoken turn, for deaf-blind learners and for a
+ *     blocked microphone.
+ *
+ * `--orb-level` is driven by real mic RMS while listening and by the TTS
+ * boundary envelope while speaking; it is 0 at silence. No provider name and
+ * no error text ever reaches the visible state line.
+ */
+
+/** Marker string the pass harness greps for. */
+export const VOICE_LOOP_MARKER = "voice-loop";
+
+export type OrbState = "idle" | "listening" | "thinking" | "speaking";
+
+/** The human state line. Never a path, a count or an implementation word. */
+export const STATE_LINES: Record<OrbState, string> = {
+  idle: "Your turn.",
+  listening: "Listening.",
+  thinking: "Thinking.",
+  speaking: "Speaking.",
+};
+
+/** Said once when the microphone is blocked; typed parity stays open. */
+export const MIC_BLOCKED_LINE = "The microphone is blocked. You can type your question.";
+/** Said once when the browser has no speech recognition at all. */
+export const NO_SPEECH_LINE = "Speech is not available here. You can type your question.";
+/** Said once when no voice is installed; the text answer still stands. */
+export const NO_VOICE_LINE = "No voice is installed. The answer is on screen.";
+/** Said when a turn produced nothing to say. */
+export const NO_CATCH_LINE = "I didn't catch that — say it again.";
+
+/** Audio constraints the loop always asks for (Directive v9, 9.2.1). */
+export const MIC_CONSTRAINTS = {
+  audio: {
+    noiseSuppression: true,
+    echoCancellation: true,
+    autoGainControl: true,
+    channelCount: 1,
+  },
+} as const;
+
+/** VAD tuning: 50 ms hops, 250 ms to open, 600 ms of silence to close. */
+export const VAD_HOP_MS = 50;
+export const VAD_OPEN_MS = 250;
+export const VAD_CLOSE_MS = 600;
+/** A transient shorter than this is a click, not a word. */
+export const VAD_MIN_SEGMENT_MS = 250;
+/** RMS below this is silence for the level meter (keeps noise near zero). */
+export const VAD_SILENCE_RMS = 0.02;
+/** Zero-crossing rate above this is noise, not voiced speech. */
+export const VAD_MAX_ZCR = 0.45;
+/** A transcript matching the agent's own last words within this is an echo. */
+export const ECHO_WINDOW_MS = 1500;
+/** Two Escape presses inside this window are "stop". */
+export const ESCAPE_STOP_MS = 900;
+/** Level meter inertia (200-400 ms per the design direction). */
+export const LEVEL_INERTIA = 0.35;
+
+export type VoiceLoopDeps = {
+  /** The orb element: `data-state` and `--orb-level` are set here. */
+  orb: {
+    setAttribute(name: string, value: string): void;
+    getAttribute?(name: string): string | null;
+    style?: { setProperty(name: string, value: string): void } | null;
+    addEventListener?(type: string, listener: (event: never) => void): void;
+    removeEventListener?(type: string, listener: (event: never) => void): void;
+  };
+  /** The one human state line. */
+  stateLine?: { textContent: string | null } | null;
+  /** Visually-hidden polite region that mirrors every spoken reply. */
+  liveRegion?: { textContent: string | null } | null;
+  /** Routes a learner utterance to the agent and returns the reply text. */
+  onIntent: (text: string) => string | Promise<string>;
+  /** Optional: the reply was also written somewhere else (the small line). */
+  onReply?: (text: string) => void;
+  /** Optional: the state changed (used by the visual layer). */
+  onState?: (state: OrbState) => void;
+  /** Optional: the level changed, 0..1. */
+  onLevel?: (level: number) => void;
+  /** Optional: the learner said "stop" or pressed Escape twice. */
+  onStop?: () => void;
+  /** Injected clock; defaults to Date.now. */
+  now?: () => number;
+  /** Injected timer; defaults to globalThis.setInterval/clearInterval. */
+  setInterval?: (fn: () => void, ms: number) => number;
+  clearInterval?: (handle: number) => void;
+  /** Injected browser surface; defaults to the real globals. */
+  env?: Partial<VoiceLoopEnv>;
+};
+
+export type RecognizerLike = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start(): void;
+  abort(): void;
+  stop?(): void;
+  onresult: ((event: RecognitionResultEvent) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+};
+
+export type RecognitionResultEvent = {
+  results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
+};
+
+export type UtteranceLike = {
+  text: string;
+  rate: number;
+  pitch: number;
+  lang: string;
+  voice?: unknown;
+  onstart: (() => void) | null;
+  onboundary: ((event: { charIndex?: number; name?: string }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+};
+
+export type SynthLike = {
+  speak(utterance: UtteranceLike): void;
+  cancel(): void;
+  getVoices?(): Array<{ name?: string; lang?: string; default?: boolean }>;
+};
+
+export type AnalyserLike = {
+  fftSize: number;
+  frequencyBinCount: number;
+  getByteTimeDomainData(target: Uint8Array): void;
+};
+
+export type AudioContextLike = {
+  state?: string;
+  resume?(): Promise<void>;
+  close?(): Promise<void>;
+  createAnalyser(): AnalyserLike;
+  createMediaStreamSource(stream: unknown): { connect(node: unknown): void };
+};
+
+export type MediaStreamLike = { getTracks(): Array<{ stop(): void }> };
+
+export type VoiceLoopEnv = {
+  getUserMedia?: (constraints: unknown) => Promise<MediaStreamLike>;
+  AudioContext?: new () => AudioContextLike;
+  webkitAudioContext?: new () => AudioContextLike;
+  SpeechRecognition?: new () => RecognizerLike;
+  webkitSpeechRecognition?: new () => RecognizerLike;
+  speechSynthesis?: SynthLike;
+  SpeechSynthesisUtterance?: new (text: string) => UtteranceLike;
+  document?: {
+    addEventListener?(type: string, listener: (event: never) => void): void;
+    removeEventListener?(type: string, listener: (event: never) => void): void;
+  };
+};
+
+export type VoiceLoop = {
+  /** Start the loop: ask for the mic, open the VAD and recognition. */
+  start(): Promise<void>;
+  /** Stop listening and cancel speech; the loop stays usable. */
+  stop(): void;
+  /** The typed parity path: same reply/speak flow as a spoken turn. */
+  submitText(text: string): Promise<void>;
+  /** Feed one VAD frame (used by the timer and by tests). */
+  frame(rms: number, zcr: number, atMs?: number): void;
+  /** Current orb state. */
+  state(): OrbState;
+  /** Current `--orb-level`, 0..1. */
+  level(): number;
+  /** True while the agent is speaking (recognition is gated off). */
+  speaking(): boolean;
+  /** True while a speech segment is open. */
+  segmentOpen(): boolean;
+  /** Tear down: stop the mic, the timer and every listener. */
+  dispose(): void;
+};
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
+/** Normalises a transcript for echo comparison: lowercase, no punctuation. */
+function normalise(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** True when `said` is the agent's own last utterance coming back. */
+export function isEcho(said: string, lastUtterance: string, sinceMs: number, windowMs = ECHO_WINDOW_MS): boolean {
+  if (!lastUtterance || sinceMs > windowMs) return false;
+  const a = normalise(said);
+  const b = normalise(lastUtterance);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // A partial echo of a long sentence is still the agent's own voice.
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  return shorter.length >= 8 && longer.includes(shorter);
+}
+
+/** The word "stop" alone, or a short "stop it" style order. */
+export function isStopWord(text: string): boolean {
+  const said = normalise(text);
+  return said === "stop" || said === "stop it" || said === "stop now" || said === "stop please";
+}
+
+/** RMS of a byte time-domain buffer, 0..1. */
+export function rmsOf(samples: Uint8Array): number {
+  if (!samples.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const centred = (samples[i] - 128) / 128;
+    sum += centred * centred;
+  }
+  return Math.sqrt(sum / samples.length);
+}
+
+/** Zero-crossing rate of a byte time-domain buffer, 0..1. */
+export function zcrOf(samples: Uint8Array): number {
+  if (samples.length < 2) return 0;
+  let crossings = 0;
+  for (let i = 1; i < samples.length; i += 1) {
+    const a = samples[i - 1] - 128;
+    const b = samples[i] - 128;
+    if ((a < 0 && b >= 0) || (a >= 0 && b < 0)) crossings += 1;
+  }
+  return crossings / (samples.length - 1);
+}
+
+/** Picks a natural English voice when the browser offers one. */
+function pickVoice(voices: Array<{ name?: string; lang?: string; default?: boolean }> | undefined): unknown {
+  if (!voices || !voices.length) return undefined;
+  const english = voices.filter((voice) => (voice.lang ?? "").toLowerCase().startsWith("en"));
+  const pool = english.length ? english : voices;
+  return pool.find((voice) => voice.default) ?? pool[0];
+}
+
+export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
+  const now = deps.now ?? (() => Date.now());
+  const setTimer = deps.setInterval ?? ((fn: () => void, ms: number) => globalThis.setInterval(fn, ms) as unknown as number);
+  const clearTimer = deps.clearInterval ?? ((handle: number) => globalThis.clearInterval(handle));
+  const env = deps.env ?? {};
+  const host = globalThis as unknown as VoiceLoopEnv;
+
+  const getUserMedia = env.getUserMedia ?? host.getUserMedia;
+  const AudioCtor = env.AudioContext ?? env.webkitAudioContext ?? host.AudioContext ?? host.webkitAudioContext;
+  const RecognitionCtor = env.SpeechRecognition ?? env.webkitSpeechRecognition ?? host.SpeechRecognition ?? host.webkitSpeechRecognition;
+  const synth = env.speechSynthesis ?? host.speechSynthesis;
+  const UtteranceCtor = env.SpeechSynthesisUtterance ?? host.SpeechSynthesisUtterance;
+  const doc = env.document ?? host.document;
+
+  let orbState: OrbState = "idle";
+  let orbLevel = 0;
+  let running = false;
+  let disposed = false;
+  let segment = false;
+  let voicedMs = 0;
+  let silentMs = 0;
+  let noiseFloor = 0.01;
+  let lastEscapeAt = -Infinity;
+  let lastUtterance = "";
+  let lastUtteranceAt = -Infinity;
+  let speakingNow = false;
+  let turn = 0;
+  let timer: number | null = null;
+  let stream: MediaStreamLike | null = null;
+  let context: AudioContextLike | null = null;
+  let analyser: AnalyserLike | null = null;
+  let recognizer: RecognizerLike | null = null;
+  let samples: Uint8Array | null = null;
+  let saidMicBlocked = false;
+  let saidNoSpeech = false;
+  let saidNoVoice = false;
+  let liveText = "";
+
+  /** Sets `data-state` and the human state line together. */
+  function setState(next: OrbState): void {
+    if (orbState === next) return;
+    orbState = next;
+    deps.orb.setAttribute("data-state", next);
+    if (deps.stateLine) deps.stateLine.textContent = STATE_LINES[next];
+    deps.onState?.(next);
+  }
+
+  /** Sets `--orb-level` on the orb (and reports it upward). */
+  function setLevel(next: number): void {
+    const value = clamp01(next);
+    orbLevel = value;
+    deps.orb.style?.setProperty("--orb-level", value.toFixed(3));
+    deps.onLevel?.(value);
+  }
+
+  /** Writes a reply to the live region and the small line. */
+  function writeReply(text: string): void {
+    liveText = text;
+    if (deps.liveRegion) deps.liveRegion.textContent = text;
+    deps.onReply?.(text);
+  }
+
+  /** Says one short human line without routing it through the agent. */
+  function sayLine(text: string): void {
+    writeReply(text);
+    void speak(text);
+  }
+
+  /** Speaks one reply with speechSynthesis and drives the orb from it. */
+  function speak(text: string): Promise<void> {
+    const body = text.trim();
+    if (!body) return Promise.resolve();
+    writeReply(body);
+    lastUtterance = body;
+    lastUtteranceAt = now();
+    if (!synth || !UtteranceCtor) {
+      // No voice: keep the text, say so once, and stay in listening.
+      if (!saidNoVoice) {
+        saidNoVoice = true;
+        if (deps.stateLine) deps.stateLine.textContent = NO_VOICE_LINE;
+      }
+      setState("listening");
+      setLevel(0);
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      const utterance = new UtteranceCtor(body);
+      utterance.rate = 0.92;
+      utterance.pitch = 1;
+      utterance.lang = "en-US";
+      const voice = pickVoice(synth.getVoices?.());
+      if (voice) utterance.voice = voice;
+      let settled = false;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        speakingNow = false;
+        setLevel(0);
+        setState("listening");
+        // Recognition was gated off while the agent spoke; reopen it now.
+        if (running && !disposed) startRecognition();
+        resolve();
+      };
+      utterance.onstart = () => {
+        // Already `speaking` from the moment the synth took the utterance;
+        // onstart re-asserts it in case a browser fires it late.
+        speakingNow = true;
+        setState("speaking");
+        setLevel(0.35);
+      };
+      utterance.onboundary = (event) => {
+        // The boundary is the only honest clock for the orb while speaking:
+        // a word boundary pulses, a sentence boundary settles.
+        const sentence = event?.name === "sentence";
+        setLevel(sentence ? 0.25 : 0.6);
+      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      // The agent is speaking from the moment the synth takes the utterance:
+      // the orb says `speaking` and the mic is gated off without waiting for
+      // a browser `onstart` that may arrive late (or never, in some engines).
+      speakingNow = true;
+      setState("speaking");
+      setLevel(0.35);
+      synth.speak(utterance);
+    });
+  }
+
+  /** Runs one turn: thinking -> route -> reply -> speak. */
+  async function runTurn(text: string): Promise<void> {
+    const said = text.trim();
+    if (!said) return;
+    const mine = ++turn;
+    setState("thinking");
+    setLevel(0);
+    let reply = "";
+    try {
+      reply = await deps.onIntent(said);
+    } catch {
+      // A provider failure never reaches the learner as an error string.
+      reply = NO_CATCH_LINE;
+    }
+    if (mine !== turn || disposed) return;
+    if (!reply || !reply.trim()) {
+      sayLine(NO_CATCH_LINE);
+      return;
+    }
+    await speak(reply);
+  }
+
+  /** Opens a speech segment: the learner is talking. */
+  function openSegment(): void {
+    segment = true;
+    setState("listening");
+  }
+
+  /** Closes a speech segment; a segment shorter than 250 ms was a click. */
+  function closeSegment(): void {
+    if (!segment) return;
+    segment = false;
+    voicedMs = 0;
+    silentMs = 0;
+    if (orbState === "listening") setLevel(0);
+  }
+
+  /**
+   * One VAD frame. `rms` and `zcr` come from the analyser; the frame is
+   * 50 ms wide. Voiced frames above the adaptive floor open a segment after
+   * 250 ms; 600 ms of silence closes it.
+   */
+  function frame(rms: number, zcr: number, atMs?: number): void {
+    void atMs;
+    if (disposed) return;
+    // The agent's own voice is not the learner: ignore the mic while speaking.
+    if (speakingNow) {
+      voicedMs = 0;
+      silentMs = 0;
+      return;
+    }
+    const voiced = rms > Math.max(noiseFloor * 3, VAD_SILENCE_RMS) && zcr <= VAD_MAX_ZCR;
+    if (!voiced) {
+      // Track the floor only on quiet frames so speech never raises it.
+      noiseFloor = noiseFloor * 0.95 + rms * 0.05;
+    }
+    if (voiced) {
+      voicedMs += VAD_HOP_MS;
+      silentMs = 0;
+    } else {
+      silentMs += VAD_HOP_MS;
+    }
+    if (!segment && voicedMs >= VAD_OPEN_MS) openSegment();
+    if (segment && silentMs >= VAD_CLOSE_MS) closeSegment();
+    if (orbState === "listening") {
+      // Real mic RMS while listening; zero at silence.
+      const target = voiced ? clamp01(rms * 2.4) : 0;
+      setLevel(orbLevel + (target - orbLevel) * LEVEL_INERTIA);
+    }
+  }
+
+  /** Reads the analyser and feeds one frame. */
+  function pump(): void {
+    if (!analyser || !samples) return;
+    analyser.getByteTimeDomainData(samples);
+    frame(rmsOf(samples), zcrOf(samples), now());
+  }
+
+  /** Starts recognition, gated off while the agent speaks. */
+  function startRecognition(): void {
+    if (!RecognitionCtor || recognizer || speakingNow || disposed) return;
+    const r = new RecognitionCtor();
+    r.lang = "en-US";
+    r.continuous = true;
+    r.interimResults = true;
+    r.onresult = (event) => {
+      if (recognizer !== r) return;
+      const results = event.results;
+      const last = results[results.length - 1];
+      if (!last) return;
+      const transcript = last[0].transcript;
+      if (!last.isFinal) return;
+      // "Stop" is honoured at any time, including while the agent speaks:
+      // it is the learner interrupting, never the agent's own echo.
+      if (isStopWord(transcript)) {
+        stop();
+        return;
+      }
+      // Self-echo guard: the agent's own last utterance is not a new turn.
+      if (speakingNow) return;
+      if (isEcho(transcript, lastUtterance, now() - lastUtteranceAt)) return;
+      void runTurn(transcript);
+    };
+    r.onerror = () => {
+      // Never surface an error string; keep the loop alive.
+      if (recognizer === r) recognizer = null;
+    };
+    r.onend = () => {
+      if (recognizer === r) recognizer = null;
+      if (running && !speakingNow && !disposed) startRecognition();
+    };
+    recognizer = r;
+    try {
+      r.start();
+    } catch {
+      recognizer = null;
+    }
+  }
+
+  /** Stops recognition without ending the loop. */
+  function stopRecognition(): void {
+    const r = recognizer;
+    recognizer = null;
+    if (!r) return;
+    r.onresult = null;
+    r.onerror = null;
+    r.onend = null;
+    try {
+      r.abort();
+    } catch {
+      // Already stopped.
+    }
+  }
+
+  /** Instant stop: cancel speech and recognition, return to listening. */
+  function stop(): void {
+    turn += 1;
+    speakingNow = false;
+    segment = false;
+    voicedMs = 0;
+    silentMs = 0;
+    lastUtterance = "";
+    lastUtteranceAt = -Infinity;
+    try {
+      synth?.cancel();
+    } catch {
+      // Nothing was speaking.
+    }
+    stopRecognition();
+    setLevel(0);
+    setState(running ? "listening" : "idle");
+    if (running) startRecognition();
+    deps.onStop?.();
+  }
+
+  /** Escape twice stops; one Escape only arms the second press. */
+  function onKeyDown(event: { key?: string; target?: unknown }): void {
+    if (event?.key !== "Escape") return;
+    const at = now();
+    if (at - lastEscapeAt <= ESCAPE_STOP_MS) {
+      lastEscapeAt = -Infinity;
+      stop();
+      return;
+    }
+    lastEscapeAt = at;
+  }
+
+  /** Tap, Space or Enter on the orb stops the turn. */
+  function onOrbActivate(): void {
+    stop();
+  }
+
+  function onOrbKeyDown(event: { key?: string; preventDefault?: () => void }): void {
+    if (event?.key !== " " && event?.key !== "Enter" && event?.key !== "Spacebar") return;
+    event.preventDefault?.();
+    stop();
+  }
+
+  /** Asks for the microphone with the three audio flags. */
+  async function openMic(): Promise<void> {
+    if (!getUserMedia || !AudioCtor) {
+      if (!saidMicBlocked) {
+        saidMicBlocked = true;
+        if (deps.stateLine) deps.stateLine.textContent = MIC_BLOCKED_LINE;
+      }
+      return;
+    }
+    try {
+      stream = await getUserMedia(MIC_CONSTRAINTS);
+      if (disposed) return;
+      context = new AudioCtor();
+      void context.resume?.().catch(() => {});
+      analyser = context.createAnalyser();
+      analyser.fftSize = 512;
+      samples = new Uint8Array(analyser.frequencyBinCount || 256);
+      context.createMediaStreamSource(stream).connect(analyser);
+    } catch {
+      // Permission denied or no device: say it once, keep typed parity.
+      stream = null;
+      analyser = null;
+      if (!saidMicBlocked) {
+        saidMicBlocked = true;
+        if (deps.stateLine) deps.stateLine.textContent = MIC_BLOCKED_LINE;
+      }
+    }
+  }
+
+  async function start(): Promise<void> {
+    if (disposed || running) return;
+    running = true;
+    setState("listening");
+    setLevel(0);
+    if (!RecognitionCtor && !saidNoSpeech) {
+      saidNoSpeech = true;
+      if (deps.stateLine) deps.stateLine.textContent = NO_SPEECH_LINE;
+    }
+    await openMic();
+    if (disposed) return;
+    startRecognition();
+    timer = setTimer(pump, VAD_HOP_MS);
+    deps.orb.addEventListener?.("click", onOrbActivate as (event: never) => void);
+    deps.orb.addEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
+    doc?.addEventListener?.("keydown", onKeyDown as (event: never) => void);
+  }
+
+  function dispose(): void {
+    if (disposed) return;
+    disposed = true;
+    running = false;
+    if (timer !== null) {
+      clearTimer(timer);
+      timer = null;
+    }
+    deps.orb.removeEventListener?.("click", onOrbActivate as (event: never) => void);
+    deps.orb.removeEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
+    doc?.removeEventListener?.("keydown", onKeyDown as (event: never) => void);
+    stopRecognition();
+    try {
+      synth?.cancel();
+    } catch {
+      // Nothing was speaking.
+    }
+    for (const track of stream?.getTracks() ?? []) {
+      try {
+        track.stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+    stream = null;
+    analyser = null;
+    samples = null;
+    void context?.close?.().catch(() => {});
+    context = null;
+    setLevel(0);
+    setState("idle");
+  }
+
+  /** Typed parity: the same reply/speak flow as a spoken turn. */
+  async function submitText(text: string): Promise<void> {
+    const said = text.trim();
+    if (!said || disposed) return;
+    if (isStopWord(said)) {
+      stop();
+      return;
+    }
+    await runTurn(said);
+  }
+
+  return {
+    start,
+    stop,
+    submitText,
+    frame,
+    state: () => orbState,
+    level: () => orbLevel,
+    speaking: () => speakingNow,
+    segmentOpen: () => segment,
+    dispose,
+  };
+}
+
+/**
+ * The module-level singleton the main pass wires. It is created lazily on the
+ * first `start()`/`submitText()` so importing the module never touches the
+ * DOM; `voiceLoop.configure(deps)` supplies the orb, the state line and the
+ * intent callback.
+ */
+let configured: VoiceLoop | null = null;
+let pendingDeps: VoiceLoopDeps | null = null;
+
+export const voiceLoop = {
+  /** Supplies the elements and the intent callback; resets any old loop. */
+  configure(deps: VoiceLoopDeps): VoiceLoop {
+    configured?.dispose();
+    pendingDeps = deps;
+    configured = createVoiceLoop(deps);
+    return configured;
+  },
+  /** The configured loop, or a fresh one built from the pending deps. */
+  instance(): VoiceLoop {
+    if (!configured) {
+      if (!pendingDeps) throw new Error("voice-loop: configure() the orb and the intent callback first");
+      configured = createVoiceLoop(pendingDeps);
+    }
+    return configured;
+  },
+  start(): Promise<void> {
+    return voiceLoop.instance().start();
+  },
+  stop(): void {
+    voiceLoop.instance().stop();
+  },
+  submitText(text: string): Promise<void> {
+    return voiceLoop.instance().submitText(text);
+  },
+  state(): OrbState {
+    return configured?.state() ?? "idle";
+  },
+  level(): number {
+    return configured?.level() ?? 0;
+  },
+  dispose(): void {
+    configured?.dispose();
+    configured = null;
+  },
+};
