@@ -4879,7 +4879,9 @@ html[data-contrast="high"] .visual-label{color:#ffffff}
    speech, rotates slowly when thinking and pulses with TTS. No microphone
    glyph is drawn. No opaque backing, box-shadow or border-radius is added
    to #orb-stage, #orb or any wrapper. Reduced motion and forced colors
-   stay static (the single forced-colors block already hides #orb). */
+   stay static (the single forced-colors block already hides #orb).
+   The ring halos are 1px borders on ::after only: no fill, no shadow, no
+   border-radius backing on the stage or the crystal itself. */
 #orb-stage{--orb-level:0;--orb-tilt:0deg;--orb-lift:0px;--orb-scale:1;--orb-ring:0}
 #orb-stage #orb{transform-origin:50% 50%;transform:translate3d(0,var(--orb-lift),0) rotate(var(--orb-tilt)) scale(var(--orb-scale));transition:transform 900ms cubic-bezier(.22,.9,.28,1),opacity 320ms ease;will-change:transform}
 /* idle: a slow, shallow drift so the crystal breathes on the field */
@@ -4903,3 +4905,4 @@ html[data-reduced-motion="true"] #orb-stage[data-state]::after{transform:none;tr
 @media (forced-colors:active){
   #orb-stage::after{display:none}
 }
+
