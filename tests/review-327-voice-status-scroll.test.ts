@@ -27,14 +27,20 @@ function statusNotice(): string {
   return text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function allSrcTs(): string {
+function srcFiles(): { path: string; text: string }[] {
   const srcDir = new URL("../src/", import.meta.url);
-  const files = (readdirSync(srcDir, { recursive: true }) as string[]).filter((p) =>
-    p.endsWith(".ts"),
-  );
-  return files
-    .map((path) => readFileSync(new URL(path, srcDir), "utf8"))
-    .join("\n");
+  return (readdirSync(srcDir, { recursive: true }) as string[])
+    .filter((path) => path.endsWith(".ts"))
+    .map((path) => ({
+      path,
+      text: readFileSync(new URL(path, srcDir), "utf8"),
+    }));
+}
+
+function allSrcTs(): string {
+  const files = srcFiles();
+  expect(files.length).toBeGreaterThan(10);
+  return files.map((file) => file.text).join(String.fromCharCode(10));
 }
 
 /** The voice-status case body only — assertions must not leak from other cases. */
@@ -111,7 +117,15 @@ describe("pass 327: no secret path is introduced by the scroll", () => {
     expect(src).not.toContain("voice-api-key");
     expect(src).not.toContain("voice-model");
     expect(src).not.toContain("VOICE_MODEL");
-    expect(src).not.toMatch(/\bfetch\s*\(/);
+    // Pass 389, owner order: STAVE is LLM-backed, so the model layer may use
+    // fetch. It is the only layer that may: both files talk to the same-origin
+    // proxy, which holds the credential server-side. Every other module stays
+    // network-free, and no VOICE_* or provider key ever enters the client.
+    const networkFiles = ["ui/model-router.ts", "ui/model-setup.ts"];
+    const offenders = srcFiles().filter(
+      (file) => /\bfetch\s*\(/.test(file.text) && !networkFiles.some((name) => file.path.endsWith(name)),
+    );
+    expect(offenders.map((file) => file.path)).toEqual([]);
     expect(src).not.toMatch(/\bconsole\s*\.\s*(log|info|warn|error|debug)\s*\(/);
   });
 

@@ -44,7 +44,7 @@ export type VoiceControl = {
   sync(tree: unknown, canUndo: boolean, canRedo: boolean): void;
 };
 
-export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:VoiceCommand)=>void): VoiceControl {
+export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:VoiceCommand)=>void, onQuestion?:(text:string)=>void): VoiceControl {
   const id=(s:string)=>document.getElementById(s)!;
   const mic=id("speak-equation") as HTMLButtonElement;
   const field=id("voice-text") as HTMLInputElement;
@@ -120,7 +120,10 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
       return;
     }
     if(parsed.status==="clarify"){setNote(parsed.preview);field.focus();return}
-    if(parsed.status==="unknown"){setNote(parsed.message);field.focus();return}
+    if(parsed.status==="unknown"){
+      if(onQuestion){const said=field.value.trim();field.value="";onQuestion(said);return}
+      setNote(parsed.message);field.focus();return
+    }
     const result={tree:parsed.tree,display:parsed.display};
     // Remember the echo before insert() runs: the insert reaches main.ts's
     // `apply`, which calls sync() straight away and must find this echo current.
@@ -157,7 +160,9 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
         // A clear spoken command runs straight away; a dictated equation and
         // any uncertain wording stay in the field for the learner to confirm.
         const parsed=parseVoiceInput(field.value);
-        if(parsed.status==="command")submit();else preview();
+        if(parsed.status==="command")submit();
+        else if(parsed.status==="unknown"&&onQuestion){const said=field.value.trim();field.value="";onQuestion(said);}
+        else preview();
       }else preview();
     };
     r.onerror=()=>{if(session===r){stop();setNote("Speech unavailable. Type a command or equation, or try again.")}};

@@ -1,6 +1,9 @@
 import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
 import { toolsDisclosure } from "./ui/tools-disclosure";
+import { createStaveRouter } from "./ui/model-setup";
+import { bindTutorPanel } from "./ui/tutor-panel";
+import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
@@ -4592,11 +4595,30 @@ function bootStudentWindow(): void {
       }
     }
   }
+  // Pass 389: the tutor panel is LLM-backed. The router uses the same-origin
+  // model proxy when it is healthy and the deterministic teacher otherwise,
+  // so a dead provider is invisible to the learner.
+  const modelRouter = createStaveRouter();
+  const tutorPanel = bindTutorPanel({
+    brain: createTutorBrain({ router: modelRouter }),
+    context: () => ({
+      display: (expression.textContent ?? "").trim(),
+      summary: (el<HTMLElement>("expression-summary").textContent ?? "").trim(),
+      subject: state.pack,
+    }),
+    speak: (line) => announceVisible(line),
+  });
+  el("stop-button").addEventListener("click", () => {
+    modelRouter.cancelAll();
+    tutorPanel?.controller.cancel();
+  });
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
     cancelSweep();
     piecewiseMode = false;
     apply({ type: "dictate", tree });
-  }, runVoiceCommand);
+  }, runVoiceCommand, (text) => {
+    void tutorPanel?.controller.askQuestion(text);
+  });
   status.textContent = loaded
     ? "Saved document restored from this browser."
     : (unreadableNotice ?? "Quadratic demo loaded. Arrow keys move the structural cursor.");
