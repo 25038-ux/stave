@@ -152,3 +152,70 @@ describe("pass 327: no secret path is introduced by the scroll", () => {
     expect(typedTag).not.toMatch(/\bdisabled\b/);
   });
 });
+
+describe("pass 506: the Settings jump also scrolls the Voice model fieldset into view", () => {
+  it("scrolls the masked field's fieldset after revealing Settings, without naming the key", () => {
+    const handler = voiceTs.indexOf("[data-go]");
+    expect(handler).toBeGreaterThan(-1);
+    const body = voiceTs.slice(handler, handler + 900);
+    // The jump already reveals + focuses + scrolls the panel itself.
+    expect(body).toContain("toolsDisclosure.revealFor(dest)");
+    expect(body).toContain("dest.scrollIntoView");
+    // Pass 506: on a narrow screen the fieldset sits far below the fold, so
+    // the Settings jump scrolls it too — located structurally, never by id.
+    expect(body).toContain('dest.id==="settings-panel"');
+    expect(body).toContain(`querySelector('input[type="password"]')`);
+    expect(body).toContain('.closest("fieldset")');
+    expect(body).toContain('.scrollIntoView({block:"start"})');
+    // The panel reveal must still land before the fieldset scroll.
+    expect(body.indexOf("revealFor(dest)")).toBeLessThan(
+      body.indexOf('dest.id==="settings-panel"'),
+    );
+    // No key identifier leaks into the handler.
+    expect(body).not.toContain("voice-api-key");
+    expect(body).not.toContain("voice-model");
+    expect(body).not.toContain("VOICE_MODEL");
+  });
+
+  it("keeps the structural lookup unambiguous: one password field, inside the Voice model fieldset", () => {
+    const passwordInputs = [...html.matchAll(/type="password"/g)];
+    expect(passwordInputs).toHaveLength(1);
+    const fieldsetAt = html.lastIndexOf("<fieldset", passwordInputs[0].index ?? -1);
+    const fieldset = html.slice(fieldsetAt, html.indexOf("</fieldset>", fieldsetAt));
+    expect(fieldset).toContain("<legend>Voice model</legend>");
+  });
+});
+
+describe("pass 506: the J→5 panel jump also scrolls the Voice model fieldset into view", () => {
+  const mainSrc = () => readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+
+  it("scrolls the masked field's fieldset after jumping to Settings, without naming the key", () => {
+    const src = mainSrc();
+    const at = src.indexOf("function jumpToPanel(slot: number): void");
+    expect(at).toBeGreaterThan(-1);
+    const body = src.slice(at, at + 1400);
+    // The jump already reveals + focuses + scrolls the panel itself.
+    expect(body).toContain("toolsDisclosure.revealFor(panel)");
+    expect(body).toContain('panel.scrollIntoView({ block: "nearest" })');
+    // Pass 506: the fieldset sits far below the fold on a narrow screen.
+    expect(body).toContain('destination.id === "settings-panel"');
+    expect(body).toContain(`querySelector('input[type="password"]')`);
+    expect(body).toContain('.closest("fieldset")');
+    expect(body).toContain('.scrollIntoView({ block: "start" })');
+    // The panel reveal must still land before the fieldset scroll.
+    expect(body.indexOf("revealFor(panel)")).toBeLessThan(
+      body.indexOf('destination.id === "settings-panel"'),
+    );
+    // No key identifier leaks into the jump.
+    expect(body).not.toContain("voice-api-key");
+    expect(body).not.toContain("voice-model");
+    expect(body).not.toContain("VOICE_MODEL");
+  });
+
+  it("keeps slot 5 pointing at the settings panel, the sole password field's home", () => {
+    const src = mainSrc();
+    expect(src).toContain('{ slot: 5, id: "settings-panel", label: "Reading and feedback" }');
+    const passwordInputs = [...html.matchAll(/type="password"/g)];
+    expect(passwordInputs).toHaveLength(1);
+  });
+});

@@ -3020,6 +3020,14 @@ function bootStudentWindow(): void {
       toolsDisclosure.revealFor(panel);
       panel.focus({ preventScroll: true });
       panel.scrollIntoView({ block: "nearest" });
+      // Pass 506: on a narrow screen the Voice model fieldset sits far below
+      // the fold, so jumping to Settings would land on a panel whose masked
+      // field is still off-screen. Scroll it too — located structurally, so
+      // no key identifier ever enters the client.
+      if (destination.id === "settings-panel") {
+        panel.querySelector('input[type="password"]')?.closest("fieldset")
+          ?.scrollIntoView({ block: "start" });
+      }
       status.textContent = `${destination.label}. Tab moves into the panel.`;
     }
     announce(status.textContent);

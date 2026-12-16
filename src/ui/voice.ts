@@ -182,7 +182,19 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
   window.addEventListener("pagehide",stop);
   new MutationObserver(()=>{if(session && id("voice-form").hidden)cancel()}).observe(id("voice-form"),{attributes:true,attributeFilter:["hidden"]});
   for(const b of document.querySelectorAll<HTMLElement>("[data-go]")){
-    b.onclick=()=>{const dest=id(b.dataset.go!);toolsDisclosure.revealFor(dest);dest.focus({preventScroll:true});dest.scrollIntoView({block:"start"})}
+    b.onclick=()=>{
+      const dest=id(b.dataset.go!);
+      toolsDisclosure.revealFor(dest);
+      dest.focus({preventScroll:true});
+      dest.scrollIntoView({block:"start"});
+      // Pass 506: the Settings jump lands on the top of a long panel, so on a
+      // narrow screen the Voice model fieldset sits far below the fold. Scroll
+      // it into view too, located structurally (the sole masked key field
+      // inside Settings) so no client secret path is introduced.
+      if(dest.id==="settings-panel"){
+        dest.querySelector('input[type="password"]')?.closest("fieldset")?.scrollIntoView({block:"start"});
+      }
+    }
   }
   id("quick-play").onclick=()=>{if(session)cancel();id("play-button").click()};
   id("quick-stop").onclick=()=>id("stop-button").click();
