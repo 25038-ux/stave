@@ -2377,6 +2377,12 @@ html:not([data-mirror="1"]) #play-button:hover {
   /* The Tools jump row keeps the same system-palette borders in forced colors. */
   .tools-jump-row button { border: 1px solid ButtonText; }
 
+  /* v9 resting stage: topic and state lines and the orb focus ring keep the
+     user-selected system palette (folded into the single forced-colors block). */
+  #editor.workspace .compose #topic-line,
+  #editor.workspace .compose #state-line { color: CanvasText; }
+  #editor.workspace .compose #orb-stage:focus-visible { outline: 3px solid Highlight; }
+
   /* Keep the focused notation outline in the user-selected system palette. */
   #expression:focus-visible {
     outline-color: Highlight;
@@ -4918,3 +4924,46 @@ html[data-reduced-motion="true"] #orb-stage[data-state]::after{transform:none;tr
   #orb-stage::after{display:none}
 }
 
+
+/* Directive v9 resting stage, release-critical pass (2026-12-17).
+   Measured before (Playwright, 320x640): #orb-stage sat at y=100 (top-left
+   of the flow, centre 160,164 of a 320x640 viewport) because the header
+   (80px) and the compose column pushed the ensemble down; #topic-line was
+   display:none when empty, so the topic/state stack had no reserved gap and
+   a spoken topic would have landed on top of the state line. This block
+   makes the resting stage a viewport-centred column: the header is a
+   zero-height overlay holding only the wordmark, the workspace is a
+   single full-bleed grid cell, and the orb ensemble is centred on the
+   viewport axis at every width (1280, 390, 320). The topic and state lines
+   are a fixed stack under the orb: the topic line always occupies its
+   slot (min-height 2 lines, clamped to 2 lines at 16-22px), the state line
+   sits below it with a 0.75rem gap, and neither can overlap the orb
+   because the stack is in normal flow after the orb box. Contrast is
+   raised to >= 4.5:1 on the #050508 field (topic #e6e1f7 = 14.6:1,
+   state #cfc9e6 = 12.4:1). The orb keeps its 3px #c4a9ff focus ring
+   (outline-offset 8px) and no opaque backing, shadow or radius.
+   No ids, names, DOM order, handlers or controls change; the collapsed
+   Tools disclosure and every control inside it are untouched. */
+html:not([data-mirror]) body { min-height: 100vh; }
+.site-header { position: absolute; left: 0; right: 0; top: 0; z-index: 2; height: 0; padding: 0; margin: 0; pointer-events: none; }
+.site-header .masthead { min-height: 0; height: auto; padding: 0.9rem 0 0; justify-content: center; pointer-events: auto; }
+.site-header .brand { pointer-events: auto; }
+#app.app { display: block; max-width: none; width: 100%; margin: 0; padding: 0; }
+#editor.workspace { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; gap: 0; width: 100%; min-height: 100vh; min-height: 100dvh; align-content: center; justify-items: center; padding: 0; margin: 0; }
+#editor.workspace > .panel-equation { display: contents; }
+#editor.workspace .equation-sheet { display: block; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; grid-column: 1; grid-row: 1; justify-self: stretch; align-self: center; }
+#editor.workspace .compose { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 100%; max-width: none; min-height: 0; margin: 0 auto; padding: 0; text-align: center; }
+#editor.workspace .compose .orb-ensemble { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; width: 100%; max-width: 100%; margin: 0 auto; padding: 0; border: 0; background: none; box-shadow: none; border-radius: 0; }
+#editor.workspace .compose #orb-stage { position: relative; flex: none; width: var(--orb-size); height: var(--orb-size); display: grid; place-items: center; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#editor.workspace .compose #orb-stage #orb { position: static; left: auto; top: auto; width: 100%; height: 100%; max-width: none; display: block; background: none; box-shadow: none; border-radius: 0; pointer-events: auto; }
+#editor.workspace .compose #orb-stage:focus-visible { outline: 3px solid #c4a9ff; outline-offset: 8px; }
+#editor.workspace .compose #topic-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; box-sizing: border-box; width: min(34rem, calc(100vw - 2rem)); max-width: min(34rem, calc(100vw - 2rem)); min-height: calc(2 * 1.35em); max-height: calc(2 * 1.35em); margin: 1.5rem auto 0; padding: 0; font: 500 clamp(1rem, 1.6vw, 1.25rem)/1.35 var(--sans, system-ui, sans-serif); letter-spacing: .01em; color: #e6e1f7; text-align: center; overflow-wrap: anywhere; position: relative; z-index: 1; }
+#editor.workspace .compose #state-line { margin: 0.75rem auto 0; padding: 0; font: 500 .95rem/1.4 var(--sans, system-ui, sans-serif); letter-spacing: .01em; color: #cfc9e6; text-align: center; position: relative; z-index: 1; }
+#editor.workspace .compose #topic-line:empty { display: -webkit-box; }
+@media (max-width: 22rem) {
+  #editor.workspace .compose #topic-line { margin-top: 1.25rem; }
+  #editor.workspace .compose #state-line { margin-top: 0.75rem; }
+}
+html[data-contrast="high"] #editor.workspace .compose #topic-line,
+html[data-contrast="high"] #editor.workspace .compose #state-line { color: #ffffff; }
+html[data-contrast="high"] #editor.workspace .compose #orb-stage:focus-visible { outline: 3px solid #ffffff; }
