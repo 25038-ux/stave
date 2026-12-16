@@ -33,6 +33,11 @@ export type TeachingLoopOptions = {
 };
 export type TeachingLoop = {
   readonly topic: string | null;
+  /**
+   * Pass 508: the short human name of the current topic, shown on the topic
+   * line ("Fractions"), or null when no topic is active.
+   */
+  readonly title: string | null;
   readonly subject: TeachingSubject | null;
   readonly phase: TeachingPhase;
   readonly skillLevel: number;
@@ -204,11 +209,28 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
     }
     return emit(`I’m ready to help with ${topic}. Ask for an explanation, hint, example, slower pace, or quiz.`);
   };
+  /**
+   * Pass 508: the topic line shows a short human name for the lesson
+   * ("Fractions"), not the raw phrase the learner used ("teach me
+   * fractions"). The bank title wins; a topic with no bank lesson falls back
+   * to the matched subject keyword, then to the learner's own words.
+   */
+  const titleFor = (): string | null => {
+    if (lesson) return lesson.title;
+    if (!topic) return null;
+    const lower = topic.toLowerCase();
+    for (const group of TOPIC_GROUPS) {
+      const word = group.words.find((candidate) => new RegExp(`\\b${candidate}\\b`, "i").test(lower));
+      if (word) return word.charAt(0).toUpperCase() + word.slice(1);
+    }
+    const trimmed = topic.trim();
+    return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : null;
+  };
   const reset = (): TeachingReply => {
     topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle"; skillLevel = 0; show(null);
     return emit("Ready when you are. Name a Math, Chemistry, or Physics topic.");
   };
-  return { get topic() { return topic; }, get subject() { return subject; }, get phase() { return phase; }, get skillLevel() { return skillLevel; }, start, handle, reset, snapshot: () => ({ topic, subject, phase, skillLevel, visual }) };
+  return { get topic() { return topic; }, get title() { return titleFor(); }, get subject() { return subject; }, get phase() { return phase; }, get skillLevel() { return skillLevel; }, start, handle, reset, snapshot: () => ({ topic, subject, phase, skillLevel, visual }) };
 }
 
 /** A shared cold-start instance; it has no subject, topic, or seeded lesson. */

@@ -74,4 +74,29 @@ describe("voice-router", () => {
     const source = readFileSync(new URL("../src/ui/voice-router.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/VOICE_[A-Z]+_KEY|VOICE_MODEL/);
   });
+
+  // Pass 508: the browser-native provider fires `onEnd` on every utterance's
+  // `onend`. Forwarded to every sentence, the reply ended after the first
+  // sentence and the orb flipped back to "Listening." while three more
+  // sentences were still being spoken.
+  it("ends the reply once, and only after the last sentence", async () => {
+    const ends: number[] = [];
+    let spoken = 0;
+    const solo: VoiceProvider = {
+      id: "solo",
+      kind: "tts",
+      priority: 1,
+      hedgeMs: 20,
+      timeoutMs: 1000,
+      available: () => true,
+      speak: async (_text, opts) => {
+        spoken += 1;
+        opts.onEnd?.();
+      },
+    };
+    const router = createVoiceRouter({ native: false, providers: [solo], hedgeMs: 20 });
+    await router.speak("One. Two. Three.", { onEnd: () => ends.push(spoken) });
+    expect(spoken).toBe(3);
+    expect(ends).toEqual([3]);
+  });
 });

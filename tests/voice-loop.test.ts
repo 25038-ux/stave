@@ -498,6 +498,32 @@ describe("voice-loop: state machine and TTS", () => {
     expect(h.liveRegion.textContent).not.toMatch(/provider|500|error/i);
     h.loop.dispose();
   });
+
+  // Pass 508: a four-sentence reply used to end after the first sentence, so
+  // the orb said "Listening." while three more sentences were still spoken.
+  test("a multi-sentence reply keeps the orb speaking until the last sentence ends", async () => {
+    const h = harness({ onIntent: () => "First sentence. Second sentence. Third sentence." });
+    await h.loop.start();
+    h.loop.submitText("teach me fractions");
+    await flush();
+    expect(h.synth.spoken).toHaveLength(1);
+    h.synth.start();
+    expect(h.loop.state()).toBe("speaking");
+    h.synth.end();
+    await flush();
+    // The first sentence is over, but the reply is not: the orb stays speaking.
+    expect(h.loop.state()).toBe("speaking");
+    expect(h.synth.spoken).toHaveLength(2);
+    h.synth.end();
+    await flush();
+    expect(h.synth.spoken).toHaveLength(3);
+    expect(h.loop.state()).toBe("speaking");
+    h.synth.end();
+    // The last sentence ended: now, and only now, the orb listens again.
+    expect(h.loop.state()).toBe("listening");
+    expect(h.orb.attributes["data-state"]).toBe("listening");
+    h.loop.dispose();
+  });
 });
 
 describe("voice-loop: echo guard", () => {

@@ -115,4 +115,22 @@ describe("teaching loop wired to the verified lesson bank (marker: lesson-bank-w
     const mod = await import("../src/ui/teaching-loop");
     expect(mod.LESSON_BANK_WIRED).toBe("lesson-bank-wired");
   });
+
+  // Pass 508: Directive v9 gives the learner one small topic line, and it
+  // must show a human topic name once a topic is named and clear again.
+  it("exposes a human title for the topic line, and clears it with the lesson", async () => {
+    const loop = createTeachingLoop();
+    expect(loop.title).toBeNull();
+    await loop.handle("teach me fractions");
+    expect(loop.title).toBe("Fractions");
+    await loop.handle("got it");
+    expect(loop.title).toBeNull();
+    expect(loop.topic).toBeNull();
+  });
+
+  it("titles a topic that has no bank lesson with the subject keyword", async () => {
+    const loop = createTeachingLoop();
+    await loop.start("teach me vectors");
+    expect(loop.title).toBe("Vectors");
+  });
 });

@@ -3925,6 +3925,20 @@ function bootStudentWindow(): void {
     const target = event.target instanceof Element ? event.target : null;
     const inExpression = Boolean(target?.closest("#expression"));
     const control = target?.closest("button, a[href], select, input, textarea, summary");
+    // Pass 508: on the orb stage, Escape twice is the voice loop's stop key.
+    // The legacy equation walker must not also move the cursor and speak a
+    // tree diagnostic ("Path: row. Already at the edge of this level.") over
+    // the learner's lesson. Dialogs and fields above keep their own Escape
+    // handling and the equation surface keeps its own, so only the orb owns
+    // Escape here.
+    if (
+      shortcut === "escape" &&
+      orbVoiceReady &&
+      !inExpression &&
+      (Boolean(target?.closest("#orb-stage")) || voiceLoop.state() !== "idle")
+    ) {
+      return;
+    }
     if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;
     // Destructive keys act only where the cursor is visible. Outside the
     // equation, Delete and Backspace keep whatever the focused control or the
@@ -4519,6 +4533,7 @@ function bootStudentWindow(): void {
       case "clear":
         visualFactory.clear();
         lesson.reset();
+        syncTopicLine();
         return;
       case "next":
         visualFactory.next();
@@ -4526,6 +4541,7 @@ function bootStudentWindow(): void {
       case "got-it":
         visualFactory.gotIt();
         lesson.reset();
+        syncTopicLine();
         return;
       case "molecule": {
         // Pass 317: spoken/typed control of the Chemistry 3D viewer. Every
@@ -4689,12 +4705,24 @@ function bootStudentWindow(): void {
       });
     },
   });
+  // Pass 508: Directive v9 gives the learner one small topic line, and it
+  // appears only once a topic has been named. It mirrors the lesson loop's
+  // own title ("Fractions"), so the eye, the ear and the live region agree.
+  const topicLine = document.querySelector<HTMLElement>("#topic-line");
+  const syncTopicLine = (): void => {
+    if (!topicLine) return;
+    topicLine.textContent = lesson.title ?? "";
+  };
+  syncTopicLine();
   // Voice loop: the crystal orb listens, thinks and speaks. The resting
   // stage stays "Your turn"; the first tap / Space / Enter on the orb opens
   // the microphone (a user gesture, so the browser allows it), and from then
   // on the loop owns the turn, the state line and the orb level.
   const orbStage = document.querySelector<HTMLElement>("#orb-stage");
   const stateLine = document.querySelector<HTMLElement>("#state-line");
+  // Pass 508: true once the orb loop is configured, so the shared Escape
+  // route knows the orb owns Escape while the learner is in a voice turn.
+  let orbVoiceReady = false;
   if (orbStage && stateLine) {
     voiceLoop.configure({
       orb: orbStage as unknown as VoiceLoopDeps["orb"],
@@ -4707,6 +4735,7 @@ function bootStudentWindow(): void {
           return reply.say;
         } finally {
           voiceTurn = false;
+          syncTopicLine();
         }
       },
       onReply: (text) => {
@@ -4722,13 +4751,14 @@ function bootStudentWindow(): void {
     orbStage.addEventListener("keydown", (event) => {
       if (event.key === " " || event.key === "Enter" || event.key === "Spacebar") startListening();
     });
+    orbVoiceReady = true;
   }
   if (document.querySelector("#earth")) voiceControl = setupVoice(tree => {
     cancelSweep();
     piecewiseMode = false;
     apply({ type: "dictate", tree });
   }, runVoiceCommand, (text) => {
-    void lesson.handle(text);
+    void lesson.handle(text).then(syncTopicLine, syncTopicLine);
   });
   status.textContent = loaded
     ? "Saved document restored from this browser."

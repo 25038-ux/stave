@@ -406,8 +406,11 @@ export function browserNativeProvider(hostScope?: VoiceHost): VoiceProvider {
           opts.onEnd?.();
         };
         utterance.onerror = () => {
+          // Pass 508: a failed utterance is not the end of the reply. The
+          // router may still hand this sentence to another provider, so the
+          // reply only ends when the last sentence really finished (or the
+          // whole turn was cancelled).
           finish(new Error("voice-router: native speech failed"));
-          opts.onEnd?.();
         };
         signal.addEventListener("abort", onAbort, { once: true });
         try {
@@ -774,16 +777,34 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
       return result;
     }
 
+    // Pass 508: `onEnd` belongs to the whole reply, never to one sentence.
+    // The browser-native provider fires it on every utterance's `onend`, so a
+    // four-sentence reply used to end the turn after the first sentence: the
+    // orb flipped back to "Listening." while three more sentences were still
+    // being spoken. The notifier is idempotent, and it is handed to the
+    // provider only for the last sentence of the reply.
+    let ended = false;
+    const notifyEnd = (): void => {
+      if (ended) return;
+      ended = true;
+      opts.onEnd?.();
+    };
+
     let index = 0;
     while (index < sentences.length) {
       const sentence = sentences[index];
       const begin = Date.now();
+      const last = index === sentences.length - 1;
       try {
         const { value, provider } = await race<true>(
           list,
           (provider) => provider.hedgeMs ?? ttsHedgeMs,
-          (provider, signal, onFirstAudio) =>
-            Promise.resolve(provider.speak!(sentence, { ...opts, onFirstAudio }, signal)).then(() => true as const),
+          (provider, signal, onFirstAudio) => {
+            const sentenceOpts: SpeakOptions = { ...opts, onFirstAudio };
+            if (last) sentenceOpts.onEnd = notifyEnd;
+            else delete sentenceOpts.onEnd;
+            return Promise.resolve(provider.speak!(sentence, sentenceOpts, signal)).then(() => true as const);
+          },
           (value) => value === true,
           turn.controller.signal,
         );
@@ -814,7 +835,7 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
 
     result.ms = Date.now() - started;
     if (active === turn) active = null;
-    opts.onEnd?.();
+    notifyEnd();
     return result;
   }
 
