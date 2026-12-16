@@ -7,6 +7,7 @@ A cloud provider can only be enabled through a same-origin proxy that holds
 the secret server-side.
 
 Catalog: **126 entries**, mirrored from `/control/voice-providers.json`. Generated 2026-12-16T03:23Z.
+<!-- voice-providers-30 -->
 
 | Provider | Kind | Licence | Free tier | Env var |
 | --- | --- | --- | --- | --- |
