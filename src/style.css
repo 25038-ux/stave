@@ -5035,6 +5035,11 @@ html[data-contrast="high"] #editor.workspace .compose #orb-stage:focus-visible {
    order, handlers, controls or resting visibility change. */
 #editor.workspace .compose .orb-ensemble { gap: 0; }
 #editor.workspace .compose .visual-stage[hidden] { display: none !important; }
+/* At rest the factory never sets [hidden]; the stage is empty (no
+   data-count / no cards) and must take no layout space so the orb stays
+   centred on the viewport axis. It re-enters flow only when shown. */
+#editor.workspace .compose .visual-stage:not([data-count]),
+#editor.workspace .compose .visual-stage[data-count="0"] { display: none; }
 #editor.workspace .compose .visual-stage { position: static; left: auto; top: auto; transform: none; width: min(21rem, calc(100vw - 2rem)); max-width: 100%; margin: 1rem auto 0; max-height: min(42vh, 18rem); overflow: auto; box-sizing: border-box; }
 @media (max-width: 22rem) {
   #editor.workspace .compose .visual-stage { width: calc(100vw - 1.5rem); margin-top: 0.75rem; max-height: 15rem; }
