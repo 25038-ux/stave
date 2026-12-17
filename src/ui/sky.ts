@@ -25,9 +25,20 @@ export function sky(level:()=>number, listening:()=>boolean){
   const button=document.querySelector<HTMLButtonElement>("#motion-toggle")!;
   const toolsDisclosure=document.querySelector<HTMLDetailsElement>("#tools-disclosure");
   const toolsPanel=document.querySelector<HTMLElement>("#tools-panel");
-  function coveredByTools():boolean{
-    return toolsOpenCoversHero(toolsDisclosure?.open===true, toolsPanel?.getBoundingClientRect(), world.getBoundingClientRect());
+  // Layout rects are cached: they only change when the sheet opens/closes,
+  // focus moves or the viewport changes. The tick still reads `open` live.
+  let panelRect:HeroRectLike|null|undefined=null,heroRect:HeroRectLike|null|undefined=null,rectsOpen:boolean|null=null;
+  function refreshRects(){
+    panelRect=toolsPanel?.getBoundingClientRect();
+    heroRect=world.getBoundingClientRect();
+    rectsOpen=toolsDisclosure?.open===true;
   }
+  function coveredByTools():boolean{
+    const open=toolsDisclosure?.open===true;
+    if(open!==rectsOpen) refreshRects();
+    return toolsOpenCoversHero(open,panelRect,heroRect);
+  }
+  refreshRects();
   const c=world.getContext("2d"),o=orb.getContext("2d");
   if(!c || !o) return;
   const tau=2*Math.PI;
@@ -51,22 +62,56 @@ export function sky(level:()=>number, listening:()=>boolean){
     }
   });
   const stars=Array.from({length:255},()=>[random()*640,random()*500,random()]);
+  // Static art is baked once into offscreen canvases: per-frame radial and
+  // linear gradients plus 255 twinkling star rects were most of the hero's
+  // paint cost. Only the globe rotation, the twinkle subset and the orb rings
+  // animate on the main canvases.
+  function bake(w:number,h:number,paint:(ctx:CanvasRenderingContext2D)=>void):HTMLCanvasElement{
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+    const ctx=cv.getContext("2d");
+    if(ctx) paint(ctx as CanvasRenderingContext2D);
+    return cv;
+  }
+  function bakeGlow(color:string):HTMLCanvasElement{
+    return bake(128,128,ctx=>{
+      const v=ctx.createRadialGradient(64,64,0,64,64,64);
+      v.addColorStop(0,color);v.addColorStop(1,"transparent");
+      ctx.fillStyle=v;ctx.fillRect(0,0,128,128);
+    });
+  }
+  const glowViolet=bakeGlow("#5430cc85"),glowBlue=bakeGlow("#2960ae61"),glowDot=bakeGlow("#a584ff"),glowOrb=bakeGlow("#7950ffbf");
+  const starSprite=bake(1280,1000,ctx=>{
+    ctx.fillStyle="#c8c3ff";
+    for(const [x,y,s] of stars){ctx.globalAlpha=s*.49;ctx.fillRect(x*2,y*2,s*3.6,s*3.6)}
+    ctx.globalAlpha=1;
+  });
+  const twinklers=stars.filter((_,i)=>i%9===0);
+  const R=188;
+  const discSprite=bake(800,800,ctx=>{
+    const disc=ctx.createRadialGradient(400-128,400-176,20,400,400,376);
+    disc.addColorStop(0,"#171538");disc.addColorStop(.72,"#0b0a20");disc.addColorStop(.93,"#17103d");disc.addColorStop(1,"#553bb0");
+    ctx.fillStyle=disc;ctx.beginPath();ctx.arc(400,400,376,0,tau);ctx.fill();
+  });
+  const coreSprite=bake(192,192,ctx=>{
+    const core=ctx.createRadialGradient(78,80,2,96,96,96);
+    core.addColorStop(0,"#160d39");core.addColorStop(.65,"#4825a6");core.addColorStop(1,"#9b7eff");
+    ctx.fillStyle=core;ctx.beginPath();ctx.arc(96,96,96,0,tau);ctx.fill();
+  });
+  const edgeGrad=(()=>{const e=c!.createLinearGradient(-160,-130,135,159);e.addColorStop(0,"#abefff");e.addColorStop(.45,"#8a7aff55");e.addColorStop(1,"#b48bff");return e})();
+  const rimGrad=(()=>{const r=o!.createLinearGradient(-34,21,32,-20);r.addColorStop(0,"#79eaff");r.addColorStop(.45,"#e8caff");r.addColorStop(1,"#a35cff");return r})();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let paused=reduced.matches,visible=true,frame=0,last=0,clock=0,power=0;
-  function glow(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color:string){
-    const v=ctx.createRadialGradient(x,y,0,x,y,r);
-    v.addColorStop(0,color);v.addColorStop(1,"transparent");
-    ctx.fillStyle=v;ctx.fillRect(x-r,y-r,2*r,2*r);
-  }
   function draw(t:number){
     const w=c!,p=o!;
     w.setTransform(2,0,0,2,0,0);w.clearRect(0,0,640,500);
+    w.drawImage(starSprite,0,0,640,500);
     w.fillStyle="#c8c3ff";
-    for(const [x,y,s] of stars){w.globalAlpha=s*(.49+.27*Math.sin(t*.9+x));w.fillRect(x,y,s*1.8,s*1.8)}
+    for(const [x,y,s] of twinklers){w.globalAlpha=s*(.49+.27*Math.sin(t*.9+x));w.fillRect(x,y,s*1.8,s*1.8)}
     w.globalAlpha=1;
     w.translate(320,250);
-    glow(w,47,1,256,"#5430cc85");glow(w,-105,78,174,"#2960ae61");
-    const R=188, angle=t*.108-.32, ca=Math.cos(angle),sa=Math.sin(angle);
+    w.drawImage(glowViolet,47-256,1-256,512,512);
+    w.drawImage(glowBlue,-105-174,78-174,348,348);
+    const angle=t*.108-.32, ca=Math.cos(angle),sa=Math.sin(angle);
     const axis=-.25;
     function orbit(front:boolean) {
       w.save();w.rotate(-.355);
@@ -78,16 +123,15 @@ export function sky(level:()=>number, listening:()=>boolean){
         const theta=(t*(.39+i*.17)+.91+i*3.8)%tau;
         if((theta<Math.PI)===front){
           const x=Math.cos(theta)*rad,y=Math.sin(theta)*(57+i*11);
-          glow(w,x,y,15,"#a584ff");w.fillStyle="#fff";w.beginPath();w.arc(x,y,2.25,0,tau);w.fill()
+          w.drawImage(glowDot,x-15,y-15,30,30);w.fillStyle="#fff";w.beginPath();w.arc(x,y,2.25,0,tau);w.fill()
         }
       }w.restore()
     }
     orbit(false);
-    const disc=w.createRadialGradient(-64,-88,10,0,0,R);
-    disc.addColorStop(0,"#171538");disc.addColorStop(.72,"#0b0a20");disc.addColorStop(.93,"#17103d");disc.addColorStop(1,"#553bb0");
-    w.fillStyle=disc;w.beginPath();w.arc(0,0,R,0,tau);w.fill();
+    w.drawImage(discSprite,-R,-R,2*R,2*R);
     w.save();w.rotate(axis);
-    for(const [x,y,z,land,digit,s] of points){
+    for(let pi=0;pi<points.length;pi++){
+      const pt=points[pi],x=pt[0],y=pt[1],z=pt[2],land=pt[3],digit=pt[4],s=pt[5];
       const depth=z*ca-x*sa;if(depth<.03)continue;
       const xx=(x*ca+z*sa)*R,yy=y*R;
       if(!land){w.globalAlpha=.12+depth*.26;w.fillStyle="#9d8cfd";w.fillRect(xx,yy,1.1,1.1);continue}
@@ -97,25 +141,21 @@ export function sky(level:()=>number, listening:()=>boolean){
       w.drawImage(atlas,digit*24,shade*30,24,30,xx-size*.4,yy-size*.5,size*.8,size);
     }
     w.restore();
-    const edge=w.createLinearGradient(-160,-130,135,159);
-    edge.addColorStop(0,"#abefff");edge.addColorStop(.45,"#8a7aff55");edge.addColorStop(1,"#b48bff");
-    w.strokeStyle=edge;w.lineWidth=1.1;w.stroke();
+    w.beginPath();w.arc(0,0,R,0,tau);
+    w.strokeStyle=edgeGrad;w.lineWidth=1.1;w.stroke();
     orbit(true);
     p.setTransform(2,0,0,2,120,120);p.clearRect(-60,-60,120,120);
     const force=paused?0:power;
     const radius=32+force*10+Math.sin(t*1.9)*1.3;
-    glow(p,0,0,59,"#7950ffbf");
-    const core=p.createRadialGradient(-8,-7,1,0,0,radius);
-    core.addColorStop(0,"#160d39");core.addColorStop(.65,"#4825a6");core.addColorStop(1,"#9b7eff");
-    p.beginPath();p.arc(0,0,radius,0,tau);p.fillStyle=core;p.fill();
-    const rim=p.createLinearGradient(-34,21,32,-20);
-    rim.addColorStop(0,"#79eaff");rim.addColorStop(.45,"#e8caff");rim.addColorStop(1,"#a35cff");
-    p.strokeStyle=rim;
+    p.drawImage(glowOrb,-59,-59,118,118);
+    p.drawImage(coreSprite,-radius,-radius,2*radius,2*radius);
+    p.strokeStyle=rimGrad;
+    const amp=3+force*6;
     for(let j=0;j<15;j++){
       p.beginPath();
-      for(let i=0;i<=100;i++){
-        const a=i*tau/100;
-        const rr=radius+(3+force*6)*Math.sin(a*3+t*2+j*.23)+2.7*Math.cos(5*a-t*2+j*.4)+.41*j;
+      for(let i=0;i<=48;i++){
+        const a=i*tau/48;
+        const rr=radius+amp*Math.sin(a*3+t*2+j*.23)+2.7*Math.cos(5*a-t*2+j*.4)+.41*j;
         p.lineTo(rr*Math.cos(a),rr*Math.sin(a));
       }
       p.globalAlpha=.31+.25*Math.sin(j*.45+t);p.lineWidth=.92;p.stroke();
@@ -131,6 +171,7 @@ export function sky(level:()=>number, listening:()=>boolean){
   }
   function sync(){
     cancelAnimationFrame(frame);
+    refreshRects();
     button.textContent=paused?"Resume motion":"Pause motion";
     if(visible&&!document.hidden&&!coveredByTools()){draw(clock);if(!paused)frame=requestAnimationFrame(tick)}
   }
@@ -146,6 +187,7 @@ export function sky(level:()=>number, listening:()=>boolean){
   toolsDisclosure?.addEventListener("toggle",()=>sync());
   document.addEventListener("focusin",sync);
   addEventListener("resize",sync);
+  addEventListener("scroll",()=>refreshRects(),{passive:true});
   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync()}).observe(world.parentElement!);
   sync();
 }

@@ -138,6 +138,17 @@ export type VoiceLoopDeps = {
    * by the router, so this list may be empty.
    */
   providers?: readonly VoiceProvider[];
+  /**
+   * Optional server transcription (Whisper). When `transcribeReady()` is true
+   * the loop records the VAD segment with Web Audio, encodes a 16 kHz WAV and
+   * sends it here instead of relying on browser SpeechRecognition.
+   */
+  transcribe?: (
+    wav: Blob,
+    opts?: { signal?: AbortSignal; language?: string },
+  ) => Promise<{ text: string; provider?: string }>;
+  /** True when server transcription is available right now. */
+  transcribeReady?: () => boolean;
 };
 
 export type RecognizerLike = {
@@ -180,12 +191,24 @@ export type AnalyserLike = {
   getByteTimeDomainData(target: Uint8Array): void;
 };
 
+export type ScriptProcessorLike = {
+  onaudioprocess:
+    | ((event: { inputBuffer: { getChannelData(channel: number): Float32Array; length: number } | null }) => void)
+    | null;
+  connect(node: unknown): void;
+  disconnect?(): void;
+};
+
 export type AudioContextLike = {
   state?: string;
+  sampleRate?: number;
+  destination?: unknown;
   resume?(): Promise<void>;
   close?(): Promise<void>;
   createAnalyser(): AnalyserLike;
   createMediaStreamSource(stream: unknown): { connect(node: unknown): void };
+  createScriptProcessor?(bufferSize: number, inputChannels: number, outputChannels: number): ScriptProcessorLike;
+  createGain?(): { gain: { value: number }; connect(node: unknown): void };
 };
 
 export type MediaStreamLike = { getTracks(): Array<{ stop(): void }> };
@@ -201,6 +224,9 @@ export type VoiceLoopEnv = {
   document?: {
     addEventListener?(type: string, listener: (event: never) => void): void;
     removeEventListener?(type: string, listener: (event: never) => void): void;
+  };
+  navigator?: {
+    mediaDevices?: { getUserMedia?: (constraints: unknown) => Promise<MediaStreamLike> };
   };
 };
 
@@ -292,7 +318,13 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   const env = deps.env ?? {};
   const host = globalThis as unknown as VoiceLoopEnv;
 
-  const getUserMedia = env.getUserMedia ?? host.getUserMedia;
+  // Browsers expose the mic on `navigator.mediaDevices.getUserMedia`, not as
+  // a window global; tests and non-browser hosts can still inject one.
+  const nav = env.navigator ?? host.navigator;
+  const getUserMedia =
+    env.getUserMedia ??
+    host.getUserMedia ??
+    (nav?.mediaDevices?.getUserMedia ? nav.mediaDevices.getUserMedia.bind(nav.mediaDevices) : undefined);
   const AudioCtor = env.AudioContext ?? env.webkitAudioContext ?? host.AudioContext ?? host.webkitAudioContext;
   const RecognitionCtor = env.SpeechRecognition ?? env.webkitSpeechRecognition ?? host.SpeechRecognition ?? host.webkitSpeechRecognition;
   const synth = env.speechSynthesis ?? host.speechSynthesis;
@@ -343,6 +375,16 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   let saidNoSpeech = false;
   let saidNoVoice = false;
   let liveText = "";
+  let lastLevelAt = -Infinity;
+  let webSpeechActive = false;
+  let transcribing = false;
+  let transcribeAbort: AbortController | null = null;
+  let capture: {
+    proc: ScriptProcessorLike;
+    chunks: Float32Array[];
+    sampleRate: number;
+    maxChunks: number;
+  } | null = null;
 
   /** Sets `data-state` and the human state line together. */
   function setState(next: OrbState): void {
@@ -403,7 +445,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     writeReply(body);
     lastUtterance = body;
     lastUtteranceAt = now();
-    if (!synth || !UtteranceCtor) {
+    if ((!synth || !UtteranceCtor) && !(deps.providers && deps.providers.length > 0)) {
       // No voice: keep the text, say so once, and stay in listening.
       if (!saidNoVoice) {
         saidNoVoice = true;
@@ -419,6 +461,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     speakingNow = true;
     setState("speaking");
     setLevel(0.35);
+    lastLevelAt = now();
     const myTurn = ++turn;
     return new Promise<void>((resolve) => {
       let settled = false;
@@ -426,6 +469,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
         if (settled) return;
         settled = true;
         speakingNow = false;
+        if (capture) capture.chunks.length = 0;
         setLevel(0);
         setState("listening");
         // Recognition was gated off while the agent spoke; reopen it now.
@@ -439,11 +483,17 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
           lang: "en-US",
           rate: 0.92,
           pitch: 1,
+          onLevel: (level) => {
+            if (myTurn !== turn || !speakingNow) return;
+            lastLevelAt = now();
+            setLevel(level);
+          },
           onFirstAudio: () => {
             if (myTurn !== turn) return;
             speakingNow = true;
             setState("speaking");
-            setLevel(0.35);
+            // Only seed the resting level if no real envelope arrived yet.
+            if (now() - lastLevelAt > 200) setLevel(0.35);
           },
           // The browser's `onend` is the honest end of the utterance: flip the
           // orb to listening in the same tick instead of a microtask later.
@@ -488,10 +538,119 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   /** Closes a speech segment; a segment shorter than 250 ms was a click. */
   function closeSegment(): void {
     if (!segment) return;
+    const wasVoiced = voicedMs;
     segment = false;
     voicedMs = 0;
     silentMs = 0;
     if (orbState === "listening") setLevel(0);
+    if (
+      wasVoiced >= VAD_MIN_SEGMENT_MS &&
+      deps.transcribe &&
+      deps.transcribeReady?.() &&
+      capture &&
+      !speakingNow &&
+      !transcribing
+    ) {
+      void transcribeSegment(wasVoiced);
+    }
+  }
+
+  /** Resamples mono float audio to 16 kHz with linear interpolation. */
+  function resample16k(input: Float32Array, from: number): Float32Array {
+    if (from === 16000) return input;
+    const ratio = from / 16000;
+    const outLen = Math.max(1, Math.floor(input.length / ratio));
+    const out = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i += 1) {
+      const x = i * ratio;
+      const i0 = Math.floor(x);
+      const f = x - i0;
+      const a = input[Math.min(i0, input.length - 1)];
+      const b = input[Math.min(i0 + 1, input.length - 1)];
+      out[i] = a + (b - a) * f;
+    }
+    return out;
+  }
+
+  /** Encodes mono float samples as a 16-bit PCM WAV blob. */
+  function encodeWav(samples: Float32Array, rate: number): Blob {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    const write = (offset: number, text: string): void => {
+      for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
+    };
+    write(0, "RIFF");
+    view.setUint32(4, 36 + samples.length * 2, true);
+    write(8, "WAVE");
+    write(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, samples.length * 2, true);
+    for (let i = 0; i < samples.length; i += 1) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(44 + i * 2, s < 0 ? Math.round(s * 32768) : Math.round(s * 32767), true);
+    }
+    return new Blob([buffer], { type: "audio/wav" });
+  }
+
+  /** Sends the just-closed VAD segment to server transcription. */
+  async function transcribeSegment(wasVoiced: number): Promise<void> {
+    const cap = capture;
+    const transcribe = deps.transcribe;
+    if (!cap || !transcribe || transcribing || disposed || speakingNow) return;
+    const rate = cap.sampleRate > 0 ? cap.sampleRate : 48000;
+    const wantMs = Math.min(15000, wasVoiced + VAD_CLOSE_MS + 300);
+    const need = Math.ceil((rate * wantMs) / 1000);
+    const picked: Float32Array[] = [];
+    let total = 0;
+    for (let i = cap.chunks.length - 1; i >= 0 && total < need; i -= 1) {
+      picked.push(cap.chunks[i]);
+      total += cap.chunks[i].length;
+    }
+    if (total < rate * 0.2) return;
+    picked.reverse();
+    const merged = new Float32Array(total);
+    let offset = 0;
+    for (const chunk of picked) {
+      merged.set(chunk, offset);
+      offset += chunk.length;
+    }
+    const tail = total > need ? merged.subarray(total - need) : merged;
+    const wav = encodeWav(resample16k(tail, rate), 16000);
+    cap.chunks.length = 0;
+
+    transcribing = true;
+    const ctrl = new AbortController();
+    transcribeAbort = ctrl;
+    try {
+      const result = await transcribe(wav, { signal: ctrl.signal, language: "en" });
+      if (disposed || ctrl.signal.aborted) return;
+      const transcript = (result?.text ?? "").trim();
+      if (!transcript) {
+        if (RecognitionCtor && !recognizer && !speakingNow) startWebSpeech();
+        return;
+      }
+      if (isStopWord(transcript)) {
+        stop();
+        return;
+      }
+      if (speakingNow) return;
+      if (isEcho(transcript, lastUtterance, now() - lastUtteranceAt)) return;
+      void runTurn(transcript);
+    } catch {
+      if (!disposed && !ctrl.signal.aborted && !speakingNow && RecognitionCtor && !recognizer) {
+        startWebSpeech();
+      }
+    } finally {
+      if (transcribeAbort === ctrl) transcribeAbort = null;
+      transcribing = false;
+    }
   }
 
   /**
@@ -535,8 +694,22 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     frame(rmsOf(samples), zcrOf(samples), now());
   }
 
+  /** True when the server Whisper pipeline owns listening for this segment. */
+  function serverSttActive(): boolean {
+    return Boolean(deps.transcribe && deps.transcribeReady?.() && capture && !webSpeechActive);
+  }
+
   /** Starts recognition, gated off while the agent speaks. */
   function startRecognition(): void {
+    if (recognizer || speakingNow || disposed) return;
+    // With the server Whisper pipeline live, Web Audio capture + VAD send
+    // each spoken segment for transcription; Web Speech stays as fallback.
+    if (serverSttActive()) return;
+    startWebSpeech();
+  }
+
+  /** Browser SpeechRecognition path (also the fallback if Whisper fails). */
+  function startWebSpeech(): void {
     if (!RecognitionCtor || recognizer || speakingNow || disposed) return;
     // Pass 504 (marker: router-provider-wired): recognition is a router
     // request, not a raw constructor call. The native provider is the
@@ -566,17 +739,25 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     };
     r.onerror = () => {
       // Never surface an error string; keep the loop alive.
-      if (recognizer === r) recognizer = null;
+      if (recognizer === r) {
+        recognizer = null;
+        webSpeechActive = false;
+      }
     };
     r.onend = () => {
-      if (recognizer === r) recognizer = null;
+      if (recognizer === r) {
+        recognizer = null;
+        webSpeechActive = false;
+      }
       if (running && !speakingNow && !disposed) startRecognition();
     };
     recognizer = r;
+    webSpeechActive = true;
     try {
       r.start();
     } catch {
       recognizer = null;
+      webSpeechActive = false;
     }
   }
 
@@ -584,6 +765,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   function stopRecognition(): void {
     const r = recognizer;
     recognizer = null;
+    webSpeechActive = false;
     if (!r) return;
     r.onresult = null;
     r.onerror = null;
@@ -604,6 +786,10 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     silentMs = 0;
     lastUtterance = "";
     lastUtteranceAt = -Infinity;
+    lastLevelAt = -Infinity;
+    transcribeAbort?.abort();
+    transcribeAbort = null;
+    if (capture) capture.chunks.length = 0;
     // Stop cancels every provider, including hedge losers: the registry owns
     // the abort signals, so a racing provider cannot keep speaking. The
     // native provider's abort handler is what silences the browser synth, so
@@ -660,7 +846,42 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
       analyser = context.createAnalyser();
       analyser.fftSize = 512;
       samples = new Uint8Array(analyser.frequencyBinCount || 256);
-      context.createMediaStreamSource(stream).connect(analyser);
+      const source = context.createMediaStreamSource(stream);
+      source.connect(analyser);
+      // Whisper capture path: keep a short ring buffer of mono float audio so
+      // a closed VAD segment can be sent for transcription as a WAV clip.
+      if (deps.transcribe && typeof context.createScriptProcessor === "function") {
+        try {
+          const proc = context.createScriptProcessor(4096, 1, 1);
+          const rate = context.sampleRate && context.sampleRate > 0 ? context.sampleRate : 48000;
+          capture = {
+            proc,
+            chunks: [],
+            sampleRate: rate,
+            maxChunks: Math.max(1, Math.ceil((rate * 15) / 4096)),
+          };
+          proc.onaudioprocess = (event) => {
+            if (!capture || disposed) return;
+            const input = event.inputBuffer?.getChannelData(0);
+            if (!input || !input.length) return;
+            capture.chunks.push(new Float32Array(input));
+            if (capture.chunks.length > capture.maxChunks) capture.chunks.shift();
+          };
+          source.connect(proc);
+          // ScriptProcessor only runs when connected to a destination; a
+          // silent gain node keeps the mic from playing back on the speakers.
+          let sink: unknown = context.destination;
+          if (typeof context.createGain === "function") {
+            const gain = context.createGain();
+            gain.gain.value = 0;
+            gain.connect(context.destination);
+            sink = gain;
+          }
+          proc.connect(sink);
+        } catch {
+          capture = null;
+        }
+      }
     } catch {
       // Permission denied or no device: say it once, keep typed parity.
       stream = null;
@@ -677,7 +898,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     running = true;
     setState("listening");
     setLevel(0);
-    if (!RecognitionCtor && !saidNoSpeech) {
+    if (!RecognitionCtor && !deps.transcribe && !saidNoSpeech) {
       saidNoSpeech = true;
       if (deps.stateLine) deps.stateLine.textContent = NO_SPEECH_LINE;
     }
@@ -702,6 +923,18 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     deps.orb.removeEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
     doc?.removeEventListener?.("keydown", onKeyDown as (event: never) => void);
     stopRecognition();
+    transcribeAbort?.abort();
+    transcribeAbort = null;
+    if (capture) {
+      try {
+        capture.proc.onaudioprocess = null;
+        capture.proc.disconnect?.();
+      } catch {
+        // Already disconnected.
+      }
+      capture.chunks.length = 0;
+      capture = null;
+    }
     // The registry owns every provider's abort signal, so one stop cancels
     // the browser synth and any hedge loser alike.
     try {

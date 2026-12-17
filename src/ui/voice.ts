@@ -44,7 +44,9 @@ export type VoiceControl = {
   sync(tree: unknown, canUndo: boolean, canRedo: boolean): void;
 };
 
-export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:VoiceCommand)=>void, onQuestion?:(text:string)=>void): VoiceControl {
+export type OrbBridge = { level():number; active():boolean };
+
+export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:VoiceCommand)=>void, onQuestion?:(text:string)=>void, orb?:OrbBridge): VoiceControl {
   const id=(s:string)=>document.getElementById(s)!;
   const mic=id("speak-equation") as HTMLButtonElement;
   const field=id("voice-text") as HTMLInputElement;
@@ -199,6 +201,6 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
   id("quick-play").onclick=()=>{if(session)cancel();id("play-button").click()};
   id("quick-stop").onclick=()=>id("stop-button").click();
   if(!C)setNote("Voice needs a compatible browser. You can type a command or equation here.");
-  sky(level,()=>!!session);
+  sky(()=>Math.max(level(), orb?.level() ?? 0), ()=>!!session || (orb?.active() ?? false));
   return {sync};
 }

@@ -33,6 +33,11 @@ export interface SpeakOptions {
   /** Fired when usable audio starts; enables the hedge to race actual playback. */
   onFirstAudio?: () => void;
   /**
+   * Real-time loudness of the audio being played, 0..1. Lets the orb follow
+   * the voice instead of showing a fixed placeholder level.
+   */
+  onLevel?: (level: number) => void;
+  /**
    * Fired when the winning provider finishes its last sentence (or the race
    * is cancelled). Lets the caller flip its orb state synchronously with the
    * browser's `onend` instead of waiting for a microtask.
@@ -304,6 +309,7 @@ type UtteranceLike = {
   pitch: number;
   voice: unknown;
   onstart: (() => void) | null;
+  onboundary?: ((event: { charIndex?: number; name?: string }) => void) | null;
   onend: (() => void) | null;
   onerror: (() => void) | null;
 };
@@ -400,12 +406,22 @@ export function browserNativeProvider(hostScope?: VoiceHost): VoiceProvider {
           }
           finish(new VoiceCancelledError());
         };
-        utterance.onstart = () => opts.onFirstAudio?.();
+        utterance.onstart = () => {
+          opts.onFirstAudio?.();
+          opts.onLevel?.(0.4);
+        };
+        // Word boundaries give the orb a live envelope while the browser
+        // voice speaks; it rests at the base level between words.
+        utterance.onboundary = () => {
+          opts.onLevel?.(0.55);
+        };
         utterance.onend = () => {
+          opts.onLevel?.(0);
           finish();
           opts.onEnd?.();
         };
         utterance.onerror = () => {
+          opts.onLevel?.(0);
           // Pass 508: a failed utterance is not the end of the reply. The
           // router may still hand this sentence to another provider, so the
           // reply only ends when the last sentence really finished (or the

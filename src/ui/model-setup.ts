@@ -27,8 +27,77 @@ const PROXY_MODEL = "noesis-tutor";
 const PROXY_PATH = "/v1/chat/completions";
 const PROBE_MS = 1500;
 
+type VoiceCaps = { tts: boolean; stt: boolean };
+let voiceCaps: VoiceCaps = { tts: false, stt: false };
+
+/** True once `/health` reports the server-side voice pipeline is available. */
+export function serverVoiceReady(kind: "tts" | "stt"): boolean {
+  return kind === "tts" ? voiceCaps.tts : voiceCaps.stt;
+}
+
+function readVoiceCaps(body: unknown): VoiceCaps {
+  const voice = (body as { voice?: { tts?: unknown; stt?: unknown } } | null)?.voice;
+  return {
+    tts: Array.isArray(voice?.tts) && voice.tts.length > 0,
+    stt: Array.isArray(voice?.stt) && voice.stt.length > 0,
+  };
+}
+
 function canUseNetwork(): boolean {
   return typeof window !== "undefined" && /^https?:$/.test(window.location.protocol);
+}
+
+export type ServerSpeech = {
+  stream: ReadableStream<Uint8Array>;
+  sampleRate: number;
+  provider: string;
+};
+
+/** Streams PCM16LE mono speech from the same-origin server proxy. */
+export async function serverSpeak(
+  input: string,
+  opts: { signal?: AbortSignal; voice?: string } = {},
+): Promise<ServerSpeech> {
+  const payload: Record<string, unknown> = { model: "stave-voice", input, stream: true };
+  if (opts.voice) payload.voice = opts.voice;
+  const response = await fetch("/v1/audio/speech", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "audio/L16" },
+    body: JSON.stringify(payload),
+    signal: opts.signal,
+    cache: "no-store",
+  });
+  if (!response.ok || !response.body) throw new Error("voice: speech unavailable");
+  const type = response.headers.get("Content-Type") ?? "";
+  const rate = /rate=(\d+)/i.exec(type);
+  const sampleRate = rate ? Number(rate[1]) : 24000;
+  return {
+    stream: response.body,
+    sampleRate: Number.isFinite(sampleRate) && sampleRate >= 8000 ? sampleRate : 24000,
+    provider: response.headers.get("X-Voice-Provider") ?? "stave-voice",
+  };
+}
+
+/** Sends a WAV clip to the same-origin Whisper transcription proxy. */
+export async function serverTranscribe(
+  wav: Blob,
+  opts: { signal?: AbortSignal; language?: string } = {},
+): Promise<{ text: string; provider: string }> {
+  const form = new FormData();
+  form.set("file", wav, "speech.wav");
+  form.set("model", "stave-whisper");
+  form.set("language", opts.language ?? "en");
+  const response = await fetch("/v1/audio/transcriptions", {
+    method: "POST",
+    body: form,
+    signal: opts.signal,
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("voice: transcription unavailable");
+  const body = (await response.json()) as { text?: unknown };
+  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  if (!text) throw new Error("voice: empty transcript");
+  return { text, provider: response.headers.get("X-Voice-Provider") ?? "stave-whisper" };
 }
 
 /**
@@ -48,9 +117,11 @@ export function watchProxy(): { ready(): boolean; stop(): void } {
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { status?: string } | null) => {
         ready = body?.status === "ready";
+        voiceCaps = ready ? readVoiceCaps(body) : { tts: false, stt: false };
       })
       .catch(() => {
         ready = false;
+        voiceCaps = { tts: false, stt: false };
       })
       .finally(() => {
         clearTimeout(timeout);
@@ -85,10 +156,11 @@ export function createStaveRouter(local: () => string = () => ROUTER_LOCAL_FALLB
     local,
     providers,
     hedgeMs: 900,
-    // The gateway answers a small turn in under a second and has its own 12 s
-    // deadline. Wait long enough for a real answer, then answer locally.
-    fallbackAfterMs: 3500,
-    timeoutMs: 9000,
+    // The gateway hedges across providers and answers a small turn in 1-3 s,
+    // sometimes longer when a free route is slow. Wait long enough for a real
+    // answer, then answer locally instead of stalling.
+    fallbackAfterMs: 9000,
+    timeoutMs: 14000,
   });
 
   if (typeof window !== "undefined") {

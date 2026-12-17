@@ -10,19 +10,32 @@
   },
   "devDependencies": {
     "@types/d3-shape": "3.2.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "5.2.0",
     "typescript": "5.9.3",
     "vite": "7.2.2",
     "vitest": "4.0.15"
   },
   "dependencies": {
+    "@a2ui/react": "0.17.1",
+    "@a2ui/web_core": "0.18.0",
+    "@excalidraw/excalidraw": "0.18.1",
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/inter": "^5.3.2",
+    "@ricky0123/vad-web": "0.0.31",
     "animejs": "^5.0.1",
     "d3-shape": "3.2.1",
     "gsap": "^3.15.1",
+    "jsxgraph": "1.14.4",
+    "livekit-client": "2.26.3",
     "lucide": "1.91.0",
     "motion": "15.0.2",
-    "three": "0.187.0"
+    "orb-ui": "0.10.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zod": "3.25.76"
   }
 }

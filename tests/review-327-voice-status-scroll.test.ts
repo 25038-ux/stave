@@ -30,6 +30,7 @@ function statusNotice(): string {
 function srcFiles(): { path: string; text: string }[] {
   const srcDir = new URL("../src/", import.meta.url);
   return (readdirSync(srcDir, { recursive: true }) as string[])
+    .map((path) => path.replace(/\\/g, "/"))
     .filter((path) => path.endsWith(".ts"))
     .map((path) => ({
       path,

@@ -103,16 +103,20 @@ function paint(canvas: ElementLike, kind: VisualKind): void {
   c.stroke();
 }
 
+function styleOf(el: ElementLike): Record<string, string | number | undefined> {
+  if (!el.style) el.style = {};
+  return el.style;
+}
 function appendNode(parent: ElementLike, child: ElementLike): void {
   if (parent.append) parent.append(child); else parent.appendChild?.(child);
 }
 function removeNode(node: ElementLike): void { if (node.remove) node.remove(); else if (node.parentNode?.children) node.parentNode.children = node.parentNode.children.filter((c) => c !== node); }
 
 function createVisualDocument(doc: DocumentLike, kind: VisualKind, alternative: string, label: string, id: string): ElementLike {
-  const figure = doc.createElement("figure"); figure.className = "visual-card"; figure.dataset = figure.dataset ?? {};
+  const figure = doc.createElement("figure"); figure.className = "visual-card";
   figure.dataset.provisional = "true"; figure.dataset.kind = kind; figure.dataset.firstPaintMs = "0";
   figure.setAttribute?.("data-provisional", "true"); figure.setAttribute?.("aria-hidden", "true"); figure.setAttribute?.("aria-label", alternative);
-  figure.style = { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" };
+  Object.assign(styleOf(figure), { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" });
   const canvas = doc.createElement("canvas"); canvas.width = 240; canvas.height = 140; canvas.setAttribute?.("aria-hidden", "true"); canvas.setAttribute?.("role", "img"); canvas.setAttribute?.("aria-label", alternative);
   const svgFactory = doc.createElementNS;
   if (svgFactory) {
@@ -146,9 +150,9 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
     const doc = getDocument(); if (!doc) return null;
     const existing = doc.querySelector("#visual-stage");
     if (existing) { stageEl = existing; return existing; }
-    const stage = doc.createElement("div"); stage.id = "visual-stage"; stage.className = "visual-stage"; stage.dataset = stage.dataset ?? {};
+    const stage = doc.createElement("div"); stage.id = "visual-stage"; stage.className = "visual-stage";
     stage.dataset.visualFactory = "visual-factory"; stage.setAttribute?.("aria-hidden", "true");
-    stage.style = { position: "absolute", left: "50%", top: "calc(var(--orb-size, 14rem) + 1rem)", transform: "translateX(-50%)", width: "min(21rem, calc(100vw - 2rem))", maxHeight: "min(42vh, 18rem)", overflow: "auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.5rem", zIndex: "0" };
+    Object.assign(styleOf(stage), { position: "absolute", left: "50%", top: "calc(var(--orb-size, 14rem) + 1rem)", transform: "translateX(-50%)", width: "min(21rem, calc(100vw - 2rem))", maxHeight: "min(42vh, 18rem)", overflow: "auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.5rem", zIndex: "0" });
     const orb = doc.querySelector("#orb-stage");
     if (orb?.parentNode) appendNode(orb.parentNode, stage); else appendNode(doc.body ?? doc.documentElement ?? stage, stage);
     stageEl = stage; return stage;
@@ -156,9 +160,9 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
 
   function markCurrent(): void {
     entries.forEach((entry, index) => {
-      entry.element.style = entry.element.style ?? {};
-      entry.element.style.opacity = index === entries.length - 1 ? "1" : "0.5";
-      entry.element.style.transform = index === entries.length - 1 ? "scale(1)" : "scale(0.96)";
+      const style = styleOf(entry.element);
+      style.opacity = index === entries.length - 1 ? "1" : "0.5";
+      style.transform = index === entries.length - 1 ? "scale(1)" : "scale(0.96)";
       entry.element.dataset.primary = index === entries.length - 1 ? "true" : "false";
     });
   }
@@ -178,8 +182,9 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
   function erase(): void {
     for (const entry of entries) {
       const el = entry.element;
-      el.style = el.style ?? {}; el.style.opacity = "0";
-      el.style.transitionDuration = "180ms";
+      const style = styleOf(el);
+      style.opacity = "0";
+      style.transitionDuration = "180ms";
       el.dataset.erasing = "true";
       retire(el);
       setTimeout(() => removeNode(el), 180);
@@ -197,7 +202,7 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
       if (!doc || !stage) return { kind, alternative: opts.alternative ?? visualAlternative(kind, data), firstPaintMs: 0, confirmed: false };
       if (entries.length >= 2) {
         const old = entries.shift();
-        if (old) { old.element.style = old.element.style ?? {}; old.element.style.opacity = "0"; old.element.dataset.erasing = "true"; retire(old.element); removeNode(old.element); }
+        if (old) { styleOf(old.element).opacity = "0"; old.element.dataset.erasing = "true"; retire(old.element); removeNode(old.element); }
       }
       const id = `visual-${++serial}`; const start = now();
       const alternative = opts.alternative ?? visualAlternative(kind, data);

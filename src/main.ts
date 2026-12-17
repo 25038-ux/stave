@@ -2,7 +2,8 @@ import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
 import { toolsDisclosure } from "./ui/tools-disclosure";
 import { bindControlSpeech } from "./ui/control-speech";
-import { createStaveRouter } from "./ui/model-setup";
+import { createStaveRouter, serverSpeak, serverTranscribe, serverVoiceReady } from "./ui/model-setup";
+import { createServerTtsProvider } from "./ui/voice-server";
 import { bindTutorPanel } from "./ui/tutor-panel";
 import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
@@ -4748,6 +4749,17 @@ function bootStudentWindow(): void {
         // the spoken reply stay one sentence, with notation spelled out.
         status.textContent = plainText(speakMath(speakFormula(text)));
       },
+      // Server voice: Gemini 4 Live / Gemini TTS / Magpie speech streams real
+      // PCM audio with a live loudness envelope; Groq Whisper / Riva / fallbacks
+      // transcribe the captured VAD segment. Web Speech stays the fallback.
+      providers: [
+        {
+          ...createServerTtsProvider(serverSpeak),
+          available: () => serverVoiceReady("tts"),
+        },
+      ],
+      transcribe: serverTranscribe,
+      transcribeReady: () => serverVoiceReady("stt"),
     });
     const startListening = (): void => {
       if (voiceLoop.state() === "idle") void voiceLoop.start();
@@ -4764,6 +4776,11 @@ function bootStudentWindow(): void {
     apply({ type: "dictate", tree });
   }, runVoiceCommand, (text) => {
     void lesson.handle(text).then(syncTopicLine, syncTopicLine);
+  }, {
+    // The main voice loop owns the crystal orb: its real-time level (mic RMS
+    // while listening, TTS envelope while speaking) drives the orb canvas.
+    level: () => voiceLoop.level(),
+    active: () => voiceLoop.state() !== "idle",
   });
   status.textContent = loaded
     ? "Saved document restored from this browser."
