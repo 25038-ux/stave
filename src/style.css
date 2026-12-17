@@ -623,6 +623,21 @@ select:focus {
   outline-offset: 2px;
 }
 
+/*
+ * Pass 512: the fieldset is the last tab stop in the open Tools panel, and at
+ * 1280x800 the page is already at its maximum scroll when it receives focus.
+ * Measured in Chromium (1280x800, Tab to the fieldset): the fieldset bottom
+ * sat at y=800 = the viewport bottom, so the 2px outline plus its 2px offset
+ * (ring bottom 804) was cut off by the viewport edge — the keyboard learner
+ * got a focus stop with a half-drawn ring. scroll-margin-bottom reserves the
+ * ring's own height below the box so the browser's focus scroll leaves room
+ * for it. No layout height, no DOM, no value, no storage and no network path
+ * changes: only the scroll-into-view offset for this one stop.
+ */
+.voice-model-field {
+  scroll-margin-bottom: 0.75rem;
+}
+
 .button {
   min-height: 2.6rem;
   padding: 0.4rem 0.9rem;
