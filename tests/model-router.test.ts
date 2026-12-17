@@ -272,6 +272,54 @@ describe("model-router: unlimited registry", () => {
     vi.unstubAllGlobals();
   });
 
+  it("retries a gateway 503 with a gateway_refused body and succeeds on the second attempt", async () => {
+    // Pass 633: the gateway answers 503 with a JSON body naming the refusal
+    // ({"error":"gateway_refused"}). The body must not defeat the retry: the
+    // request is retried once and the recovered answer is returned.
+    let calls = 0;
+    const bodies: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      calls += 1;
+      bodies.push(String(init.body));
+      if (calls === 1) {
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ error: "gateway_refused" }),
+        } as unknown as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: "the roots are 2 and -2" } }] }),
+      } as unknown as Response;
+    });
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" })!;
+    await expect(provider.complete(REQUEST, new AbortController().signal)).resolves.toBe(
+      "the roots are 2 and -2",
+    );
+    expect(calls).toBe(2);
+    // The retry is the same request, not a mutated one.
+    expect(bodies[1]).toBe(bodies[0]);
+    vi.unstubAllGlobals();
+  });
+
+  it("gives up after one retry when the gateway keeps refusing with 503 gateway_refused", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      return {
+        ok: false,
+        status: 503,
+        json: async () => ({ error: "gateway_refused" }),
+      } as unknown as Response;
+    });
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" })!;
+    await expect(provider.complete(REQUEST, new AbortController().signal)).rejects.toThrow(/http 503/);
+    expect(calls).toBe(2);
+    vi.unstubAllGlobals();
+  });
+
   it("recovers on the retry when a transient 503 clears", async () => {
     let calls = 0;
     vi.stubGlobal("fetch", async () => {
