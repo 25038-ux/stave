@@ -163,16 +163,32 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
     });
   }
 
+  // Pass 631: a visual that is gone from the stage must not stay reachable
+  // for the keyboard or the screen reader. A clearing figure drops out of
+  // the accessibility tree at once and leaves the tab order immediately;
+  // the stage goes back to aria-hidden when its last figure leaves, so the
+  // stock placeholder cards never linger as stale "Voice level" content.
+  function retire(el: ElementLike): void {
+    el.setAttribute?.("aria-hidden", "true");
+    el.setAttribute?.("data-erasing", "true");
+    el.setAttribute?.("tabindex", "-1");
+    if (el.style) el.style.pointerEvents = "none";
+  }
+
   function erase(): void {
     for (const entry of entries) {
-      entry.element.style = entry.element.style ?? {}; entry.element.style.opacity = "0";
-      entry.element.style.transitionDuration = "180ms";
-      entry.element.dataset.erasing = "true";
       const el = entry.element;
+      el.style = el.style ?? {}; el.style.opacity = "0";
+      el.style.transitionDuration = "180ms";
+      el.dataset.erasing = "true";
+      retire(el);
       setTimeout(() => removeNode(el), 180);
     }
     entries.length = 0;
-    if (stageEl) stageEl.dataset.count = "0";
+    if (stageEl) {
+      stageEl.dataset.count = "0";
+      stageEl.setAttribute?.("aria-hidden", "true");
+    }
   }
 
   const api: VisualFactory = {
@@ -180,7 +196,8 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
       const doc = getDocument(); const stage = ensureStage();
       if (!doc || !stage) return { kind, alternative: opts.alternative ?? visualAlternative(kind, data), firstPaintMs: 0, confirmed: false };
       if (entries.length >= 2) {
-        const old = entries.shift(); if (old) { old.element.style = old.element.style ?? {}; old.element.style.opacity = "0"; old.element.dataset.erasing = "true"; removeNode(old.element); }
+        const old = entries.shift();
+        if (old) { old.element.style = old.element.style ?? {}; old.element.style.opacity = "0"; old.element.dataset.erasing = "true"; retire(old.element); removeNode(old.element); }
       }
       const id = `visual-${++serial}`; const start = now();
       const alternative = opts.alternative ?? visualAlternative(kind, data);

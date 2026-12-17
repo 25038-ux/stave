@@ -102,6 +102,35 @@ describe("visual factory lifecycle", () => {
     expect(stage.children).toHaveLength(1); vi.advanceTimersByTime(179); expect(stage.children).toHaveLength(1);
     vi.advanceTimersByTime(1); expect(stage.children).toHaveLength(0); expect(factory.records()).toHaveLength(0);
   });
+  // Pass 631: stale visuals must not linger in the accessibility tree or the
+  // tab order while they fade out, and the stage must go back to aria-hidden.
+  test("cleared visuals leave the accessibility tree and tab order at once", () => {
+    vi.useFakeTimers(); const { doc } = fakeDocument();
+    const factory = createVisualFactory(() => doc as unknown as Parameters<typeof createVisualFactory>[0] extends () => infer R ? R : never);
+    factory.show("timeline", {}); factory.confirm();
+    const stage = factory.stage() as unknown as StubEl; const visual = stage.children[0] as StubEl;
+    expect(stage.getAttribute("aria-hidden")).toBe("false");
+    expect(visual.getAttribute("aria-hidden")).toBe("false");
+    factory.clear();
+    expect(visual.getAttribute("aria-hidden")).toBe("true");
+    expect(visual.getAttribute("tabindex")).toBe("-1");
+    expect(visual.style!.pointerEvents).toBe("none");
+    expect(stage.getAttribute("aria-hidden")).toBe("true");
+    expect(stage.dataset.count).toBe("0");
+    vi.advanceTimersByTime(180);
+    expect(stage.children).toHaveLength(0);
+  });
+  test("a third visual retires the dropped one before removing it", () => {
+    const { doc } = fakeDocument();
+    const factory = createVisualFactory(() => doc as unknown as Parameters<typeof createVisualFactory>[0] extends () => infer R ? R : never);
+    factory.show("plot", { a: 1, b: 0, c: 0 }); factory.confirm();
+    const stage = factory.stage() as unknown as StubEl; const first = stage.children[0] as StubEl;
+    factory.show("molecule", "H2O"); factory.show("reaction", {});
+    expect(first.getAttribute("aria-hidden")).toBe("true");
+    expect(first.getAttribute("tabindex")).toBe("-1");
+    expect(first.dataset.erasing).toBe("true");
+    expect(stage.children).toHaveLength(2);
+  });
   test("records first paint within 250 ms", () => {
     const { doc } = fakeDocument(); const factory = createVisualFactory(() => doc as unknown as Parameters<typeof createVisualFactory>[0] extends () => infer R ? R : never);
     const record = factory.show("unit-circle", {});
