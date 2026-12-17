@@ -209,16 +209,27 @@ export function httpProvider(config: HttpProviderConfig): ModelProvider | null {
       }
       const init: RequestInit = { method: "POST", headers, body: JSON.stringify(body), signal };
       let response: Response;
-      try {
-        response = await fetch(endpoint, init);
-      } catch (error) {
-        // Preserve cancellation so the router can hedge or stop; network and
-        // CORS failures fall back to a safe sentence instead of a thrown error.
-        if (signal.aborted) throw error;
-        return UNAVAILABLE;
+      // A gateway 503 is transient. Retry once, bounded by the provider's
+      // timeout/abort signal, then throw so router health and fallback work.
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          response = await fetch(endpoint, init);
+        } catch (error) {
+          // Preserve cancellation so the router can hedge or stop. Other
+          // network/CORS failures count as provider failures and trigger fallback.
+          throw error;
+        }
+        if (response.status !== 503 || attempt >= 1) break;
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, 100);
+          const abort = () => {
+            clearTimeout(timer);
+            reject(signal.reason ?? new Error("model-router: aborted"));
+          };
+          signal.addEventListener("abort", abort, { once: true });
+          if (signal.aborted) abort();
+        });
       }
-      // The gateway answers 503 with no health value are temporary, not fatal.
-      if (response.status === 503) return UNAVAILABLE;
       if (!response.ok) throw new Error("model-router: http " + response.status);
       const payload = (await response.json()) as {
         text?: unknown;

@@ -256,11 +256,70 @@ describe("model-router: unlimited registry", () => {
     expect(router.register({ id: "a", priority: 1, complete: async () => "ok" })).toBe(false);
   });
 
-  it("returns a safe fallback when the provider gateway responds 503", async () => {
-    vi.stubGlobal("fetch", async () => ({ ok: false, status: 503 } as Response));
+  it("treats a gateway 503 as transient: one bounded retry, then a thrown outage", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      return { ok: false, status: 503 } as Response;
+    });
     const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" });
     expect(provider).not.toBeNull();
-    await expect(provider!.complete(REQUEST, new AbortController().signal)).resolves.toMatch(/temporarily unavailable|briefly unavailable/i);
+    // Pass 545: a 503 used to resolve to a canned "briefly unavailable" sentence,
+    // which the router recorded as a healthy success and spoke as the answer.
+    // It is an outage: one retry, then throw so health/fallback logic runs.
+    await expect(provider!.complete(REQUEST, new AbortController().signal)).rejects.toThrow(/http 503/);
+    expect(calls).toBe(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("recovers on the retry when a transient 503 clears", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 503 } as Response;
+      return { ok: true, json: async () => ({ choices: [{ message: { content: "the roots are 2 and -2" } }] }) } as unknown as Response;
+    });
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" })!;
+    await expect(provider.complete(REQUEST, new AbortController().signal)).resolves.toBe("the roots are 2 and -2");
+    expect(calls).toBe(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("retries a 503 at most once: a third attempt is never made", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      if (calls <= 2) return { ok: false, status: 503 } as Response;
+      return { ok: true, json: async () => ({ text: "late answer" }) } as unknown as Response;
+    });
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" })!;
+    await expect(provider.complete(REQUEST, new AbortController().signal)).rejects.toThrow();
+    expect(calls).toBe(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("stops retrying when the learner cancels during the backoff", async () => {
+    const controller = new AbortController();
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      return { ok: false, status: 503 } as Response;
+    });
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" })!;
+    const pending = provider.complete(REQUEST, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    expect(calls).toBe(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("an all-503 gateway still answers the learner with the local teacher, not a canned sentence", async () => {
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 503 } as Response));
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" })!;
+    const router = createModelRouter({ providers: [provider], local: () => "the roots are 2 and -2", fallbackAfterMs: 100 });
+    const reply = await router.ask(REQUEST);
+    expect(reply.text).toBe("the roots are 2 and -2");
+    expect(reply.local).toBe(true);
     vi.unstubAllGlobals();
   });
 
