@@ -57,6 +57,15 @@ export const STATE_LINES: Record<OrbState, string> = {
   speaking: "Speaking.",
 };
 
+/**
+ * The orb's resting accessible name, byte-identical to the shipped markup in
+ * index.html, so `stop()` and `dispose()` restore exactly what a screen reader
+ * announced before the first turn.
+ */
+export const ORB_ROLE_LABEL = "Speak a command or equation";
+/** The orb is acting (listening / thinking / speaking). */
+export const ORB_ACTIVE_LABEL = "Microphone on";
+
 /** Said once when the microphone is blocked; typed parity stays open. */
 export const MIC_BLOCKED_LINE = "The microphone is blocked. You can type your question.";
 /** Said once when the browser has no speech recognition at all. */
@@ -341,7 +350,21 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     orbState = next;
     deps.orb.setAttribute("data-state", next);
     if (deps.stateLine) deps.stateLine.textContent = STATE_LINES[next];
+    syncOrbA11y();
     deps.onState?.(next);
+  }
+
+  /**
+   * F910-5: the orb is the only control, so its accessible name and pressed
+   * state must carry the same fact as the visible state line. Idle restores
+   * the resting label and `false`; any live turn exposes the current state and
+   * `true` (the microphone is open for that turn). Only attributes change:
+   * nothing is announced here, so the single polite region keeps its owner.
+   */
+  function syncOrbA11y(): void {
+    const active = orbState !== "idle";
+    deps.orb.setAttribute("aria-label", active ? `${ORB_ACTIVE_LABEL}. ${STATE_LINES[orbState]}` : ORB_ROLE_LABEL);
+    deps.orb.setAttribute("aria-pressed", active ? "true" : "false");
   }
 
   /** Sets `--orb-level` on the orb (and reports it upward). */
