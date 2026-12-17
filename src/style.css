@@ -598,6 +598,20 @@ select:focus {
 }
 
 /*
+ * Pass 511: the 0.55 disabled dimming also dims the placeholder, which the
+ * browser paints in its own grey (rgb(117,117,117) in Chromium). Measured on
+ * the dark panel that is 2.06:1 for #voice-api-key and 2.05:1 for
+ * #voice-model-id — below the 4.5:1 body-text floor, so the "No API key in
+ * the browser" / "Optional model name" hints were effectively unreadable.
+ * Raise the placeholder ink so that, after the 0.55 dimming, it still clears
+ * 4.5:1 (rgb(220,220,235) at 0.55 over the panel = 4.89:1 / 4.81:1).
+ */
+.voice-model-field input::placeholder {
+  color: #dcdceb;
+  opacity: 1;
+}
+
+/*
  * Pass 507: both Voice model fields are disabled, so they sit outside the tab
  * order and a keyboard or screen-reader learner could never reach the
  * "Not connected" status. The fieldset itself is the tab stop (tabindex="0")
