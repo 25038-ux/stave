@@ -4730,10 +4730,57 @@ function bootStudentWindow(): void {
   // route knows the orb owns Escape while the learner is in a voice turn.
   let orbVoiceReady = false;
   if (orbStage && stateLine) {
+    // Pass 550 (marker: orb-island): the official orb-ui <Orb> (theme
+    // "circle") is mounted as a React 19 island inside #orb-stage and the
+    // hand-drawn canvas crystal is replaced by it. The voice loop keeps
+    // owning state and level; onState/onLevel re-render the island, and the
+    // stage keeps the root contract (single control, data-state, 120px+).
+    let orbIslandState: string = orbStage.getAttribute("data-state") ?? "idle";
+    let orbIslandLevel = 0;
+    let orbIslandRender: ((state: string, level: number) => void) | null = null;
+    const mountOrbIsland = async (): Promise<void> => {
+      if (orbIslandRender) return;
+      try {
+        const [{ createRoot }, islandModule] = await Promise.all([
+          import("react-dom/client"),
+          import("./ui/orb-island"),
+        ]);
+        const renderIsland = islandModule.orbIsland ?? islandModule.default;
+        const host = document.createElement("div");
+        host.id = "orb-island-host";
+        orbStage.replaceChildren(host);
+        const root = createRoot(host);
+        orbIslandRender = (state, level) => {
+          root.render(
+            renderIsland({
+              state,
+              level,
+              onActivate: () => {
+                if (voiceLoop.state() === "idle") void voiceLoop.start();
+              },
+            }) as never,
+          );
+        };
+        orbIslandRender(orbIslandState, orbIslandLevel);
+      } catch {
+        // A failed island mount leaves the shipped markup in place: the
+        // stage is still the single labelled control.
+        orbIslandRender = null;
+      }
+    };
+    void mountOrbIsland();
     voiceLoop.configure({
       orb: orbStage as unknown as VoiceLoopDeps["orb"],
       stateLine,
       liveRegion: announcer,
+      onState: (state) => {
+        orbIslandState = state;
+        orbIslandRender?.(orbIslandState, orbIslandLevel);
+      },
+      onLevel: (level) => {
+        orbIslandLevel = level;
+        orbIslandRender?.(orbIslandState, orbIslandLevel);
+      },
       onIntent: async (text) => {
         voiceTurn = true;
         try {

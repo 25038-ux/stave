@@ -1,0 +1,97 @@
+// orb-island: the one React 19 island in STAVE One. It mounts the official
+// orb-ui <Orb> control inside the existing #orb-stage wrapper so the crystal is
+// drawn by orb-ui (theme "circle") instead of the old hand-drawn canvas, while
+// the root contract (single control inside #orb-stage, 120px+, data-state,
+// aria-label, role=button/tabindex=0) stays intact.
+//
+// marker: orb-island
+import { Orb, type OrbState as OrbUiState } from "orb-ui";
+
+/** The four states the voice loop owns. Anything else collapses to "idle". */
+export type OrbIslandState = "idle" | "listening" | "thinking" | "speaking";
+
+/** SDD: the official orb renders at 220px by default (root contract: 120px+). */
+export const ORB_ISLAND_SIZE = 220;
+
+/** The complaint of a missing stage: keep one literal marker in the module. */
+export const ORB_ISLAND_MARKER = "orb-island";
+
+const STATES: ReadonlySet<string> = new Set<OrbIslandState>([
+  "idle",
+  "listening",
+  "thinking",
+  "speaking",
+]);
+
+/** Unknown/empty state -> "idle"; the voice loop never invents a fifth one. */
+export function toOrbIslandState(value: unknown): OrbIslandState {
+  return typeof value === "string" && STATES.has(value) ? (value as OrbIslandState) : "idle";
+}
+
+/** Finite-clamps a level to 0..1 (NaN/undefined/infinity -> 0). */
+export function clampLevel(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 0;
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+/** Pure mapping from the voice loop's callbacks to orb-ui's controlled props. */
+export function orbSignal(state: unknown, level: unknown): {
+  state: OrbIslandState;
+  signal: { state: OrbUiState; inputVolume: number; outputVolume: number };
+} {
+  const s = toOrbIslandState(state);
+  const lvl = clampLevel(level);
+  return { state: s, signal: { state: s, inputVolume: lvl, outputVolume: lvl } };
+}
+
+export type OrbIslandProps = {
+  /** Voice-loop state (OrbIslandState; unknown -> idle). */
+  state?: unknown;
+  /** Voice-loop level 0..1 (input + output share the one measured level). */
+  level?: unknown;
+  /** Render width in px (clamped to the 120px floor the root contract needs). */
+  size?: number;
+  /** Called on click / keyboard activation of the orb control. */
+  onActivate?: () => void;
+};
+
+/**
+ * Controlled official orb-ui orb. `data-state` carries the voice-loop state on
+ * the wrapper so the root contract (data-state idle|listening|thinking|
+ * speaking) stays observable next to the orb-ui control.
+ */
+export function orbIsland(props: OrbIslandProps = {}) {
+  const { state, level, size = ORB_ISLAND_SIZE, onActivate } = props;
+  const mapped = orbSignal(state, level);
+  const px = typeof size === "number" && Number.isFinite(size) ? Math.max(120, size) : ORB_ISLAND_SIZE;
+  return (
+    <div
+      className="orb-island"
+      data-orb-island={ORB_ISLAND_MARKER}
+      data-state={mapped.state}
+    >
+      {/*
+        The "circle" theme renders a non-interactive div by default, so the
+        island supplies the single control: role=button, tabIndex=0, the
+        accessible label and Enter/Space activation. orb-ui keeps signal and
+        lifecycle ownership (onStart/onStop feed the same voice-loop toggle).
+      */}
+      <Orb
+        state={mapped.signal.state}
+        signal={mapped.signal}
+        theme="circle"
+        size={px}
+        role="button"
+        tabIndex={0}
+        aria-label="Talk to STAVE"
+        data-state={mapped.state}
+        onStart={onActivate}
+        onStop={onActivate}
+      />
+    </div>
+  );
+}
+
+export default orbIsland;
