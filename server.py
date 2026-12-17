@@ -49,6 +49,11 @@ def _gateway_base() -> str:
 
 
 GATEWAY_BASE = _gateway_base()
+# Voice and MathCAT upstreams may live on separate local services. Chat always
+# goes to GATEWAY_URL; voice routes prefer STAVE_VOICE_BASE and otherwise fall
+# back to GATEWAY_BASE for compatibility with a combined gateway.
+VOICE_BASE = os.environ.get("STAVE_VOICE_BASE", "").strip().rstrip("/") or GATEWAY_BASE
+MATHCAT_BASE = os.environ.get("STAVE_MATHCAT", "http://127.0.0.1:4091").strip().rstrip("/")
 ALLOWED_MODELS = {
     # The learner's brain. Explabs leads on the local gateway with Groq,
     # Gemini, OpenRouter, NVIDIA, OpenCode and Ollama as backup routes.
@@ -121,7 +126,7 @@ def clean_messages(raw: object) -> list[dict[str, str]] | None:
 
 def gateway_voice() -> dict[str, object]:
     """Reads the gateway's capability summary (never any key)."""
-    url = GATEWAY_BASE + "/health"
+    url = VOICE_BASE + "/health"
     request = urllib.request.Request(url, headers={"User-Agent": "stave-web/1.0"}, method="GET")
     try:
         with urllib.request.urlopen(request, timeout=HEALTH_UPSTREAM_TIMEOUT) as response:
@@ -249,6 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._speech()
         if path == "/v1/audio/transcriptions":
             return self._transcriptions()
+        if path == "/v1/mathcat":
+            return self._mathcat()
         return self._json(404, {"error": "not_found"})
 
     def _chat(self) -> None:
@@ -326,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
         if want_wav:
             upstream_payload["response_format"] = "wav"
         request = urllib.request.Request(
-            GATEWAY_BASE + "/v1/audio/speech",
+            VOICE_BASE + "/v1/audio/speech",
             data=json.dumps(upstream_payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
@@ -395,7 +402,7 @@ class Handler(BaseHTTPRequestHandler):
         if not content_type.lower().startswith("multipart/form-data"):
             return self._json(400, {"error": "multipart_required"})
         request = urllib.request.Request(
-            GATEWAY_BASE + "/v1/audio/transcriptions",
+            VOICE_BASE + "/v1/audio/transcriptions",
             data=raw,
             headers={"Content-Type": content_type, "User-Agent": "stave-web/1.0", "Accept": "application/json"},
             method="POST",
@@ -417,6 +424,52 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
+
+    def _mathcat(self) -> None:
+        raw = self._read_raw(MAX_SPEECH_BODY)
+        if raw is None:
+            return
+        if not voice_rate_ok(self.client_address[0]):
+            return self._json(429, {"error": "rate_limited"})
+        try:
+            body = json.loads(raw)
+        except (ValueError, OSError):
+            return self._json(400, {"error": "bad_json"})
+        if not isinstance(body, dict):
+            return self._json(400, {"error": "bad_json"})
+        mathml = body.get("mathml")
+        if not isinstance(mathml, str) or not mathml.strip() or len(mathml) > 32000:
+            return self._json(400, {"error": "bad_mathml"})
+        payload: dict[str, object] = {"mathml": mathml.strip()}
+        language = body.get("language")
+        if isinstance(language, str) and language.isascii() and language.isalpha() and len(language) == 2:
+            payload["language"] = language.lower()
+        output = body.get("output")
+        if output in ("text", "braille"):
+            payload["output"] = output
+        request = urllib.request.Request(
+            MATHCAT_BASE + "/v1/mathcat",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "stave-web/1.0"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=8.0) as response:
+                answer = response.read(64 * 1024)
+                provider = response.headers.get("X-Mathcat-Provider", "mathcat")
+        except urllib.error.HTTPError as error:
+            error.read(256)
+            return self._json(502, {"error": "mathcat_unavailable"})
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return self._json(502, {"error": "mathcat_unavailable"})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(answer)))
+        self.send_header("X-Mathcat-Provider", provider)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(answer)
 
 
 def main() -> int:
