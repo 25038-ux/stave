@@ -1,6 +1,7 @@
 import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
 import { toolsDisclosure } from "./ui/tools-disclosure";
+import { bindControlSpeech } from "./ui/control-speech";
 import { createStaveRouter } from "./ui/model-setup";
 import { bindTutorPanel } from "./ui/tutor-panel";
 import { createTutorBrain } from "./ui/tutor-agent";
@@ -4472,6 +4473,10 @@ function bootStudentWindow(): void {
     scrubIndex = best;
   }
   toolsDisclosure.bind();
+  // Pass 632: the pass-630 focus speech was dead code (never imported), so a
+  // focused control was silent. Bind the delegated focusin listener to the
+  // single speaking channel.
+  bindControlSpeech(document, (text) => announceVisible(text));
   render();
   /**
    * Pass 341: a successful molecule command must be VISIBLE. Measured live
