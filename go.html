@@ -22,14 +22,25 @@
     }
   }
   var timer = setTimeout(function () { go(last); }, 2500);
+  function parse(t) {
+    t = (t || "").trim();
+    if (t.charAt(0) === "{") {
+      try {
+        var d = JSON.parse(t);
+        if (d && d.content) { t = atob(d.content.replace(/\s/g, "")).trim(); }
+      } catch (e) {}
+    }
+    return t;
+  }
   function attempt(i) {
     if (done) return;
     if (i >= sources.length) { clearTimeout(timer); go(last); return; }
     var sep = sources[i].indexOf("?") >= 0 ? "&" : "?";
-    fetch(sources[i] + sep + "ts=" + Date.now(), { cache: "no-store" })
+    var opts = { cache: "no-store", headers: { "Accept": "application/vnd.github.raw, text/plain, */*" } };
+    fetch(sources[i] + sep + "ts=" + Date.now(), opts)
       .then(function (r) { return r.ok ? r.text() : ""; })
       .then(function (t) {
-        var u = (t || "").trim();
+        var u = parse(t);
         if (/^https:\/\/[A-Za-z0-9.-]+\.serveousercontent\.com\/?$/.test(u)) {
           clearTimeout(timer); go(u);
         } else { attempt(i + 1); }
