@@ -256,6 +256,14 @@ describe("model-router: unlimited registry", () => {
     expect(router.register({ id: "a", priority: 1, complete: async () => "ok" })).toBe(false);
   });
 
+  it("returns a safe fallback when the provider gateway responds 503", async () => {
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 503 } as Response));
+    const provider = httpProvider({ id: "proxy", endpoint: "/v1/chat/completions" });
+    expect(provider).not.toBeNull();
+    await expect(provider!.complete(REQUEST, new AbortController().signal)).resolves.toMatch(/temporarily unavailable|briefly unavailable/i);
+    vi.unstubAllGlobals();
+  });
+
   it("parses the OpenAI shape and sends messages as content", async () => {
     const calls: { url: string; body: Record<string, unknown>; signal?: AbortSignal }[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {

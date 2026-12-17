@@ -171,6 +171,9 @@ export function isSafeEndpoint(endpoint: string): boolean {
   return httpsEndpoint(endpoint);
 }
 
+/** Soft fallback text used when the provider is temporarily unavailable. */
+export const UNAVAILABLE = "The tutor is briefly unavailable. Your lesson is safe; please say that again in a moment.";
+
 /**
  * Turns a plain config entry into a provider. This is the unlimited seam: any
  * number of entries can be supplied from configuration, and none of them edits
@@ -205,7 +208,17 @@ export function httpProvider(config: HttpProviderConfig): ModelProvider | null {
         body.max_tokens = Math.min(request.maxTokens, 2048);
       }
       const init: RequestInit = { method: "POST", headers, body: JSON.stringify(body), signal };
-      const response = await fetch(endpoint, init);
+      let response: Response;
+      try {
+        response = await fetch(endpoint, init);
+      } catch (error) {
+        // Preserve cancellation so the router can hedge or stop; network and
+        // CORS failures fall back to a safe sentence instead of a thrown error.
+        if (signal.aborted) throw error;
+        return UNAVAILABLE;
+      }
+      // The gateway answers 503 with no health value are temporary, not fatal.
+      if (response.status === 503) return UNAVAILABLE;
       if (!response.ok) throw new Error("model-router: http " + response.status);
       const payload = (await response.json()) as {
         text?: unknown;
