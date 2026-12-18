@@ -21,10 +21,14 @@ export const ORB_ISLAND_MARKER = "orb-island";
  *  role=button + tabIndex=0 (the orb-ui root), an accessible name that says
  *  what activating it does, and a high-contrast :focus-visible ring painted by
  *  src/style.css on `.orb-ui__root` so keyboard and screen-reader users both
+ *  the name states the turn affordance, not a bare wordmark: pass 82
+ *  (marker: orb-interactive-name-role) renamed it to "Your turn. Tap to
+ *  begin." because "Talk to STAVE" read as a logo, not as an affordance.
+ *
  *  find it. Do not move role=button onto #orb-stage: the stage is the group
  *  landmark and nesting two buttons fails review-560. */
 export const ORB_INTERACTIVE_ROLE = "button";
-export const ORB_INTERACTIVE_LABEL = "Talk to STAVE";
+export const ORB_INTERACTIVE_LABEL = "Your turn. Tap to begin.";
 
 /** PASS 65 (marker: orb-tap-target): the same control is floored at a 44x44
  *  CSS px tap target by src/style.css (`.orb-ui__root{min-width:44px;

@@ -50,9 +50,9 @@ describe("pass75: the orb is a real, named, 44x44 button with a focus ring", () 
     }
   });
 
-  it("names the idle orb 'Talk to STAVE' and keeps the name non-empty when busy", () => {
+  it("names the idle orb 'Your turn. Tap to begin.' and keeps the name non-empty when busy", () => {
     const idle = renderToStaticMarkup(orbIsland({ state: "idle", level: 0 }));
-    expect(idle).toMatch(/aria-label="Talk to STAVE"/);
+    expect(idle).toMatch(/aria-label="Your turn. Tap to begin."/);
     for (const state of ["listening", "thinking", "speaking"] as const) {
       const busy = renderToStaticMarkup(orbIsland({ state, level: 0.5 }));
       const label = busy.match(/aria-label="([^"]*)"/)?.[1] ?? "";
