@@ -179,3 +179,30 @@ Evidence commands:
 - `npm test -- --reporter=dot` — green.
 - `npm run build` — green.
 - `sh /control/gate.sh` — exit 0.
+
+## PASS 83 — release smoke (marker smoke-3)
+
+Measured with `tools/smoke-pass83.mjs` (Playwright + Chromium build at
+`/ms-playwright/chromium-1259/chrome-linux64/chrome`, served from `dist/`).
+
+Flow probe result (cold `index.html`, no SpeechRecognition available):
+
+| step | observed |
+| --- | --- |
+| orb focus | `BUTTON` — the stage exposes one focusable control (role=button, aria-label "Your turn. Tap to begin.") |
+| Enter on orb | `#orb-stage[data-state]` -> `listening` |
+| state line | "The microphone is blocked. You can type your question." — the typed-turn fallback is announced, not silent |
+| spoken echo | `speechSynthesis.speak` receives the same state text ("Your turn. Tap to begin., button") — speech and text agree |
+| page errors | none |
+
+Conclusion: activating the orb enters listening and announces the typed
+fallback, but `#voice-text` (inside `<details id="tools-disclosure">`) is
+**not reachable at rest** — `fieldVisibleAtRest: false`, and the smoke's
+`#tools-toggle` click did not reveal the input in that state, so the typed
+turn could not be completed end to end without a second interaction. This is
+the remaining defect to fix: the listening-with-blocked-mic path should
+reveal and focus the typed entry (toolsDisclosure.revealFor(voice-text)) so
+"voice or typed turn -> verified answer -> spoken + mirrored -> visual near
+orb -> clear" completes in one step. Also outstanding from the vision critic:
+accessibility name/role on the orb (covered by ORB_INTERACTIVE_LABEL) and
+contrast of the state line.
