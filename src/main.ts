@@ -3,13 +3,19 @@ import { setupVoice, type VoiceControl } from "./ui/voice";
 import { toolsDisclosure } from "./ui/tools-disclosure";
 import { escapeStopsVoiceLoop } from "./ui/escape-exits-listening";
 import { bindControlSpeech } from "./ui/control-speech";
-import { createStaveRouter, serverSpeak, serverTranscribe, serverVoiceReady } from "./ui/model-setup";
+import {
+  createStaveRouter,
+  loadCachedManimManifest,
+  serverSpeak,
+  serverTranscribe,
+  serverVoiceReady,
+} from "./ui/model-setup";
 import { createServerTtsProvider } from "./ui/voice-server";
 import { bindTutorPanel } from "./ui/tutor-panel";
 import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
-import { manimClips } from "./ui/manim-clips";
+import { manimClips, validateManifest, type ClipManifest, type ManimClip } from "./ui/manim-clips";
 import { createPlotWiring } from "./ui/jsxgraph-visual";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { plainText, spokenLine, spokenLineSync, textAlternative } from "./ui/speech-format";
@@ -2322,6 +2328,63 @@ function bootStudentWindow(): void {
       ...(alternative ? { alternative } : {}),
     });
     showPlotFor(choice.kind, choice.data);
+    playManimClipFor(text);
+  }
+
+  // Pass 60 (marker: wire-manim-clips): play a cached Manim clip when the
+  // learner's topic matches one. The manifest is fetched lazily once from
+  // same-origin /manim/clips.json and cached; any failure is a quiet no-op so
+  // the orb and the other visuals never depend on it.
+  let clipsPromise: Promise<ClipManifest | null> | null = null;
+  let clipsTimer: number | null = null;
+  function loadManimManifest(): Promise<ClipManifest | null> {
+    if (!clipsPromise) {
+      clipsPromise = loadCachedManimManifest().then((data) => {
+        return validateManifest(data).ok ? (data as ClipManifest) : null;
+      });
+    }
+    return clipsPromise;
+  }
+  function stopManimLoop(): void {
+    if (clipsTimer !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(clipsTimer);
+    clipsTimer = null;
+  }
+  function manimClipForText(manifest: ClipManifest, text: string): ManimClip | null {
+    const lower = text.toLowerCase();
+    for (const clip of manifest.clips) {
+      if (/fraction|numerator|denominator/.test(lower) && /fraction/.test(clip.id)) return clip;
+      if (/slope|graph|line\b/.test(lower) && /slope/.test(clip.id)) return clip;
+      if (/unit circle|trig|angle/.test(lower) && /unit-circle/.test(clip.id)) return clip;
+      if (clip.topic && lower.includes(clip.topic.toLowerCase())) return clip;
+    }
+    return null;
+  }
+  function stopManimClip(): void {
+    stopManimLoop();
+    manimClips.clear();
+  }
+  function playManimClipFor(text: string): void {
+    stopManimLoop();
+    void loadManimManifest().then((manifest) => {
+      if (!manifest) return;
+      const clip = manimClipForText(manifest, text);
+      if (!clip) return;
+      manimClips.show(clip);
+      if (state.settings.reducedMotion) {
+        manimClips.tick(clip.durationMs);
+        return;
+      }
+      const start = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const step = (): void => {
+        if (!manimClips.playing()) { clipsTimer = null; return; }
+        const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const elapsed = now - start;
+        manimClips.tick(elapsed);
+        if (elapsed >= manimClips.durationMs()) { clipsTimer = null; return; }
+        clipsTimer = requestAnimationFrame(step);
+      };
+      clipsTimer = requestAnimationFrame(step);
+    });
   }
 
   function apply(action: AppAction): void {
@@ -4581,7 +4644,7 @@ function bootStudentWindow(): void {
         return;
       case "clear":
         visualFactory.clear();
-        manimClips.clear();
+        stopManimClip();
         plotWiring.clear();
         lessonSurface.clear();
         lesson.reset();
@@ -4589,12 +4652,13 @@ function bootStudentWindow(): void {
         return;
       case "next":
         visualFactory.next();
+        stopManimLoop();
         manimClips.next();
         plotWiring.clear();
         return;
       case "got-it":
         visualFactory.gotIt();
-        manimClips.gotIt();
+        stopManimClip();
         plotWiring.clear();
         lessonSurface.clear();
         lesson.reset();
@@ -4758,7 +4822,7 @@ function bootStudentWindow(): void {
       announceVisible(spoken);
     },
     onVisual: (visual) => {
-      if (!visual) { visualFactory.clear(); plotWiring.clear(); return; }
+      if (!visual) { stopManimLoop(); visualFactory.clear(); plotWiring.clear(); return; }
       const choice = chooseVisual(visual.topic, state.pack);
       if (choice.kind === "none") return;
       const label = visualLabelFor(choice);

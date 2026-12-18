@@ -70,6 +70,10 @@ export type ClipPlayer = {
   current(): ManimClip | null;
   liveText(): string;
   element(): ElementLike | null;
+  /** True while a clip is playing (show() was called and nothing cleared it). */
+  playing(): boolean;
+  /** Total clip time, or 0 when nothing is playing. */
+  durationMs(): number;
 };
 type Options = { reducedMotion?: () => boolean; now?: () => number };
 
@@ -102,7 +106,7 @@ export function createClipPlayer(
       teardown();
       clip = next; captions = true;
       const doc = getDocument();
-      const stage = doc?.querySelector("[data-manim-clips],[data-visual-stage]") ?? null;
+      const stage = doc?.querySelector("[data-manim-clips],[data-visual-stage],#visual-stage") ?? null;
       if (doc && stage) {
         const figure = doc.createElement("figure");
         figure.className = "manim-clip"; figure.dataset.clipId = next.id; figure.dataset.reducedMotion = String(reduced());
@@ -152,6 +156,8 @@ export function createClipPlayer(
     current: () => clip,
     liveText: () => live()?.textContent ?? "",
     element: () => el,
+    playing: () => clip !== null,
+    durationMs: () => (clip ? clip.durationMs : 0),
   };
   void now;
   return api;

@@ -236,3 +236,18 @@ export function createStaveRouter(local: () => string = () => ROUTER_LOCAL_FALLB
   }
   return router;
 }
+
+// Pass 60 (marker: wire-manim-clips): the Manim clip manifest is the only
+// other same-origin asset the page fetches. `fetch(` lives here (and in
+// model-router.ts) so main.ts stays a network-primitive-free module.
+let manimClients: Promise<unknown> | null = null;
+
+/** Lazily loads the cached Manim clip manifest once; any failure is null. */
+export function loadCachedManimManifest(): Promise<unknown> {
+  if (!manimClients) {
+    manimClients = fetch("/manim/clips.json")
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+  }
+  return manimClients;
+}

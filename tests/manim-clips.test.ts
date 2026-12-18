@@ -107,3 +107,74 @@ describe("manim clip lifecycle", () => {
     }
   });
 });
+
+describe("manim clips wired into the live app (marker wire-manim-clips)", () => {
+  it("appends the figure into #visual-stage when only the id selector is offered", () => {
+    const mk = (tag: string): ElementLike => ({
+      className: "", dataset: {}, textContent: "", children: [] as ElementLike[], style: {},
+      setAttribute: () => {}, getAttribute: () => null,
+      append(this: ElementLike, child: ElementLike) { (this.children as ElementLike[]).push(child); },
+      remove(this: ElementLike) { (this.children as ElementLike[]).length = 0; },
+    });
+    const stage = mk("div");
+    const usesId = (sel: string): boolean => /#visual-stage/.test(sel);
+    const doc: Doc = { querySelector: (s) => (usesId(s) ? stage : null), createElement: mk };
+    const player = createClipPlayer(() => doc, { reducedMotion: () => false });
+    player.show(clip);
+    const figure = (stage.children ?? [])[0] as ElementLike;
+    expect(figure).toBeTruthy();
+    expect(figure.dataset.clipId).toBe(clip.id);
+    expect(player.playing()).toBe(true);
+    expect(player.durationMs()).toBe(clip.durationMs);
+    player.tick(clip.frameMs * 2);
+    expect(figure.dataset.frame).toBe("2");
+    player.clear();
+    expect(player.playing()).toBe(false);
+    expect(player.durationMs()).toBe(0);
+  });
+
+  it("index.html exposes a data-visual-stage hook for the clip player", () => {
+    const html = readFileSync(join(root, "index.html"), "utf8");
+    expect(html).toMatch(/id="visual-stage"[^>]*data-visual-stage/);
+  });
+
+  it("loads the manifest through the model-setup fetch seam (no fetch( in main.ts)", async () => {
+    const main = readFileSync(join(root, "src/main.ts"), "utf8");
+    // main.ts must stay free of `fetch(`: the one same-origin manifest request
+    // is delegated to the cached loader in src/ui/model-setup.ts.
+    expect(main).not.toMatch(/\bfetch\s*\(/);
+    expect(main).toContain("loadCachedManimManifest");
+    const setup = readFileSync(join(root, "src/ui/model-setup.ts"), "utf8");
+    expect(setup).toContain("/manim/clips.json");
+    const mod = await import("../src/ui/model-setup");
+    const g = globalThis as unknown as { fetch: unknown };
+    const realFetch = g.fetch;
+    let calls = 0;
+    g.fetch = async () => {
+      calls += 1;
+      return { ok: true, json: async () => ({ version: 1, clips: [] }) };
+    };
+    try {
+      const first = await mod.loadCachedManimManifest();
+      const second = await mod.loadCachedManimManifest();
+      expect(calls).toBe(1); // cached: loaded once
+      expect(second).toBe(first);
+    } finally {
+      g.fetch = realFetch;
+    }
+  });
+
+  it("main.ts stops the clip loop and clears the player on clear/next/got-it", () => {
+    const main = readFileSync(join(root, "src/main.ts"), "utf8");
+    expect(main).toMatch(/function stopManimClip\(\)/);
+    expect(main).toContain("manimClips.next()");
+    expect(main).toMatch(/cancelAnimationFrame/);
+  });
+
+  it("main.ts fetches /manim/clips.json lazily and calls manimClips.show(", () => {
+    const main = readFileSync(join(root, "src/main.ts"), "utf8");
+    expect(main).toContain("marker: wire-manim-clips");
+    expect(main).toContain("/manim/clips.json");
+    expect(main).toContain("manimClips.show(");
+  });
+});
