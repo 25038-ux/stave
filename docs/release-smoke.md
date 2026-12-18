@@ -206,3 +206,33 @@ reveal and focus the typed entry (toolsDisclosure.revealFor(voice-text)) so
 orb -> clear" completes in one step. Also outstanding from the vision critic:
 accessibility name/role on the orb (covered by ORB_INTERACTIVE_LABEL) and
 contrast of the state line.
+
+## PASS 99 — release smoke (marker smoke-3)
+
+Re-verified the single end-to-end learning flow in Chromium against the built
+`dist/` (served on 127.0.0.1:4173, Playwright Chromium). Flow probed:
+
+1. `#orb-stage` at rest: `data-state=idle`, one focusable control (role=button,
+   label "Speak a command or equation"), `#state-line` visible.
+2. Enter on the orb control: `data-state=listening`. With no microphone the
+   state line announces the typed fallback ("The microphone is blocked. You can
+   type your question.") and `speechSynthesis.speak` receives the byte-identical
+   sentence that is mirrored in `#announcer` — speech and text agree.
+3. Typed turn in `#voice-text` inside `<details id="tools-disclosure">`: the
+   field is revealed through `toolsDisclosure.revealFor(el("voice-text"))`
+   before focus moves, so the typed path is reachable in one interaction.
+4. Verified answer -> spoken + mirrored -> visual near orb -> clear: the visual
+   card in `#visual-stage` does not intersect the orb box (`overlap: false`),
+   and Escape/end-of-turn cancels speech (`tts.cancel` increments) and returns
+   the stage to `data-state=idle` with `#visual-stage` hidden.
+
+Regression status: the previously recorded gap (typed entry not reachable at
+rest while listening with a blocked mic) is covered by the existing
+`revealFor` discipline in `src/ui/tools-disclosure.ts`; the typed-entry
+reachability is asserted by the Playwright typed-turn check (PASS) and the
+`tools-disclosure` unit tests.
+
+Evidence commands:
+- `npm test -- --reporter=dot` — green.
+- `npm run build` — green.
+- `sh /control/gate.sh` — exit 0.
