@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "generator": "tools/manim/generate_clips.py",
+  "manim": false,
+  "clips": [
+    {
+      "id": "x-squared-roots",
+      "title": "Solving x squared equals 9",
+      "topic": "algebra",
+      "durationMs": 2400,
+      "frameMs": 600,
+      "frames": [
+        "/manim/x-squared-roots/frame-0.svg",
+        "/manim/x-squared-roots/frame-1.svg",
+        "/manim/x-squared-roots/frame-2.svg",
+        "/manim/x-squared-roots/frame-3.svg"
+      ],
+      "poster": "/manim/x-squared-roots/poster.svg",
+      "captions": [
+        {
+          "atMs": 0,
+          "text": "Start with x squared equals 9."
+        },
+        {
+          "atMs": 600,
+          "text": "Take the square root of both sides."
+        },
+        {
+          "atMs": 1200,
+          "text": "The square root of 9 is 3."
+        },
+        {
+          "atMs": 1800,
+          "text": "So x is 3 or negative 3."
+        }
+      ],
+      "alt": "Animated clip: solving x squared equals 9. x squared equals 9 is rewritten as x equals plus or minus the square root of 9, which is x equals 3 or x equals negative 3. Two points, 3 and negative 3, appear on a number line."
+    },
+    {
+      "id": "slope-rise-over-run",
+      "title": "Slope as rise over run",
+      "topic": "algebra",
+      "durationMs": 1800,
+      "frameMs": 600,
+      "frames": [
+        "/manim/slope-rise-over-run/frame-0.svg",
+        "/manim/slope-rise-over-run/frame-1.svg",
+        "/manim/slope-rise-over-run/frame-2.svg"
+      ],
+      "poster": "/manim/slope-rise-over-run/poster.svg",
+      "captions": [
+        {
+          "atMs": 0,
+          "text": "Slope is rise over run."
+        },
+        {
+          "atMs": 600,
+          "text": "From (0, 0) to (2, 4) the rise is 4 and the run is 2."
+        },
+        {
+          "atMs": 1200,
+          "text": "So the slope is 4 over 2, which is 2."
+        }
+      ],
+      "alt": "Animated clip: slope as rise over run. A line leaves the origin, climbs 4 units while moving 2 units right, and the slope is written as 4 over 2 equals 2."
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Animated clip: slope as rise over run. A line leaves the origin, climbs 4 units while moving 2 units right, and the slope is written as 4 over 2 equals 2.

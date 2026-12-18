@@ -8,6 +8,7 @@ import { bindTutorPanel } from "./ui/tutor-panel";
 import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
+import { manimClips } from "./ui/manim-clips";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { plainText, speakFormula, speakMath, textAlternative } from "./ui/speech-format";
 // Pass 30 (marker: mathcat-client): equation speech prefers server MathCAT and
@@ -4542,14 +4543,17 @@ function bootStudentWindow(): void {
         return;
       case "clear":
         visualFactory.clear();
+        manimClips.clear();
         lesson.reset();
         syncTopicLine();
         return;
       case "next":
         visualFactory.next();
+        manimClips.next();
         return;
       case "got-it":
         visualFactory.gotIt();
+        manimClips.gotIt();
         lesson.reset();
         syncTopicLine();
         return;
