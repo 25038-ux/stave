@@ -697,6 +697,94 @@ describe("voice-loop: typed parity", () => {
   });
 });
 
+describe("voice-loop: orb-state-wiring", () => {
+  /**
+   * The orb is the page: `data-state`, the state line and `--orb-level` must
+   * move together through listening -> thinking -> speaking -> listening, and
+   * a finished turn (browser `onend`) or a barge-in must leave the orb in
+   * listening with no leftover level. The fake synthesiser is driven by hand,
+   * so every assertion is gated on an explicit `synth.end()` — nothing waits
+   * on a real timer, and `speak()` always settles.
+   */
+  test("drives data-state, state line and --orb-level through the whole turn", async () => {
+    const h = harness();
+    await h.loop.start();
+    // Mic is open: the orb says it is listening.
+    expect(h.loop.state()).toBe("listening");
+    expect(h.orb.getAttribute("data-state")).toBe("listening");
+    expect(h.stateLine.textContent).toBe(STATE_LINES.listening);
+    expect(Number(h.orb.style.properties["--orb-level"])).toBe(0);
+
+    const r = h.recognizers[0];
+    r.say("hello there");
+    // thinking: the agent has the words, nothing is spoken yet.
+    expect(h.loop.state()).toBe("thinking");
+    expect(h.orb.getAttribute("data-state")).toBe("thinking");
+    expect(h.stateLine.textContent).toBe(STATE_LINES.thinking);
+    expect(Number(h.orb.style.properties["--orb-level"])).toBe(0);
+
+    // speaking: the reply is handed to TTS and the orb seeds a level.
+    await flush();
+    expect(h.synth.spoken.map((u) => u.text)).toEqual(["You said hello there."]);
+    expect(h.loop.state()).toBe("speaking");
+    expect(h.orb.getAttribute("data-state")).toBe("speaking");
+    expect(h.stateLine.textContent).toBe(STATE_LINES.speaking);
+    expect(Number(h.orb.style.properties["--orb-level"])).toBeGreaterThan(0);
+
+    // TTS end: back to listening with the level reset.
+    h.synth.end();
+    await Promise.resolve();
+    expect(h.loop.state()).toBe("listening");
+    expect(h.orb.getAttribute("data-state")).toBe("listening");
+    expect(h.stateLine.textContent).toBe(STATE_LINES.listening);
+    expect(Number(h.orb.style.properties["--orb-level"])).toBe(0);
+    h.loop.dispose();
+  });
+
+  test("submitText settles and returns the orb to listening with level 0", async () => {
+    const h = harness();
+    await h.loop.start();
+    const done = h.loop.submitText("typed question");
+    await flush();
+    expect(h.intents).toEqual(["typed question"]);
+    expect(h.stateLine.textContent).toBe(STATE_LINES.speaking);
+    expect(h.orb.getAttribute("data-state")).toBe("speaking");
+    h.synth.end();
+    await done;
+    expect(h.loop.state()).toBe("listening");
+    expect(h.orb.getAttribute("data-state")).toBe("listening");
+    expect(h.stateLine.textContent).toBe(STATE_LINES.listening);
+    expect(Number(h.orb.style.properties["--orb-level"])).toBe(0);
+    h.loop.dispose();
+  });
+
+  test("a stale speaking/thinking level is reset to 0 when returning to listening", async () => {
+    const h = harness();
+    await h.loop.start();
+    h.loop.submitText("first question");
+    await flush();
+    expect(h.loop.state()).toBe("speaking");
+    // A provider reports a loud envelope, then the turn is barged in on.
+    h.synth.start();
+    h.synth.boundary();
+    expect(Number(h.orb.style.properties["--orb-level"])).toBeGreaterThan(0);
+    h.orb.click();
+    expect(h.loop.state()).toBe("listening");
+    expect(h.orb.getAttribute("data-state")).toBe("listening");
+    expect(h.stateLine.textContent).toBe(STATE_LINES.listening);
+    expect(Number(h.orb.style.properties["--orb-level"])).toBe(0);
+
+    // And a second turn that ends normally also clears the level.
+    h.loop.submitText("second question");
+    await flush();
+    h.synth.end();
+    await flush();
+    expect(h.loop.state()).toBe("listening");
+    expect(Number(h.orb.style.properties["--orb-level"])).toBe(0);
+    h.loop.dispose();
+  });
+});
+
 describe("voice-loop: the module-level singleton", () => {
   test("voiceLoop.configure builds a loop that speaks a typed reply", async () => {
     const orb = stubOrb();

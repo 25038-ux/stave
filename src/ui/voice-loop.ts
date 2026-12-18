@@ -395,13 +395,22 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     maxChunks: number;
   } | null = null;
 
-  /** Sets `data-state` and the human state line together. */
+  /**
+   * orb-state-wiring: `data-state`, the human state line, the orb's
+   * accessible name/pressed state and the `--orb-level` resting value are
+   * written here, in one place, so speech and text can never disagree.
+   * A turn that ends (TTS `onend`, router settle or barge-in) comes back to
+   * `listening` through this function and always drops a stale level to 0:
+   * a leftover `thinking`/`speaking` level would leave the orb swollen while
+   * the state line says "Listening.".
+   */
   function setState(next: OrbState): void {
     if (orbState === next) return;
     orbState = next;
     deps.orb.setAttribute("data-state", next);
     if (deps.stateLine) deps.stateLine.textContent = STATE_LINES[next];
     syncOrbA11y();
+    if (next !== "speaking" && orbLevel !== 0) setLevel(0);
     deps.onState?.(next);
   }
 
@@ -504,8 +513,9 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
             // Only seed the resting level if no real envelope arrived yet.
             if (now() - lastLevelAt > 200) setLevel(0.35);
           },
-          // The browser's `onend` is the honest end of the utterance: flip the
-          // orb to listening in the same tick instead of a microtask later.
+          // orb-state-wiring: the browser's `onend` is the honest end of the
+          // utterance: flip the orb to listening in the same tick instead of
+          // a microtask later, and zero the level with it.
           onEnd: () => {
             if (myTurn !== turn) return;
             finish();
