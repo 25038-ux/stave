@@ -26,6 +26,13 @@ export const ORB_ISLAND_MARKER = "orb-island";
 export const ORB_INTERACTIVE_ROLE = "button";
 export const ORB_INTERACTIVE_LABEL = "Talk to STAVE";
 
+/** PASS 65 (marker: orb-tap-target): the same control is floored at a 44x44
+ *  CSS px tap target by src/style.css (`.orb-ui__root{min-width:44px;
+ *  min-height:44px}`) so touch and switch users get a target big enough to
+ *  hit on a 390x844 phone. The floor lives in CSS on the element that takes
+ *  focus, not on the painted surface, so the ring and the hit box agree. */
+export const ORB_TAP_TARGET_MIN_PX = 44;
+
 const STATES: ReadonlySet<string> = new Set<OrbIslandState>([
   "idle",
   "listening",
