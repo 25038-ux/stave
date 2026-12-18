@@ -39,8 +39,32 @@ export type MicVadLike = {
 
 export type MicVadFactory = (options: Record<string, unknown>) => Promise<MicVadLike>;
 
+/**
+ * The one member of `@ricky0123/vad-web` this module uses. Declaring it keeps
+ * the lazy import honest (a real module namespace is assignable) and makes the
+ * injected seam in tests a two-line mock.
+ */
+export type VadModule = {
+  MicVAD: {
+    /** Real vad-web: a class, `new MicVAD(options)`. */
+    new (options: Record<string, unknown>): Promise<MicVadLike> | MicVadLike;
+    /** Test doubles (and some hosts): the `MicVAD.new` factory form. */
+    statik?: unknown;
+  };
+};
+
 export type SileroVadDeps = {
-  /** Injected lazy loader; defaults to a dynamic import of `@ricky0123/vad-web`. */
+  /**
+   * Injected lazy module loader: the seam tests mock instead of the real
+   * package. When present it is the ONLY loader used — `start()` never falls
+   * back to the module-level dynamic import, so a mocked module cannot be
+   * silently bypassed. Resolving `null` means "vad-web unavailable".
+   */
+  loadModule?: () => Promise<VadModule | null>;
+  /**
+   * Legacy alias of `loadModule` that yields the MicVAD *factory* rather than
+   * the module namespace. Kept so existing callers keep working.
+   */
   loadMicVad?: () => Promise<MicVadFactory>;
   /** Same-origin asset directory; defaults to `/vad/`. */
   baseAssetPath?: string;
@@ -69,21 +93,77 @@ export const SILERO_VAD_ASSET_PATH = "/vad/";
 export const SILERO_VAD_ONNX_PATH = "/vad/";
 
 /** The default lazy loader: a dynamic import of the local npm package. */
-async function defaultLoadMicVad(): Promise<MicVadFactory> {
-  const mod = (await import("@ricky0123/vad-web")) as unknown as {
-    MicVAD?: { new (options: Record<string, unknown>): Promise<MicVadLike> | MicVadLike };
-    MicVAD_new?: (options: Record<string, unknown>) => Promise<MicVadLike>;
-  };
-  const ctor = mod.MicVAD;
-  if (ctor) {
-    return (options) => Promise.resolve(new ctor(options) as MicVadLike);
+export async function loadVadModule(): Promise<VadModule | null> {
+  try {
+    const mod = (await import("@ricky0123/vad-web")) as unknown as {
+      MicVAD?: VadModule["MicVAD"];
+      MicVAD_new?: (options: Record<string, unknown>) => Promise<MicVadLike>;
+    };
+    if (mod?.MicVAD) return { MicVAD: mod.MicVAD };
+    if (typeof mod?.MicVAD_new === "function") {
+      const legacy = mod.MicVAD_new;
+      return {
+        MicVAD: class {
+          constructor(options: Record<string, unknown>) {
+            return legacy(options) as unknown as MicVadLike;
+          }
+        } as unknown as VadModule["MicVAD"],
+      };
+    }
+    return null;
+  } catch {
+    // A missing package or a blocked import is not fatal: the RMS fallback runs.
+    return null;
   }
-  if (typeof mod.MicVAD_new === "function") return (options) => Promise.resolve(mod.MicVAD_new!(options));
-  throw new Error("vad-web unavailable");
+}
+
+/**
+ * Calls the one construction entry point a module namespace offers.
+ *
+ * `@ricky0123/vad-web` ships `MicVAD` as a class (call it with `new`), while
+ * test doubles and a few hosts expose a static `MicVAD.new(options)`. Exactly
+ * ONE path is taken, so a mocked module is never instantiated twice.
+ */
+function instantiateMicVad(mod: VadModule, options: Record<string, unknown>): Promise<MicVadLike> {
+  const holder = mod.MicVAD as unknown as {
+    new (o: Record<string, unknown>): unknown;
+  };
+  // `typeof === "function"` means `MicVAD` is a class (real vad-web) -> `new`.
+  // Otherwise it is a `MicVAD.new(options)` factory (a test double / host shim).
+  if (typeof (mod.MicVAD as unknown) === "function") {
+    const made = new holder(options);
+    return Promise.resolve(made as MicVadLike);
+  }
+  const asFactory = mod.MicVAD as unknown as {
+    new?: (o: Record<string, unknown>) => Promise<MicVadLike> | MicVadLike;
+  };
+  if (typeof asFactory.new === "function") {
+    return Promise.resolve(asFactory.new(options));
+  }
+  // Neither a class nor a `.new` factory: let the caller degrade to RMS.
+  throw new Error("vad-web MicVAD is not constructible");
+}
+
+/** Builds the MicVAD factory `boot()` awaits out of a module namespace. */
+function factoryFromModule(mod: VadModule): MicVadFactory {
+  return async (options) => instantiateMicVad(mod, options);
+}
+
+/** Back-compat: a factory-shaped default loader built on the module loader. */
+async function defaultLoadMicVad(): Promise<MicVadFactory> {
+  const mod = await loadVadModule();
+  if (!mod) throw new Error("vad-web unavailable");
+  return factoryFromModule(mod);
 }
 
 export function createSileroVad(deps: SileroVadDeps = {}): SileroVad {
   const loadMicVad = deps.loadMicVad ?? defaultLoadMicVad;
+  /**
+   * `loadModule` is the primary seam (pass 19): when the host injects it, it is
+   * the only loader used. Otherwise the legacy `loadMicVad` / default dynamic
+   * import path runs.
+   */
+  const loadModule = deps.loadModule ?? null;
   const baseAssetPath = deps.baseAssetPath ?? SILERO_VAD_ASSET_PATH;
   const onnxWASMBasePath = deps.onnxWASMBasePath ?? SILERO_VAD_ONNX_PATH;
   const listeners = deps.listeners ?? {};
@@ -110,7 +190,11 @@ export function createSileroVad(deps: SileroVadDeps = {}): SileroVad {
     if (deps.micUnavailable?.()) return degrade("mic-denied");
     state = "loading";
     try {
-      const factory = await loadMicVad();
+      // The injected seam wins unconditionally; the module loader is never
+      // called when the host provided `loadModule` (the pass-8 failure mode).
+      const factory: MicVadFactory | null = loadModule
+        ? ((mod) => (mod ? factoryFromModule(mod) : null))(await loadModule())
+        : await loadMicVad();
       if (disposed) {
         state = "stopped";
         return state;
