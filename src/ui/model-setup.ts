@@ -26,6 +26,12 @@ export const ROUTER_LOCAL_FALLBACK =
 const PROXY_MODEL = "noesis-tutor";
 const PROXY_PATH = "/v1/chat/completions";
 const PROBE_MS = 1500;
+// pass 126 (marker: perf-2): measured in the built app - a static host (or an
+// offline / blocked-network boot) answers GET /health with 404, which used to
+// re-fire every 10 s for the life of the tab. Misses now back off exponentially
+// (10s, 20s, 40s, capped at 60s); any ready answer resets the streak.
+const PROBE_BACKOFF_BASE_MS = 10_000;
+const PROBE_BACKOFF_MAX_MS = 60_000;
 
 type VoiceCaps = { tts: boolean; stt: boolean };
 let voiceCaps: VoiceCaps = { tts: false, stt: false };
@@ -176,6 +182,7 @@ export function watchProxy(): { ready(): boolean; stop(): void } {
   let ready = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
+  let misses = 0;
 
   const probe = () => {
     if (stopped || !canUseNetwork()) return;
@@ -186,14 +193,20 @@ export function watchProxy(): { ready(): boolean; stop(): void } {
       .then((body: { status?: string } | null) => {
         ready = body?.status === "ready";
         voiceCaps = ready ? readVoiceCaps(body) : { tts: false, stt: false };
+        if (ready) misses = 0;
+        else misses += 1;
       })
       .catch(() => {
         ready = false;
+        misses += 1;
         voiceCaps = { tts: false, stt: false };
       })
       .finally(() => {
         clearTimeout(timeout);
-        if (!stopped) timer = setTimeout(probe, ready ? 30_000 : 10_000);
+        if (!stopped) {
+          const retry = Math.min(PROBE_BACKOFF_BASE_MS * 2 ** Math.max(0, misses - 1), PROBE_BACKOFF_MAX_MS);
+          timer = setTimeout(probe, ready ? 30_000 : misses > 0 ? Math.min(retry, PROBE_BACKOFF_MAX_MS) : 10_000);
+        }
       });
   };
 
