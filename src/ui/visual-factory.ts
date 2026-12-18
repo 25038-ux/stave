@@ -221,6 +221,14 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
     el.setAttribute?.("data-erasing", "true");
     el.setAttribute?.("tabindex", "-1");
     setStyle(el, { pointerEvents: "none" });
+    // pass 137 (marker a11y-audit-1): the card left the accessibility tree
+    // at once but stayed a DOM child of the stage for the 180ms fade, so a
+    // reader that walks the stage still found a figure whose
+    // `data-erasing` / `aria-hidden` disagreed with the visible stage, and
+    // after `clear()` the stage's `data-count` said 0 while one child card
+    // was still there. Detach it synchronously and only fade a detached
+    // node, so the tree (and `stage.children`) matches what is announced.
+    removeNode(el);
   }
 
   function erase(): void {
@@ -229,7 +237,6 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
       setStyle(el, { opacity: "0", transitionDuration: "180ms" });
       el.dataset.erasing = "true";
       retire(el);
-      setTimeout(() => removeNode(el), 180);
     }
     entries.length = 0;
     if (stageEl) {

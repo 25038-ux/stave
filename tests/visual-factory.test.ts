@@ -99,8 +99,13 @@ describe("visual factory lifecycle", () => {
     factory.show("timeline", {}); const stage = factory.stage() as unknown as StubEl; const visual = stage.children[0] as StubEl;
     factory[method]();
     expect(visual.style!.opacity).toBe("0"); expect(visual.dataset!.erasing).toBe("true");
-    expect(stage.children).toHaveLength(1); vi.advanceTimersByTime(179); expect(stage.children).toHaveLength(1);
-    vi.advanceTimersByTime(1); expect(stage.children).toHaveLength(0); expect(factory.records()).toHaveLength(0);
+    // PASS 137 (marker a11y-audit-1) changed the contract: a cleared visual
+    // leaves the stage's DOM/a11y tree synchronously instead of lingering as
+    // an aria-hidden child for the 180 ms fade, so `data-count` and the
+    // announced tree can never disagree.
+    expect(stage.children).toHaveLength(0);
+    expect(visual.getAttribute("aria-hidden")).toBe("true");
+    vi.advanceTimersByTime(180); expect(stage.children).toHaveLength(0); expect(factory.records()).toHaveLength(0);
   });
   // Pass 631: stale visuals must not linger in the accessibility tree or the
   // tab order while they fade out, and the stage must go back to aria-hidden.
