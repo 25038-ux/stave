@@ -23,6 +23,7 @@ import {
   type A2uiComponent,
   type A2uiLesson,
 } from "./a2ui-renderer";
+import { A2uiLessonSurface } from "./a2ui-surface";
 
 /** Proof-of-completion marker for the wired lesson surface. */
 export const LESSON_SURFACE = "wire-a2ui-lesson";
@@ -119,7 +120,11 @@ export function mountLessonSurface(container: HTMLElement, options: MountOptions
     const mount = ensureRoot();
     if (mount) {
       try {
-        mount.render(<A2uiLessonView lesson={lesson} reply={capLessonText(text)} />);
+        // marker: real-a2ui-surface — official @a2ui/react surface with the
+        // hand-rolled A2uiLessonView as the immediate fallback.
+        mount.render(
+          <A2uiLessonSurface lesson={lesson} reply={capLessonText(text)} fallback={<A2uiLessonView lesson={lesson} reply={capLessonText(text)} />} />,
+        );
         active = true;
         container.setAttribute("data-lesson", "shown");
         return true;

@@ -124,6 +124,12 @@ def clean_messages(raw: object) -> list[dict[str, str]] | None:
     return out
 
 
+# The gateway can be unreachable or answer without a voice block; /health must
+# still report every field below, or the request raises and the shell gets an
+# empty (ERR_EMPTY_RESPONSE) reply instead of a page.
+VOICE_EMPTY = {"tts": [], "stt": [], "liveWarm": 0, "cloudflare": False}
+
+
 def gateway_voice() -> dict[str, object]:
     """Reads the gateway's capability summary (never any key)."""
     url = VOICE_BASE + "/health"
@@ -131,10 +137,10 @@ def gateway_voice() -> dict[str, object]:
     try:
         with urllib.request.urlopen(request, timeout=HEALTH_UPSTREAM_TIMEOUT) as response:
             if response.status != 200:
-                return {"tts": [], "stt": []}
+                return VOICE_EMPTY
             body = json.loads(response.read(64 * 1024))
     except Exception:
-        return {"tts": [], "stt": []}
+        return VOICE_EMPTY
     voice = body.get("voice") if isinstance(body, dict) else None
     tts = voice.get("tts") if isinstance(voice, dict) else None
     stt = voice.get("stt") if isinstance(voice, dict) else None
