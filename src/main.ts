@@ -4643,7 +4643,13 @@ function bootStudentWindow(): void {
     if (unmount) unmount();
     const host = sketchHost();
     host.hidden = true;
-    host.innerHTML = "";
+    // Pass 152 (marker: whiteboard-open-fix): #sketch-text and #sketch-close
+    // live in the static .sketch-bar inside #sketch-host, so only the
+    // .sketch-canvas mount node may be removed here. Clearing host.innerHTML
+    // destroyed the bar the boot-time #sketch-close listener is bound to.
+    host.querySelector(".sketch-canvas")?.remove();
+    const textNode = el<HTMLElement>("sketch-text");
+    if (textNode) textNode.textContent = "The sketch is empty.";
     if (announceClose) announce("Whiteboard closed.");
   }
 
@@ -4662,11 +4668,15 @@ function bootStudentWindow(): void {
       sketchUnmount = null;
     }
     host.hidden = false;
-    host.innerHTML = "";
+    // Pass 152 (marker: whiteboard-open-fix): keep the static .sketch-bar
+    // (#sketch-text + #sketch-close) and drop only a stale mount node, so
+    // open -> close -> open keeps the close button alive and reachable.
+    host.querySelector(".sketch-canvas")?.remove();
     const bar = el<HTMLElement>("sketch-close").parentElement;
     const textNode = el<HTMLElement>("sketch-text");
     const mount = document.createElement("div");
     mount.className = "sketch-canvas";
+    mount.tabIndex = -1;
     host.insertBefore(mount, bar ?? null);
     sketchOpen = true;
     const root = createRoot(mount);
