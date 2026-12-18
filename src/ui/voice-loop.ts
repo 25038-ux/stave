@@ -387,6 +387,8 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   let recognizer: RecognizerLike | null = null;
   let samples: Uint8Array | null = null;
   let saidMicBlocked = false;
+  /** perf-2 (pass 142): the mic is closed and the blocked line is showing. */
+  let micBlocked = false;
   let saidNoSpeech = false;
   let saidNoVoice = false;
   let liveText = "";
@@ -431,6 +433,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
    * leftover level; typed parity is unaffected (submitText still speaks).
    */
   function setMicBlocked(): void {
+    micBlocked = true;
     if (saidMicBlocked) return;
     saidMicBlocked = true;
     setState("idle");
@@ -909,6 +912,24 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
 
   /** Tap, Space or Enter on the orb stops the turn. */
   function onOrbActivate(): void {
+    // perf-2 (pass 142): a blocked microphone is not a dead end. The user may
+    // have allowed the mic in the browser prompt since the block, so pressing
+    // the orb asks again; the successful retry clears the blocked line below.
+    if (micBlocked) {
+      micBlocked = false;
+      saidMicBlocked = false;
+      setState("listening");
+      syncOrbA11y();
+      timer = setTimer(pump, VAD_HOP_MS);
+      deps.orb.addEventListener?.("click", onOrbActivate as (event: never) => void);
+      deps.orb.addEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
+      void openMic().then(() => {
+        if (disposed || !micBlocked) return;
+        saidMicBlocked = false;
+        setMicBlocked();
+      });
+      return;
+    }
     stop();
   }
 
@@ -927,6 +948,9 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     try {
       stream = await getUserMedia(MIC_CONSTRAINTS);
       if (disposed) return;
+      // perf-2 (pass 142): the mic opened, so the blocked line no longer holds.
+      micBlocked = false;
+      saidMicBlocked = false;
       context = new AudioCtor();
       void context.resume?.().catch(() => {});
       analyser = context.createAnalyser();
