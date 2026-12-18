@@ -5153,3 +5153,41 @@ html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter
 .jsxgraph-host[hidden]{display:none}
 .jsxgraph-host:focus-visible{outline:3px solid Highlight}
 @media (forced-colors:active){.jsxgraph-host{border:1px solid CanvasText}}
+
+/* Pass 46 (marker: wire-a2ui-lesson): the accessible lesson surface. It is
+   not a live region (aria-live="off"): the reply is announced once by
+   #announcer, and the surface shows the same line as semantic HTML
+   (heading, explanation, math with a text alternative, keyboard quiz
+   buttons, hint, status). It sits below #status, never covers the orb or the
+   state line, stays hidden while empty, and keeps only the last reply. */
+.lesson-surface {
+  max-width: min(48rem, 100%);
+  margin: 0.75rem auto 0;
+  color: #f4f6fb;
+  background: #10131a;
+  text-align: left;
+  line-height: 1.55;
+}
+.lesson-surface:empty,
+.lesson-surface[hidden] { display: none; }
+.lesson-surface[data-lesson="empty"] { display: none; }
+.lesson-surface h2,
+.lesson-surface h3 { color: #ffffff; margin: 0 0 0.4rem; }
+.lesson-surface ul,
+.lesson-surface ol { margin: 0.35rem 0 0.35rem 1.25rem; }
+.lesson-surface button {
+  min-height: 2.25rem;
+  margin: 0.25rem 0.35rem 0.25rem 0;
+  color: #ffffff;
+  background: #1c2230;
+  border: 1px solid #6b7a99;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.lesson-surface button[aria-pressed="true"] { background: #2c4a7a; border-color: #9dc1ff; }
+.lesson-surface button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
+.lesson-surface .a2ui-quiz-feedback,
+.lesson-surface .a2ui-hint { color: #ffe08a; }
+@media (prefers-reduced-motion: reduce) {
+  .lesson-surface, .lesson-surface * { transition: none !important; animation: none !important; }
+}

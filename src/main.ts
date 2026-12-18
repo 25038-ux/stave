@@ -15,6 +15,9 @@ import { plainText, spokenLine, spokenLineSync, textAlternative } from "./ui/spe
 // Pass 30 (marker: mathcat-client): equation speech prefers server MathCAT and
 // falls back to the local reader when the server or input is not usable.
 import { createTeachingLoop } from "./ui/teaching-loop";
+// Pass 46 (marker: wire-a2ui-lesson): every tutor reply is rendered as the
+// accessible A2UI lesson surface (#lesson-surface) in the workspace.
+import { mountLessonSurface } from "./ui/lesson-surface";
 import { voiceLoop, type VoiceLoopDeps } from "./ui/voice-loop";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
@@ -483,6 +486,11 @@ function bootStudentWindow(): void {
 
   const announcer = el<HTMLElement>("announcer");
   const status = el<HTMLElement>("status");
+  // Pass 46 (marker: wire-a2ui-lesson): the accessible lesson surface the
+  // tutor reply path writes into. It shares #announcer as the single polite
+  // live region and stays hidden until a reply arrives.
+  const lessonSurfaceEl = el<HTMLElement>("lesson-surface");
+  const lessonSurface = mountLessonSurface(lessonSurfaceEl, { announcer, visible: status });
   const exportOutput = el<HTMLTextAreaElement>("export-output");
   const exportStatus = el<HTMLElement>("export-status");
   const hapticChip = el<HTMLElement>("haptic-chip");
@@ -2283,6 +2291,13 @@ function bootStudentWindow(): void {
     status.textContent = text;
     announce(text, haptic);
     showVisualFor(text);
+    // Pass 46 (marker: wire-a2ui-lesson): the visible reply is mirrored into
+    // the accessible lesson surface (structured heading/explanation/math,
+    // quiz buttons, hint, status). Pure idle lines leave it untouched.
+    try {
+      const title = typeof lesson?.title === "string" ? lesson.title : null;
+      lessonSurface.show(text, { title });
+    } catch { /* the surface can never break a reply */ }
   }
 
   /**
@@ -4554,6 +4569,7 @@ function bootStudentWindow(): void {
         visualFactory.clear();
         manimClips.clear();
         plotWiring.clear();
+        lessonSurface.clear();
         lesson.reset();
         syncTopicLine();
         return;
@@ -4566,6 +4582,7 @@ function bootStudentWindow(): void {
         visualFactory.gotIt();
         manimClips.gotIt();
         plotWiring.clear();
+        lessonSurface.clear();
         lesson.reset();
         syncTopicLine();
         return;
