@@ -4951,6 +4951,11 @@ function bootStudentWindow(): void {
     let orbIslandState: string = orbStage.getAttribute("data-state") ?? "idle";
     let orbIslandLevel = 0;
     let orbIslandRender: ((state: string, level: number) => void) | null = null;
+    // PASS 125 (marker: design-missing-alt-text-on-orb): selector for the
+    // orb-ui paint slots (content/glow/surface/bars), resolved when the island
+    // module loads, so the relay below can aria-hide them without hiding the
+    // named control.
+    let orbDecorativeSelector = '[data-orb-ui-slot="content"]';
     const mountOrbIsland = async (): Promise<void> => {
       if (orbIslandRender) return;
       try {
@@ -4959,6 +4964,7 @@ function bootStudentWindow(): void {
           import("./ui/orb-island"),
         ]);
         const renderIsland = islandModule.orbIsland ?? islandModule.default;
+        orbDecorativeSelector = islandModule.ORB_DECORATIVE_SELECTOR;
         const host = document.createElement("div");
         host.id = "orb-island-host";
         orbStage.replaceChildren(host);
@@ -4982,6 +4988,19 @@ function bootStudentWindow(): void {
       }
     };
     void mountOrbIsland();
+    // PASS 125 (marker: design-missing-alt-text-on-orb): orb-ui hides its
+    // glow/surface rings but leaves the `.orb-ui__content` / bar paint
+    // wrappers in the accessibility tree, so the orb's single named control
+    // read as an unlabeled group on the mobile build. Silence every
+    // non-focusable orb-ui slot (never the control) so the orb's AX subtree is
+    // exactly one named button described by #state-line.
+    const silenceOrbDecorativeLayers = (root: ParentNode): void => {
+      const slots = root.querySelectorAll<HTMLElement>(orbDecorativeSelector);
+      slots.forEach((slot) => {
+        slot.setAttribute("aria-hidden", "true");
+      });
+    };
+
     // Pass 97 (marker: a11y-audit-1): the voice loop writes aria-pressed and
     // the live aria-label onto #orb-stage, but #orb-stage is a role="group"
     // wrapper (review 560 nested-interactive) and the node that actually takes
@@ -4993,6 +5012,7 @@ function bootStudentWindow(): void {
     // visible state line never disagree.
     const relayOrbState = (): void => {
       const control = orbStage.querySelector(ORB_ISLAND_CONTROL_SELECTOR);
+      silenceOrbDecorativeLayers(orbStage);
       relayOrbA11y(orbStage, control ?? null);
     };
     new MutationObserver(relayOrbState).observe(orbStage, {

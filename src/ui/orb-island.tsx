@@ -43,6 +43,18 @@ export const ORB_INTERACTIVE_LABEL = "Speak a command or equation";
  *  focus, not on the painted surface, so the ring and the hit box agree. */
 export const ORB_TAP_TARGET_MIN_PX = 44;
 
+/** PASS 125 (marker: design-missing-alt-text-on-orb): orb-ui ships its glow
+ *  and surface layers with aria-hidden="true" but NOT the `.orb-ui__content`
+ *  wrapper that holds them. Measured on the built mobile-390x844 orb: the
+ *  content wrapper reached the accessibility tree as a nameless `group` node
+ *  inside the one named role=button, so a screen reader walked an unlabeled
+ *  group/image layer before the control. The wrapper is painted pixels only
+ *  (orb-ui's rAF writes inline transform/filter onto it) and holds no
+ *  focusable or textual content, so the island marks it decorative too --
+ *  together with the already-hidden glow/surface rings the whole crystal is
+ *  aria-hidden while the single named control stays exposed. */
+export const ORB_DECORATIVE_SLOTS: readonly string[] = ["glow", "surface", "content"];
+
 /** PASS 75 (marker: design-missing-interactive-semantics): the orb control
  *  is a native <button> (orb-ui renders role=button + tabindex=0 on a
  *  <button> element), so the screen reader announces "button", Enter/Space
@@ -97,6 +109,21 @@ export type OrbIslandProps = {
  * the wrapper so the root contract (data-state idle|listening|thinking|
  * speaking) stays observable next to the orb-ui control.
  */
+/**
+ * PASS 125 (marker: design-missing-alt-text-on-orb): the non-focusable orb-ui
+ * paint layers must be aria-hidden so the only thing a screen reader meets
+ * inside the orb is the one named role=button that points at #state-line.
+ */
+export const orbDecorativeSlotAttrs: Record<string, string> = {
+  "data-orb-decorative-slots": ORB_DECORATIVE_SLOTS.join(" "),
+};
+
+/** Selector for the orb-ui slots that are painted pixels only, never the
+ *  focusable control (which keeps its label, role and #state-line name). */
+export const ORB_DECORATIVE_SELECTOR = ORB_DECORATIVE_SLOTS.map(
+  (slot) => `[data-orb-ui-slot="${slot}"]`,
+).join(",");
+
 export function orbIsland(props: OrbIslandProps = {}) {
   const { state, level, size = ORB_ISLAND_SIZE, onActivate } = props;
   const mapped = orbSignal(state, level);
@@ -151,6 +178,29 @@ export function orbIsland(props: OrbIslandProps = {}) {
         {...{ [ORB_A11Y_OWNER_SLOT]: ORB_ISLAND_CONTROL_SELECTOR }}
         onStart={onActivate}
         onStop={onActivate}
+        // pass 125 (marker: design-missing-alt-text-on-orb): orb-ui hides its
+        // glow/surface layers but leaves the `.orb-ui__content` wrapper in the
+        // accessibility tree as a nameless group. orb-island silences that
+        // paint-only layer (and re-asserts the glow/surface rings) so the orb
+        // exposes exactly one named control, described by the state line.
+        {...orbDecorativeSlotAttrs}
+      />
+      {/* pass 125 (marker: design-missing-alt-text-on-orb): orb-ui ships the
+          `.orb-ui__content` paint wrapper without aria-hidden, so it reached
+          the AX tree as a nameless group inside the one named control.
+          main.ts marks the decorative slots aria-hidden at relay time; this
+          rule mirrors the same list at paint time so the crystal is silent
+          even for the first frame (and in the static render tests). */}
+      <style
+        data-orb-decorative-ring-css="true"
+        dangerouslySetInnerHTML={{
+          // paint-only layers are not hit targets either, so the single
+          // focusable control keeps the whole tap target to itself.
+          __html:
+            ORB_DECORATIVE_SELECTOR.split(",")
+              .map((sel) => `${sel}{aria-hidden:true;pointer-events:none}`)
+              .join(""),
+        }}
       />
     </div>
   );
