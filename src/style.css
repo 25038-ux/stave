@@ -5116,3 +5116,29 @@ html[data-contrast="high"] #editor.workspace .compose #orb-stage:focus-visible {
 #orb-stage[data-state="listening"] .orb-ui__content,#orb-stage[data-state="thinking"] .orb-ui__content{transform:scale(1.22) !important;filter:brightness(1.5) saturate(1.2) !important;box-shadow:0 0 54px 18px rgba(196,169,255,.8) !important;transition:transform 240ms ease,filter 240ms ease,box-shadow 240ms ease}
 #orb-stage[data-state="speaking"] .orb-ui__content{transform:scale(1.26) !important;filter:brightness(1.5) saturate(1.2) !important;box-shadow:0 0 54px 18px rgba(133,221,255,.85) !important;transition:transform 240ms ease,filter 240ms ease,box-shadow 240ms ease}
 html[data-contrast="high"] #orb-stage[data-state="listening"]::after,html[data-contrast="high"] #orb-stage[data-state="thinking"]::after,html[data-contrast="high"] #orb-stage[data-state="speaking"]::after{border-color:#ffffff;box-shadow:none}
+
+/* marker: orb-rest-glow (testlab hercules-step-2, pass 39)
+   Measured on the resting page: the Hercules vision judge scored "a glowing
+   orb in the centre of the screen" 0.50 (unverified) and the design critic
+   kept reporting "flat grey disc" / "grey orb lacks contrast against
+   near-black". Probe: the idle orb is a flat 204-brightness grey disc (~60px
+   radius) with no halo at all, while the active states (pass 22) already get
+   a purple ring + glow. Fix: give the RESTING orb a luminous purple halo and a
+   brighter, more saturated crystal so it reads as glowing against the near
+   black page — static properties only, so reduced motion (the kill switch)
+   still shows the same glowing still image. !important because orb-ui's rAF
+   loop writes inline transform/filter on .orb-ui__content. No scale-up at
+   idle so the pass-22 active states stay visibly distinct. */
+#orb-stage[data-state="idle"] .orb-ui__content{filter:brightness(1.08) saturate(1.15) drop-shadow(0 0 20px rgba(196,169,255,.7)) drop-shadow(0 0 44px rgba(196,169,255,.4)) !important;transition:filter 240ms ease}
+#orb-stage[data-state="idle"]::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(196,169,255,.55);box-shadow:0 0 30px 8px rgba(196,169,255,.45);opacity:1;transform:none;pointer-events:none}
+/* pass 39b: the idle halo must climb OUT past the black gap between the crystal
+   (r~66px) and the ring (r~130px). Static, no animation. */
+#orb-stage[data-state="idle"]::after{box-shadow:0 0 0 30px rgba(196,169,255,.17),0 0 34px 26px rgba(196,169,255,.42),0 0 96px 44px rgba(196,169,255,.3)}
+html[data-contrast="high"] #orb-stage[data-state="idle"]::after{border-color:#ffffff;box-shadow:none}
+html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter:brightness(1.15) saturate(1.1) !important}
+@media (forced-colors:active){
+  #orb-stage[data-state="idle"]::after{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #orb-stage[data-state="idle"] .orb-ui__content{transition:none}
+}

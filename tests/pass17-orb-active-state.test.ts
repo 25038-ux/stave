@@ -55,8 +55,16 @@ describe("pass 17: the orb shows it is active (orb-active-state layer)", () => {
     }
     // idle must not inherit the ring: the only ::after rule matching idle is
     // the resting one (no content), so no idle-active ambiguity.
-    const idleAfter = clean.match(/#orb-stage\[data-state="idle"\][^{}]*::after\{[^{}]*\}/g) ?? [];
-    expect(idleAfter.join(" ")).not.toMatch(/content:\s*""/);
+    // PASS 39 (orb-rest-glow): the resting orb now owns an ::after halo ring,
+    // so the "no content on idle" assumption is superseded — idle's ring must
+    // be the STATIC purple halo (opacity 1, transform none), never the
+    // level-driven active ring shape.
+    const idleAfter = clean.match(/#orb-stage\[data-state="idle"\]::after\{[^{}]*\}/g) ?? [];
+    expect(idleAfter.length).toBeGreaterThan(0);
+    for (const body of idleAfter) {
+      expect(body).not.toMatch(/opacity:\s*calc\(/);
+      expect(body).not.toMatch(/transform:\s*scale\(/);
+    }
   });
 
   it("keeps the active highlight static so reduced motion sees the same picture", () => {
