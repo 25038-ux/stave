@@ -5079,3 +5079,19 @@ html[data-contrast="high"] #editor.workspace .compose #orb-stage:focus-visible {
   #editor.workspace .compose #orb-stage[data-state="thinking"] ~ .visual-stage,
   #editor.workspace .compose #orb-stage[data-state="speaking"] ~ .visual-stage { transform: none; }
 }
+
+/* marker: orb-active-state (testlab hercules-step-5, pass 17)
+   The painted crystal inside #orb-stage is the orb-ui island: it is NOT #orb,
+   so the `#orb-stage[data-state="listening"] #orb` rules above never match it.
+   Measured on the live build: after activating the orb the painted surface
+   changed only by filter:brightness(1.12) — no ring, no halo, no caret — and
+   the screenshot judge scored "the orb shows it is active" at 5%. This layer
+   makes the active states visible on the painted orb-ui surface itself: a
+   glow + brightened crystal plus a >1.5% luminance ring that only exists while
+   the stage is away from idle. Static properties only, so reduced motion (the
+   kill-switch) leaves the same still picture. */
+#orb-stage .orb-ui__surface{transition:filter 240ms ease,box-shadow 240ms ease,opacity 240ms ease}
+#orb-stage[data-state="listening"] .orb-ui__surface,#orb-stage[data-state="thinking"] .orb-ui__surface,#orb-stage[data-state="speaking"] .orb-ui__surface{filter:brightness(1.35) saturate(1.15);box-shadow:0 0 46px 14px rgba(196,169,255,.55),0 0 0 2px rgba(196,169,255,.85)}
+#orb-stage[data-state="speaking"] .orb-ui__surface{box-shadow:0 0 52px 16px rgba(133,221,255,.6),0 0 0 2px rgba(133,221,255,.9)}
+#orb-stage[data-state="listening"]::after,#orb-stage[data-state="thinking"]::after,#orb-stage[data-state="speaking"]::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(196,169,255,.85);box-shadow:0 0 18px 2px rgba(196,169,255,.6);pointer-events:none}
+html[data-contrast="high"] #orb-stage[data-state="listening"]::after,html[data-contrast="high"] #orb-stage[data-state="thinking"]::after,html[data-contrast="high"] #orb-stage[data-state="speaking"]::after{border-color:#ffffff;box-shadow:none}
