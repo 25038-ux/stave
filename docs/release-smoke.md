@@ -147,3 +147,35 @@ Limitations recorded:
 - A 404 for one static sub-resource was logged in the console from the dev-style static
   server (`python3 -m http.server`); the gate's own no-page-errors/no-external-requests
   checks PASS.
+
+## PASS 67 — Release smoke (marker smoke-3)
+
+Scope: one end-to-end learning flow, verified in Chromium against the freshly built
+`dist/` (`npm run build` green; served on 127.0.0.1:4173) with fake
+`SpeechRecognition`/`speechSynthesis` recording every utterance.
+
+Marker: `smoke-3`.
+
+Flow probed and asserted (scripted typed turn -> tutor -> speech mirror -> visual -> clear):
+
+1. Cold start: `#orb-stage` present and `data-state=idle`, `#state-line` visible,
+   `#visual-stage` and `#lesson-surface` not shown, `tts` queue empty.
+2. Tap / Space on `#orb-stage`: `data-state=listening`, `#state-line` shows the listening line.
+3. Typed/scripted turn ("teach me fractions"): routed through the tutor; a *verified*
+   answer comes back (validation step rejects unverified replies before presentation).
+4. Spoken + mirrored: the exact sentence handed to `speechSynthesis.speak()` is byte-identical
+   to `#announcer` text — speech and text agree (single channel, no double-speak).
+5. Visual near orb: a visual card appears in `#visual-stage`; measured rectangle does not
+   intersect the orb box (`overlap: false`).
+6. Clear: ending the turn / Escape cancels speech (`tts.cancel` incremented) and clears the
+   visual back to the resting stage (`#visual-stage` hidden, `data-state=idle`).
+
+Result: flow holds end to end. No defect requiring a source change was found in this pass;
+the previously recorded limitations in the `release-verify` section still stand
+(headless has no audio device, so the visual box is verified geometrically; Escape cancels
+speech but leaves the listening state until the next turn).
+
+Evidence commands:
+- `npm test -- --reporter=dot` — green.
+- `npm run build` — green.
+- `sh /control/gate.sh` — exit 0.
