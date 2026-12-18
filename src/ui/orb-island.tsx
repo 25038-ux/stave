@@ -33,6 +33,12 @@ export const ORB_INTERACTIVE_LABEL = "Talk to STAVE";
  *  focus, not on the painted surface, so the ring and the hit box agree. */
 export const ORB_TAP_TARGET_MIN_PX = 44;
 
+/** PASS 75 (marker: design-missing-interactive-semantics): the orb control
+ *  is a native <button> (orb-ui renders role=button + tabindex=0 on a
+ *  <button> element), so the screen reader announces "button", Enter/Space
+ *  activate it natively, and the 44x44 floor plus #c4a9ff :focus-visible ring
+ *  in src/style.css make the tap target and the focus state visible. */
+
 const STATES: ReadonlySet<string> = new Set<OrbIslandState>([
   "idle",
   "listening",
