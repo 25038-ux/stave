@@ -175,6 +175,8 @@ const visuallyHidden: React.CSSProperties = {
 
 function QuizView({ component, onAnswer }: { component: A2uiQuiz; onAnswer?: (optionId: string, correct: boolean) => void }) {
   const [selected, setSelected] = React.useState<string | null>(null);
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const groupId = `quiz-${uid}`;
   const selectedOption = component.options.find((o) => o.id === selected) ?? null;
   const feedback = selectedOption
     ? selectedOption.correct
@@ -183,8 +185,8 @@ function QuizView({ component, onAnswer }: { component: A2uiQuiz; onAnswer?: (op
     : "";
 
   return (
-    <section className="a2ui-quiz" aria-labelledby={`quiz-${component.prompt.length}`}>
-      <h4>{component.prompt}</h4>
+    <section className="a2ui-quiz" aria-labelledby={groupId}>
+      <h4 id={groupId}>{component.prompt}</h4>
       <div role="radiogroup" aria-label={component.prompt}>
         {component.options.map((option) => {
           const checked = selected === option.id;
@@ -192,7 +194,7 @@ function QuizView({ component, onAnswer }: { component: A2uiQuiz; onAnswer?: (op
             <label key={option.id} className="a2ui-quiz-option">
               <input
                 type="radio"
-                name={`quiz-${component.prompt.length}`}
+                name={groupId}
                 value={option.id}
                 checked={checked}
                 aria-checked={checked}
@@ -207,7 +209,12 @@ function QuizView({ component, onAnswer }: { component: A2uiQuiz; onAnswer?: (op
         })}
       </div>
       {feedback ? (
-        <p className="a2ui-quiz-feedback" role="status" aria-live="polite">
+        <p
+          className="a2ui-quiz-feedback"
+          role="status"
+          aria-live="polite"
+          data-tone={selectedOption?.correct ? "correct" : "incorrect"}
+        >
           {feedback}
         </p>
       ) : null}
@@ -281,16 +288,36 @@ export function A2uiLessonView({
   lesson,
   reply,
   onAnswer,
+  live = true,
 }: {
   lesson: A2uiLesson;
   reply?: string;
   onAnswer?: (optionId: string, correct: boolean) => void;
+  /** False inside #lesson-surface, where #announcer is the one live region. */
+  live?: boolean;
 }) {
   const line = reply ?? replyLine(lesson);
+  // The spoken line stays in the DOM for assistive tech, but when a section
+  // already prints the same sentence (the explanation or a quiz prompt) it is
+  // visually hidden so the learner reads it once, not twice.
+  const duplicate = lesson.order.some((key: string) => {
+    const comp = lesson.components[key];
+    if (!comp) return false;
+    if (comp.kind === "explanation") return comp.text.trim() === line.trim();
+    if (comp.kind === "quiz") return comp.prompt.trim() === line.trim();
+    return false;
+  });
   return (
     <article className="a2ui-lesson" aria-labelledby="a2ui-lesson-title">
-      <h2 id="a2ui-lesson-title">{lesson.title}</h2>
-      <div className="a2ui-spoken-line" aria-live="polite" aria-atomic="true">
+      <header className="a2ui-lesson-head">
+        <span className="a2ui-lesson-chip" aria-hidden="true">Lesson</span>
+        <h2 id="a2ui-lesson-title">{lesson.title}</h2>
+      </header>
+      <div
+        className={duplicate ? "a2ui-spoken-line visually-hidden" : "a2ui-spoken-line"}
+        aria-live={live ? "polite" : "off"}
+        aria-atomic="true"
+      >
         {line}
       </div>
       {lesson.order.map((key: string) => {
@@ -334,8 +361,10 @@ export function presentLessonReply(reply: string, targets: PresenterTargets = {}
   try {
     if (targets.visible) targets.visible.textContent = text;
     if (targets.announcer) {
+      // Respect the Presenter's single-channel mode: in instrument mode the
+      // announcer is aria-live="off" and browser speech is already speaking.
+      // Forcing it polite here created a second screen-reader voice.
       targets.announcer.textContent = text;
-      targets.announcer.setAttribute?.("aria-live", "polite");
     }
     targets.present?.(text);
   } catch {

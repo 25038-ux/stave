@@ -109,8 +109,8 @@ export const FAILURES_TO_BENCH = 3;
 
 const MAX_PROVIDERS = 4096;
 const SECRET_HEADER = /authorization|api[-_]?key|cookie|secret|token|password/i;
-const LOCAL_FAILURE = "I did not catch that. Ask again, or say repeat.";
-const LOCAL_TIMEOUT = "I can still walk this through step by step. Ask me to repeat the last line.";
+const LOCAL_FAILURE = "I'm sorry, I didn't catch that. Say it once more, or ask me another way.";
+const LOCAL_TIMEOUT = "I'm still here. Let's go through it one short step at a time. Ask me to repeat the last line.";
 
 export class RouterCancelledError extends Error {
   constructor() {
@@ -172,7 +172,7 @@ export function isSafeEndpoint(endpoint: string): boolean {
 }
 
 /** Soft fallback text used when the provider is temporarily unavailable. */
-export const UNAVAILABLE = "The tutor is briefly unavailable. Your lesson is safe; please say that again in a moment.";
+export const UNAVAILABLE = "I'm with you in a moment. Your lesson is safe, so please say that again.";
 
 /**
  * Turns a plain config entry into a provider. This is the unlimited seam: any

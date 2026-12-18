@@ -44,7 +44,7 @@ export type VoiceControl = {
   sync(tree: unknown, canUndo: boolean, canRedo: boolean): void;
 };
 
-export type OrbBridge = { level():number; active():boolean };
+export type OrbBridge = { level():number; active():boolean; stop?:()=>void };
 
 export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:VoiceCommand)=>void, onQuestion?:(text:string)=>void, orb?:OrbBridge): VoiceControl {
   const id=(s:string)=>document.getElementById(s)!;
@@ -147,6 +147,9 @@ export function setupVoice(insert:(t:StaveTree)=>void, runCommand:(command:Voice
   function cancel(){stop();setNote("Listening stopped.")}
   mic.onclick=async()=>{
     if(session){cancel();return}
+    // One recognizer at a time: take the microphone back from the orb loop
+    // before starting the legacy form recognition.
+    orb?.stop?.();
     if(!C || !navigator.mediaDevices?.getUserMedia){
       setNote("Speech unavailable here. Type a command such as “help”, or an equation, and press Enter.");field.focus();return;
     }

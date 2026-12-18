@@ -6,6 +6,7 @@
 //
 // marker: orb-island
 import { Orb, type OrbState as OrbUiState } from "orb-ui";
+import "./orb-crystal.css";
 
 /** The four states the voice loop owns. Anything else collapses to "idle". */
 export type OrbIslandState = "idle" | "listening" | "thinking" | "speaking";
@@ -185,6 +186,207 @@ export function orbIsland(props: OrbIslandProps = {}) {
         // exposes exactly one named control, described by the state line.
         {...orbDecorativeSlotAttrs}
       />
+      {/* orb-crystal: decorative painted crystal only. No role, no tabIndex,
+          no data-orb-ui-slot, never focusable; the single control stays the
+          orb-ui <button> above. pointer-events:none lets every tap/click fall
+          through to that button. */}
+      <svg
+        className="orb-crystal"
+        viewBox="0 0 220 220"
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <radialGradient id="orb-grad-glass" cx="42%" cy="34%" r="74%">
+            <stop offset="0%" stopColor="#3a2c86" />
+            <stop offset="48%" stopColor="#1d1552" />
+            <stop offset="100%" stopColor="#0a0820" />
+          </radialGradient>
+          <radialGradient id="orb-grad-inner" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" className="orb-stop-a" stopOpacity="0.24" />
+            <stop offset="100%" className="orb-stop-a" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orb-grad-core" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" className="orb-stop-core" stopOpacity="0.95" />
+            <stop offset="38%" className="orb-stop-core" stopOpacity="0.52" />
+            <stop offset="70%" className="orb-stop-a" stopOpacity="0.3" />
+            <stop offset="100%" className="orb-stop-a" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orb-grad-hot" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="55%" className="orb-stop-core" stopOpacity="0.7" />
+            <stop offset="100%" className="orb-stop-core" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orb-grad-halo" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" className="orb-stop-a" stopOpacity="0.34" />
+            <stop offset="52%" className="orb-stop-a" stopOpacity="0.14" />
+            <stop offset="100%" className="orb-stop-a" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orb-grad-neb-a" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" className="orb-stop-b" stopOpacity="0.55" />
+            <stop offset="100%" className="orb-stop-b" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orb-grad-neb-b" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" className="orb-stop-a" stopOpacity="0.5" />
+            <stop offset="100%" className="orb-stop-a" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="orb-grad-spec" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="orb-grad-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f6efff" />
+            <stop offset="45%" className="orb-stop-a" />
+            <stop offset="100%" className="orb-stop-b" />
+          </linearGradient>
+          <linearGradient id="orb-grad-band" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+          </linearGradient>
+          <clipPath id="orb-clip">
+            <polygon points="131.22,30.79 167.98,52.02 189.21,88.78 189.21,131.22 167.98,167.98 131.22,189.21 88.78,189.21 52.02,167.98 30.79,131.22 30.79,88.78 52.02,52.02 88.78,30.79" />
+          </clipPath>
+          <filter id="orb-blur" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="7" />
+          </filter>
+          <filter id="orb-blur-sm" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+        </defs>
+
+        {/* outside: breathing halo */}
+        <g className="orb-halo">
+          <circle cx="110" cy="110" r="106" fill="url(#orb-grad-halo)" />
+        </g>
+
+        {/* outside: listening ripples (hidden unless data-state="listening") */}
+        <g className="orb-ripples">
+          <circle className="orb-ripple" cx="110" cy="110" r="86" />
+          <circle className="orb-ripple" cx="110" cy="110" r="86" />
+          <circle className="orb-ripple" cx="110" cy="110" r="86" />
+        </g>
+
+        {/* outside: slow counter-rotating orbit rings */}
+        <g className="orb-rings">
+          <g className="orb-orbit-a">
+            <ellipse className="orb-ring" cx="110" cy="110" rx="101" ry="40" transform="rotate(-24 110 110)" />
+          </g>
+          <g className="orb-orbit-b">
+            <ellipse className="orb-ring orb-ring-b" cx="110" cy="110" rx="92" ry="56" transform="rotate(38 110 110)" />
+          </g>
+        </g>
+
+        {/* outside: thinking gyroscope (visible only while thinking) */}
+        <g className="orb-think-rings">
+          <g className="orb-think-orbit-a">
+            <ellipse className="orb-think-ring" cx="110" cy="110" rx="101" ry="40" transform="rotate(-24 110 110)" />
+          </g>
+          <g className="orb-think-orbit-b">
+            <ellipse className="orb-think-ring orb-think-ring-b" cx="110" cy="110" rx="92" ry="56" transform="rotate(38 110 110)" />
+          </g>
+          <circle className="orb-think-ring" cx="110" cy="110" r="72" strokeDasharray="6 10" />
+        </g>
+
+        {/* crystal body */}
+        <g className="orb-body">
+          <g clipPath="url(#orb-clip)">
+            <rect x="0" y="0" width="220" height="220" fill="url(#orb-grad-glass)" />
+            <circle cx="110" cy="110" r="74" fill="url(#orb-grad-inner)" />
+
+            {/* inside: drifting nebula bands */}
+            <g className="orb-nebula">
+              <ellipse className="orb-neb-a" cx="86" cy="92" rx="56" ry="34" fill="url(#orb-grad-neb-a)" filter="url(#orb-blur)" />
+              <ellipse className="orb-neb-b" cx="136" cy="128" rx="52" ry="30" fill="url(#orb-grad-neb-b)" filter="url(#orb-blur)" transform="rotate(38 136 128)" />
+            </g>
+
+            {/* inside: level-driven core + hot centre */}
+            <g className="orb-core">
+              <circle cx="110" cy="110" r="36" fill="url(#orb-grad-core)" />
+              <circle className="orb-core-hot" cx="110" cy="110" r="11" fill="url(#orb-grad-hot)" filter="url(#orb-blur-sm)" />
+            </g>
+
+            {/* inside: sweeping refraction band */}
+            <g transform="rotate(-28 110 110)">
+              <rect className="orb-band" x="96" y="-24" width="26" height="268" fill="url(#orb-grad-band)" />
+            </g>
+
+            {/* inside: translucent crown facets */}
+            <g className="orb-facets">
+              <polygon className="orb-facet-a" points="118.8,77.16 134.04,85.96 167.98,52.02 131.22,30.79" />
+              <polygon className="orb-facet-b" points="134.04,85.96 142.84,101.2 189.21,88.78 167.98,52.02" />
+              <polygon className="orb-facet-a" points="142.84,101.2 142.84,118.8 189.21,131.22 189.21,88.78" />
+              <polygon className="orb-facet-b" points="142.84,118.8 134.04,134.04 167.98,167.98 189.21,131.22" />
+              <polygon className="orb-facet-a" points="134.04,134.04 118.8,142.84 131.22,189.21 167.98,167.98" />
+              <polygon className="orb-facet-b" points="118.8,142.84 101.2,142.84 88.78,189.21 131.22,189.21" />
+              <polygon className="orb-facet-a" points="101.2,142.84 85.96,134.04 52.02,167.98 88.78,189.21" />
+              <polygon className="orb-facet-b" points="85.96,134.04 77.16,118.8 30.79,131.22 52.02,167.98" />
+              <polygon className="orb-facet-a" points="77.16,118.8 77.16,101.2 30.79,88.78 30.79,131.22" />
+              <polygon className="orb-facet-b" points="77.16,101.2 85.96,85.96 52.02,52.02 30.79,88.78" />
+              <polygon className="orb-facet-a" points="85.96,85.96 101.2,77.16 88.78,30.79 52.02,52.02" />
+              <polygon className="orb-facet-b" points="101.2,77.16 118.8,77.16 131.22,30.79 88.78,30.79" />
+            </g>
+
+            {/* inside: table facets (ring between table and inner star) */}
+            <g className="orb-table">
+              <polygon className="orb-table-a" points="114.92,91.65 123.44,96.56 134.04,85.96 118.8,77.16" />
+              <polygon className="orb-table-b" points="123.44,96.56 128.35,105.08 142.84,101.2 134.04,85.96" />
+              <polygon className="orb-table-a" points="128.35,105.08 128.35,114.92 142.84,118.8 142.84,101.2" />
+              <polygon className="orb-table-b" points="128.35,114.92 123.44,123.44 134.04,134.04 142.84,118.8" />
+              <polygon className="orb-table-a" points="123.44,123.44 114.92,128.35 118.8,142.84 134.04,134.04" />
+              <polygon className="orb-table-b" points="114.92,128.35 105.08,128.35 101.2,142.84 118.8,142.84" />
+              <polygon className="orb-table-a" points="105.08,128.35 96.56,123.44 85.96,134.04 101.2,142.84" />
+              <polygon className="orb-table-b" points="96.56,123.44 91.65,114.92 77.16,118.8 85.96,134.04" />
+              <polygon className="orb-table-a" points="91.65,114.92 91.65,105.08 77.16,101.2 77.16,118.8" />
+              <polygon className="orb-table-b" points="91.65,105.08 96.56,96.56 85.96,85.96 77.16,101.2" />
+              <polygon className="orb-table-a" points="96.56,96.56 105.08,91.65 101.2,77.16 85.96,85.96" />
+              <polygon className="orb-table-b" points="105.08,91.65 114.92,91.65 118.8,77.16 101.2,77.16" />
+            </g>
+
+            {/* inside: star facets radiating from the core */}
+            <g className="orb-stars">
+              <polygon className="orb-star-a" points="114.92,91.65 123.44,96.56 110,110" />
+              <polygon className="orb-star-b" points="123.44,96.56 128.35,105.08 110,110" />
+              <polygon className="orb-star-a" points="128.35,105.08 128.35,114.92 110,110" />
+              <polygon className="orb-star-b" points="128.35,114.92 123.44,123.44 110,110" />
+              <polygon className="orb-star-a" points="123.44,123.44 114.92,128.35 110,110" />
+              <polygon className="orb-star-b" points="114.92,128.35 105.08,128.35 110,110" />
+              <polygon className="orb-star-a" points="105.08,128.35 96.56,123.44 110,110" />
+              <polygon className="orb-star-b" points="96.56,123.44 91.65,114.92 110,110" />
+              <polygon className="orb-star-a" points="91.65,114.92 91.65,105.08 110,110" />
+              <polygon className="orb-star-b" points="91.65,105.08 96.56,96.56 110,110" />
+              <polygon className="orb-star-a" points="96.56,96.56 105.08,91.65 110,110" />
+              <polygon className="orb-star-b" points="105.08,91.65 114.92,91.65 110,110" />
+            </g>
+
+            {/* inside: facet edges */}
+            <path
+              className="orb-facet-edges"
+              d="M118.8 77.16L131.22 30.79M134.04 85.96L167.98 52.02M142.84 101.2L189.21 88.78M142.84 118.8L189.21 131.22M134.04 134.04L167.98 167.98M118.8 142.84L131.22 189.21M101.2 142.84L88.78 189.21M85.96 134.04L52.02 167.98M77.16 118.8L30.79 131.22M77.16 101.2L30.79 88.78M85.96 85.96L52.02 52.02M101.2 77.16L88.78 30.79M131.22 30.79L167.98 52.02L189.21 88.78L189.21 131.22L167.98 167.98L131.22 189.21L88.78 189.21L52.02 167.98L30.79 131.22L30.79 88.78L52.02 52.02L88.78 30.79ZM118.8 77.16L134.04 85.96L142.84 101.2L142.84 118.8L134.04 134.04L118.8 142.84L101.2 142.84L85.96 134.04L77.16 118.8L77.16 101.2L85.96 85.96L101.2 77.16ZM114.92 91.65L123.44 96.56L128.35 105.08L128.35 114.92L123.44 123.44L114.92 128.35L105.08 128.35L96.56 123.44L91.65 114.92L91.65 105.08L96.56 96.56L105.08 91.65Z"
+            />
+
+            {/* inside: specular crescent, bottom refraction arc, top glint */}
+            <ellipse className="orb-spec" cx="88" cy="80" rx="34" ry="16" fill="url(#orb-grad-spec)" transform="rotate(-32 88 80)" />
+            <path className="orb-refract" d="M 56 148 Q 110 190 164 148" />
+            <path className="orb-glint" d="M 92 34 Q 110 27 129 32" />
+          </g>
+          <polygon
+            className="orb-rim"
+            points="131.22,30.79 167.98,52.02 189.21,88.78 189.21,131.22 167.98,167.98 131.22,189.21 88.78,189.21 52.02,167.98 30.79,131.22 30.79,88.78 52.02,52.02 88.78,30.79"
+          />
+        </g>
+
+        {/* outside: orbiting sparks */}
+        <g className="orb-sparks">
+          <g className="orb-spark-orbit-1"><circle className="orb-spark" cx="110" cy="11" r="2.2" /></g>
+          <g className="orb-spark-orbit-2"><circle className="orb-spark orb-spark-2" cx="204" cy="78" r="1.6" /></g>
+          <g className="orb-spark-orbit-3"><circle className="orb-spark orb-spark-3" cx="206" cy="140" r="2" /></g>
+          <g className="orb-spark-orbit-4"><circle className="orb-spark orb-spark-4" cx="152" cy="197" r="1.5" /></g>
+          <g className="orb-spark-orbit-5"><circle className="orb-spark orb-spark-5" cx="64" cy="196" r="1.8" /></g>
+          <g className="orb-spark-orbit-6"><circle className="orb-spark orb-spark-6" cx="16" cy="66" r="1.4" /></g>
+        </g>
+      </svg>
       {/* pass 133 (marker: a11y-audit-1): this block used to be a <style>
           sheet containing `[data-orb-ui-slot="glow"]{aria-hidden:true;
           pointer-events:none}`. Two problems measured on the built app:

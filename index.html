@@ -105,6 +105,10 @@
                   <canvas id="visual-b" class="visual-canvas" width="240" height="140" aria-hidden="true"></canvas>
                   <figcaption class="visual-label" id="visual-label-b">Pitch contour</figcaption>
                 </figure>
+                <!-- manim-caption: clip captions live beside the visual, never in
+                     #state-line, so the orb state line keeps "Speaking."/"Listening."
+                     and the single speech live region stays #announcer. -->
+                <p id="manim-caption" class="manim-caption" data-manim-caption-region="true" aria-live="off" aria-atomic="true"></p>
               </div>
             </div>
             <p id="topic-line" class="topic-line" aria-live="off"></p>

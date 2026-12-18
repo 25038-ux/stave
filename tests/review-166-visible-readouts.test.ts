@@ -55,7 +55,7 @@ describe("pass 166: every spoken read-out is also a visible one", () => {
   it("keeps the optional haptic on the spoken copy, not a second call", () => {
     // One call moves the hair cue and the words together; a bare announce()
     // after the visible write is exactly the split this pass removes.
-    expect(helper).toMatch(/function announceVisible\(text: string, haptic: [^)]* = ""\): void \{/);
+    expect(helper).toMatch(/function announceVisible\(text: string, haptic: [^)]* = ""(?:, components\?: unknown\[\])?\): void \{/);
     expect(helper).toContain("announce(text, haptic);");
   });
 

@@ -25,7 +25,9 @@ export const ROUTER_LOCAL_FALLBACK =
 // alias later through the provider registry, with no client change.
 const PROXY_MODEL = "noesis-tutor";
 const PROXY_PATH = "/v1/chat/completions";
-const PROBE_MS = 1500;
+// A cold gateway /health body measured 2218 ms; 1500 ms aborted it and
+// silently left server STT/TTS disabled until the backoff retry.
+const PROBE_MS = 5000;
 // pass 126 (marker: perf-2): measured in the built app - a static host (or an
 // offline / blocked-network boot) answers GET /health with 404, which used to
 // re-fire every 10 s for the life of the tab. Misses now back off exponentially

@@ -75,7 +75,7 @@ export const NO_SPEECH_LINE = "Speech is not available here. You can type your q
 /** Said once when no voice is installed; the text answer still stands. */
 export const NO_VOICE_LINE = "No voice is installed. The answer is on screen.";
 /** Said when a turn produced nothing to say. */
-export const NO_CATCH_LINE = "I didn't catch that — say it again.";
+export const NO_CATCH_LINE = "Sorry, I didn't catch that. Say it once more, and I'll listen.";
 
 /** Audio constraints the loop always asks for (Directive v9, 9.2.1). */
 export const MIC_CONSTRAINTS = {
@@ -98,7 +98,7 @@ export const VAD_SILENCE_RMS = 0.02;
 /** Zero-crossing rate above this is noise, not voiced speech. */
 export const VAD_MAX_ZCR = 0.45;
 /** A transcript matching the agent's own last words within this is an echo. */
-export const ECHO_WINDOW_MS = 1500;
+export const ECHO_WINDOW_MS = 2500;
 /** Two Escape presses inside this window are "stop". */
 export const ESCAPE_STOP_MS = 900;
 /** Level meter inertia (200-400 ms per the design direction). */
@@ -250,6 +250,8 @@ export type VoiceLoop = {
   stop(): void;
   /** The typed parity path: same reply/speak flow as a spoken turn. */
   submitText(text: string): Promise<void>;
+  /** Speak one line on the loop's own single TTS channel. */
+  say(text: string): Promise<void>;
   /** Feed one VAD frame (used by the timer and by tests). */
   frame(rms: number, zcr: number, atMs?: number): void;
   /** Current orb state. */
@@ -290,7 +292,18 @@ export function isEcho(said: string, lastUtterance: string, sinceMs: number, win
 /** The word "stop" alone, or a short "stop it" style order. */
 export function isStopWord(text: string): boolean {
   const said = normalise(text);
-  return said === "stop" || said === "stop it" || said === "stop now" || said === "stop please";
+  return (
+    said === "stop" ||
+    said === "stop it" ||
+    said === "stop now" ||
+    said === "stop please" ||
+    said === "stop talking" ||
+    said === "stop speaking" ||
+    said === "be quiet" ||
+    said === "quiet" ||
+    said === "silence" ||
+    said === "enough"
+  );
 }
 
 /** RMS of a byte time-domain buffer, 0..1. */
@@ -504,7 +517,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
         saidNoVoice = true;
         if (deps.stateLine) deps.stateLine.textContent = NO_VOICE_LINE;
       }
-      setState("listening");
+      setState(running ? "listening" : "idle");
       setLevel(0);
       return Promise.resolve();
     }
@@ -515,6 +528,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     setState("speaking");
     setLevel(0.35);
     lastLevelAt = now();
+    lastUtteranceAt = now();
     const myTurn = ++turn;
     return new Promise<void>((resolve) => {
       let settled = false;
@@ -523,11 +537,28 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
         settled = true;
         speakingNow = false;
         if (capture) capture.chunks.length = 0;
+        // Start the self-echo window when speech ENDS, not when it began: a
+        // long reply used to finish after the window had already expired, so
+        // the speaker tail was transcribed as a new learner turn.
+        lastUtteranceAt = now();
         setLevel(0);
-        setState("listening");
+        setState(running ? "listening" : "idle");
         // Recognition was gated off while the agent spoke; reopen it now.
         if (running && !disposed) startRecognition();
         resolve();
+      };
+      // A superseded turn's provider promise still settles; it must never
+      // touch orb state, reopen the mic over the new turn's audio, or call
+      // onEnd for the reply that replaced it.
+      const complete = (): void => {
+        if (myTurn !== turn || disposed) {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+          return;
+        }
+        finish();
       };
       // The router races the registered providers (native fallback included)
       // and keeps the first usable audio; the loop only owns orb state.
@@ -553,19 +584,31 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
           // a microtask later, and zero the level with it.
           onEnd: () => {
             if (myTurn !== turn) return;
-            finish();
+            complete();
           },
         })
-        .then(() => finish())
-        .catch(() => finish());
+        .then(() => complete())
+        .catch(() => complete());
     });
   }
 
-  /** Runs one turn: thinking -> route -> reply -> speak. */
+  /**
+   * A new learner intent supersedes any reply still being spoken: silence the
+   * old provider stream now instead of letting it talk over the next turn.
+   */
   async function runTurn(text: string): Promise<void> {
     const said = text.trim();
     if (!said) return;
     const mine = ++turn;
+    if (speakingNow) {
+      speakingNow = false;
+      if (capture) capture.chunks.length = 0;
+      try {
+        router.stop();
+      } catch {
+        // Nothing was speaking.
+      }
+    }
     setState("thinking");
     setLevel(0);
     let reply = "";
@@ -631,7 +674,8 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
       deps.transcribeReady?.() &&
       capture &&
       !speakingNow &&
-      !transcribing
+      !transcribing &&
+      !webSpeechActive
     ) {
       void transcribeSegment(wasVoiced);
     }
@@ -685,7 +729,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   async function transcribeSegment(wasVoiced: number): Promise<void> {
     const cap = capture;
     const transcribe = deps.transcribe;
-    if (!cap || !transcribe || transcribing || disposed || speakingNow) return;
+    if (!cap || !transcribe || transcribing || disposed || speakingNow || webSpeechActive) return;
     const rate = cap.sampleRate > 0 ? cap.sampleRate : 48000;
     const wantMs = Math.min(15000, wasVoiced + VAD_CLOSE_MS + 300);
     const need = Math.ceil((rate * wantMs) / 1000);
@@ -918,15 +962,22 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     if (micBlocked) {
       micBlocked = false;
       saidMicBlocked = false;
-      setState("listening");
-      syncOrbA11y();
-      timer = setTimer(pump, VAD_HOP_MS);
-      deps.orb.addEventListener?.("click", onOrbActivate as (event: never) => void);
-      deps.orb.addEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
+      // The start() path already registered the orb listeners and the single
+      // pump timer; retrying the mic must only re-request permission and
+      // resume recognition. Re-adding them stacked listeners and timers.
       void openMic().then(() => {
-        if (disposed || !micBlocked) return;
-        saidMicBlocked = false;
-        setMicBlocked();
+        if (disposed) return;
+        if (micBlocked) {
+          saidMicBlocked = false;
+          setMicBlocked();
+          return;
+        }
+        setState("listening");
+        syncOrbA11y();
+        void ensureSilero()
+          .start()
+          .catch(() => "fallback" as const);
+        startRecognition();
       });
       return;
     }
@@ -1071,6 +1122,13 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     setState("idle");
   }
 
+  /** Typed parity path for any other caller: speak one line on the same channel. */
+  async function say(text: string): Promise<void> {
+    const body = text.trim();
+    if (!body || disposed) return;
+    await speak(body);
+  }
+
   /** Typed parity: the same reply/speak flow as a spoken turn. */
   async function submitText(text: string): Promise<void> {
     const said = text.trim();
@@ -1085,6 +1143,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   return {
     start,
     stop,
+    say,
     submitText,
     frame,
     state: () => orbState,
@@ -1129,11 +1188,17 @@ export const voiceLoop = {
   submitText(text: string): Promise<void> {
     return voiceLoop.instance().submitText(text);
   },
+  say(text: string): Promise<void> {
+    return voiceLoop.instance().say(text);
+  },
   state(): OrbState {
     return configured?.state() ?? "idle";
   },
   level(): number {
     return configured?.level() ?? 0;
+  },
+  speaking(): boolean {
+    return configured?.speaking() ?? false;
   },
   dispose(): void {
     configured?.dispose();

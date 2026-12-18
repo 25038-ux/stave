@@ -2274,7 +2274,18 @@ function bootStudentWindow(): void {
     // The mirror's "current speech line" follows every line the instrument
     // speaks, not only tree transitions (docs/STATUS.md A14, review-7).
     state = { ...state, speechLine: text };
-    presenter.announce(text, haptic || null);
+    if (voiceLoop.state() !== "idle" && voiceLoop.speaking !== undefined) {
+      // While the orb loop owns the microphone/turn, route announcements
+      // through its provider router and echo guard so Presenter's browser
+      // voice can never talk over the orb's streamed voice.
+      try {
+        void voiceLoop.say(text);
+      } catch {
+        presenter.announce(text, haptic || null);
+      }
+    } else {
+      presenter.announce(text, haptic || null);
+    }
     publishMirror();
   }
 
@@ -2300,7 +2311,7 @@ function bootStudentWindow(): void {
    * already own a visible result (dialog opening, cursor moves, edits) keep
    * their own wording; this helper is for read-outs, not a blanket redirect.
    */
-  function announceVisible(text: string, haptic: "" | Parameters<Presenter["announce"]>[1] = ""): void {
+  function announceVisible(text: string, haptic: "" | Parameters<Presenter["announce"]>[1] = "", components?: unknown[]): void {
     status.textContent = text;
     announce(text, haptic);
     showVisualFor(text);
@@ -2309,7 +2320,7 @@ function bootStudentWindow(): void {
     // quiz buttons, hint, status). Pure idle lines leave it untouched.
     try {
       const title = typeof lesson?.title === "string" ? lesson.title : null;
-      lessonSurface.show(text, { title });
+      lessonSurface.show(text, { title, silent: true, ...(components && components.length > 0 ? { components } : {}) });
     } catch { /* the surface can never break a reply */ }
   }
 
@@ -2865,6 +2876,8 @@ function bootStudentWindow(): void {
 
   function stopAudio(): void {
     cancelSweep();
+    try { if (voiceLoop.state() !== "idle") voiceLoop.stop(); } catch { /* not configured */ }
+    presenter.cancelSpeech();
     status.textContent = "Playback stopped.";
     announce("Playback stopped.");
   }
@@ -4599,7 +4612,13 @@ function bootStudentWindow(): void {
   // Pass 632: the pass-630 focus speech was dead code (never imported), so a
   // focused control was silent. Bind the delegated focusin listener to the
   // single speaking channel.
-  bindControlSpeech(document, (text) => announceVisible(text));
+  // Focus speech stays available while the orb is at rest. During an orb turn
+  // the loop owns the speaking channel, so focusing the orb or another control
+  // must not launch a second browser voice over the answer.
+  bindControlSpeech(document, (text) => {
+    if (voiceLoop.state() !== "idle") return;
+    announceVisible(text);
+  });
   render();
   /**
    * Pass 341: a successful molecule command must be VISIBLE. Measured live
@@ -4907,13 +4926,15 @@ function bootStudentWindow(): void {
   // model proxy when it is healthy and the deterministic teacher otherwise,
   // so a dead provider is invisible to the learner.
   const modelRouter = createStaveRouter();
+  const tutorBrain = createTutorBrain({ router: modelRouter });
+  const tutorContext = () => ({
+    display: (expression.textContent ?? "").trim(),
+    summary: (el<HTMLElement>("expression-summary").textContent ?? "").trim(),
+    subject: state.pack,
+  });
   const tutorPanel = bindTutorPanel({
-    brain: createTutorBrain({ router: modelRouter }),
-    context: () => ({
-      display: (expression.textContent ?? "").trim(),
-      summary: (el<HTMLElement>("expression-summary").textContent ?? "").trim(),
-      subject: state.pack,
-    }),
+    brain: tutorBrain,
+    context: tutorContext,
     speak: (line) => announceVisible(line),
   });
   el("stop-button").addEventListener("click", () => {
@@ -4935,19 +4956,27 @@ function bootStudentWindow(): void {
   // `speakMathPreferred` is now awaited below instead of being dead code.
   const speakMathSync = spokenLineSync;
   const speakMathPreferred = spokenLine;
-  let voiceTurn = false;
+  // Counted rather than boolean: overlapping lesson/voice turns can finish out
+  // of order, and the first turn ending must not hand the second turn's
+  // onSpeech back to Presenter.
+  let voiceTurns = 0;
+  // A structured lesson card belongs to the spoken line it was produced with;
+  // `onSpeech` runs inside `lesson.handle` before the loop hands the same line
+  // to `onReply`, so stash it here and forward it once.
+  let voiceCard: { line: string; components: unknown[] } | null = null;
   const lesson = createTeachingLoop({
     onSpeech: (line) => {
       // Pass 500 (marker: speech-format-wired): the teaching loop speaks
       // notation ("x^2", "a/b", "H2O"); plainText strips Markdown and
       // speakMath/speakFormula turn the notation into words the ear can use.
       const spoken = plainText(speakMathSync(line.say));
-      if (voiceTurn) {
+      if (voiceTurns > 0) {
         status.textContent = spoken;
+        voiceCard = line.card && line.card.length > 0 ? { line: spoken, components: line.card } : null;
         try { showVisualFor(spoken); } catch { /* the spoken reply stands */ }
         return;
       }
-      announceVisible(spoken);
+      announceVisible(spoken, "", line.card);
     },
     onVisual: (visual) => {
       if (!visual) { stopManimLoop(); visualFactory.clear(); plotWiring.clear(); return; }
@@ -5070,25 +5099,60 @@ function bootStudentWindow(): void {
       onState: (state) => {
         orbIslandState = state;
         orbIslandRender?.(orbIslandState, orbIslandLevel);
+        // The orb loop is the one speaking channel during a turn: silence any
+        // presenter browser speech or queued live-region write as soon as the
+        // loop leaves idle (listening included), so a focus announcement made
+        // just before the tap can never talk over the turn or its reply.
+        if (state !== "idle") {
+          try {
+            presenter.cancelSpeech();
+          } catch { /* presenter speech is best effort */ }
+        }
       },
       onLevel: (level) => {
         orbIslandLevel = level;
         orbIslandRender?.(orbIslandState, orbIslandLevel);
       },
       onIntent: async (text) => {
-        voiceTurn = true;
+        voiceTurns += 1;
         try {
-          const reply = await lesson.handle(text);
-          return reply.say;
+          // Pass 168 (marker: voice-llm-turn): a spoken question is a real
+          // tutor turn, not a lesson-bank command. Before this, every spoken
+          // sentence went to the offline teaching loop; anything outside its
+          // small topic list answered "Name a topic in Math, Chemistry, or
+          // Physics to begin." and never reached the LLM. Explicit lesson
+          // controls keep the structured bank; every free-form question goes
+          // to the same brain as the typed tutor panel.
+          const lower = text.trim().toLowerCase().replace(/[.!?]+$/g, "").replace(/\s+/g, " ");
+          const lessonCommand = /^(?:(?:can i (?:have|get)|give me|ask me|show me)\s+)?(?:a\s+)?(?:hint|quiz|quiz me|test me|worked example|example|worked problem|another example|one more example|next question|next one|next practice|repeat(?: that| it| the question| the lesson)?|say (?:that|it) again|slower|slow down|go slower|more slowly|got it|i got it|i understand|clear(?: the)? lesson|clear this|clear it|move on)$/.test(lower);
+          voiceCard = null;
+          if (lesson.phase !== "idle" && lessonCommand) {
+            const reply = await lesson.handle(text);
+            return reply.say;
+          }
+          const answer = await tutorBrain.ask("question", text, tutorContext());
+          return answer.say;
         } finally {
-          voiceTurn = false;
+          voiceTurns = Math.max(0, voiceTurns - 1);
           syncTopicLine();
         }
       },
       onReply: (text) => {
         // Pass 500 (marker: speech-format-wired): the visible status line and
         // the spoken reply stay one sentence, with notation spelled out.
-        status.textContent = plainText(speakMathSync(text));
+        const spoken = plainText(speakMathSync(text));
+        status.textContent = spoken;
+        // Pass 168 (marker: voice-llm-turn): a spoken answer is also a lesson
+        // turn for the eye, the A2UI surface and the mirror, not only audio.
+        // `silent` because voiceLoop already wrote the live region and owns TTS.
+        try { showVisualFor(spoken); } catch { /* the reply stands */ }
+        const card = voiceCard && voiceCard.line === spoken ? voiceCard.components : undefined;
+        voiceCard = null;
+        try { lessonSurface.show(spoken, { title: lesson.title, silent: true, ...(card ? { components: card } : {}) }); } catch { /* optional surface */ }
+        try {
+          state = { ...state, speechLine: spoken };
+          publishMirror();
+        } catch { /* mirror is best effort */ }
       },
       // Server voice: Gemini 4 Live / Gemini TTS / Magpie speech streams real
       // PCM audio with a live loudness envelope; Groq Whisper / Riva / fallbacks
@@ -5118,12 +5182,21 @@ function bootStudentWindow(): void {
   }, runVoiceCommand, (text) => {
     const figure = voiceSketchFigure(text);
     if (figure !== null) { void openSketch(figure); return; }
-    void lesson.handle(text).then(syncTopicLine, syncTopicLine);
+    // Free-form typed or dictated speech uses the exact same tutor brain and
+    // single TTS channel as the orb. The lesson bank is never started by an
+    // arbitrary sentence, so it cannot lecture unasked.
+    void voiceLoop.submitText(text).then(syncTopicLine, syncTopicLine);
   }, {
     // The main voice loop owns the crystal orb: its real-time level (mic RMS
-    // while listening, TTS envelope while speaking) drives the orb canvas.
+    // while listening, TTS envelope while speaking) drives the orb visual.
     level: () => voiceLoop.level(),
     active: () => voiceLoop.state() !== "idle",
+    stop: () => {
+      // Hand the microphone to the legacy form: one recognizer at a time.
+      try {
+        if (voiceLoop.state() !== "idle") voiceLoop.dispose();
+      } catch { /* not configured yet */ }
+    },
   });
   el<HTMLButtonElement>("open-sketch").addEventListener("click", () => { void openSketch(""); });
   el<HTMLButtonElement>("sketch-close").addEventListener("click", () => closeSketch(true));

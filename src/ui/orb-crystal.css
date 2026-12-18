@@ -1,0 +1,312 @@
+/* orb-crystal.css — STAVE living-crystal orb (visual/motion only, orb-ui@0.10.2).
+   Imported by src/ui/orb-island.tsx. Keyframes live here because
+   tests/C-surface.test.ts forbids @keyframes in src/style.css.
+   Contract: orb-ui's <button data-orb-a11y-owner> stays the single focusable
+   control; everything in this file paints the aria-hidden .orb-crystal SVG
+   sibling or neutralises orb-ui's flat grey disc / glow. --orb-level is set on
+   #orb-stage by src/ui/voice-loop.ts:446,469 and inherited by .orb-island. */
+
+.orb-island {
+  position: relative;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+  --orb-a: #b79cff;
+  --orb-b: #8ee7ff;
+  --orb-core: #ffe6c2;
+}
+
+.orb-crystal {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  transition: filter 180ms ease;
+}
+
+/* SVG groups with CSS transforms rotate/scale around the viewBox centre. */
+.orb-crystal g {
+  transform-box: view-box;
+  transform-origin: 110px 110px;
+}
+
+/* State palettes on the wrapper's data-state (orb-island.tsx:152). */
+.orb-island[data-state="idle"]      { --orb-a: #b79cff; --orb-b: #8ee7ff; --orb-core: #ffe6c2; }
+.orb-island[data-state="listening"] { --orb-a: #d9b8ff; --orb-b: #ff9ad5; --orb-core: #fff0d0; }
+.orb-island[data-state="thinking"]  { --orb-a: #8fb4ff; --orb-b: #6ff0ff; --orb-core: #dff6ff; }
+.orb-island[data-state="speaking"]  { --orb-a: #7fe3ff; --orb-b: #c4a9ff; --orb-core: #ffffff; }
+
+/* Neutralise orb-ui's grey disc (inline background/transform) and glow.
+   orb-ui writes inline styles on .orb-ui__surface/.orb-ui__content every rAF
+   frame, so the overrides need !important. :focus-visible halo rules in
+   src/style.css:4955-4962 keep higher specificity and still apply. */
+#orb-stage .orb-ui__surface {
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  animation: none !important;
+}
+#orb-stage .orb-ui__glow { display: none !important; }
+#orb-stage .orb-ui__root .orb-ui__content {
+  filter: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Hover / press / keyboard focus affordance on the crystal itself.
+   The 3px #c4a9ff resting ring and 3px focus-visible outline on
+   .orb-ui__root (src/style.css:4955, 4976) and the "Tap to start" cue
+   (src/style.css:5300) are untouched. */
+.orb-island:hover .orb-crystal,
+.orb-island:focus-within .orb-crystal { filter: brightness(1.14) saturate(1.08); }
+.orb-island:active .orb-crystal { filter: brightness(0.94); }
+
+/* Palette-driven gradient stops. */
+.orb-stop-a    { stop-color: var(--orb-a, #b79cff); }
+.orb-stop-b    { stop-color: var(--orb-b, #8ee7ff); }
+.orb-stop-core { stop-color: var(--orb-core, #ffe6c2); }
+
+/* ---------- outside: halo, ripples, orbit rings, thinking gyroscope, sparks ---------- */
+
+.orb-halo { animation: orb-halo-breathe 5.6s ease-in-out infinite alternate; }
+@keyframes orb-halo-breathe {
+  from { transform: scale(0.94); opacity: 0.6; }
+  to   { transform: scale(1.07); opacity: 1; }
+}
+
+.orb-ripple {
+  fill: none;
+  stroke: var(--orb-b, #ff9ad5);
+  stroke-width: 1.6;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.orb-island[data-state="listening"] .orb-ripple { animation: orb-ripple 2.4s ease-out infinite; }
+.orb-island[data-state="listening"] .orb-ripple:nth-child(2) { animation-delay: 0.8s; }
+.orb-island[data-state="listening"] .orb-ripple:nth-child(3) { animation-delay: 1.6s; }
+@keyframes orb-ripple {
+  0%   { transform: scale(0.72); opacity: calc(0.25 + var(--orb-level, 0) * 0.6); }
+  70%  { opacity: calc(0.12 + var(--orb-level, 0) * 0.25); }
+  100% { transform: scale(1.24); opacity: 0; }
+}
+
+.orb-ring { fill: none; stroke: var(--orb-a, #b79cff); stroke-width: 1.1; opacity: 0.5; }
+.orb-ring-b { stroke: var(--orb-b, #8ee7ff); stroke-dasharray: 3 8; opacity: 0.42; }
+.orb-orbit-a { animation: orb-spin 38s linear infinite; }
+.orb-orbit-b { animation: orb-spin-rev 54s linear infinite; }
+@keyframes orb-spin     { to { transform: rotate(360deg); } }
+@keyframes orb-spin-rev { to { transform: rotate(-360deg); } }
+
+.orb-think-rings { opacity: 0; }
+.orb-think-ring { fill: none; stroke: var(--orb-b, #6ff0ff); stroke-width: 1.2; }
+.orb-think-ring-b { stroke: var(--orb-a, #8fb4ff); stroke-dasharray: 10 6; stroke-width: 1.6; }
+.orb-think-orbit-a, .orb-think-orbit-b { animation: none; }
+.orb-island[data-state="thinking"] .orb-think-rings { opacity: 0.85; }
+.orb-island[data-state="thinking"] .orb-think-orbit-a { animation: orb-spin 2.6s linear infinite; }
+.orb-island[data-state="thinking"] .orb-think-orbit-b { animation: orb-spin-rev 1.9s linear infinite; }
+
+.orb-sparks { opacity: 0.55; }
+.orb-island[data-state="idle"] .orb-sparks      { opacity: 0.5; }
+.orb-island[data-state="listening"] .orb-sparks { opacity: 0.7; }
+.orb-island[data-state="thinking"] .orb-sparks  { opacity: 0.85; }
+.orb-island[data-state="speaking"] .orb-sparks  { opacity: 1; }
+.orb-spark {
+  fill: var(--orb-core, #ffffff);
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orb-twinkle 2.6s ease-in-out infinite alternate;
+}
+.orb-spark-2 { animation-delay: -0.6s; }
+.orb-spark-3 { animation-delay: -1.1s; }
+.orb-spark-4 { animation-delay: -1.5s; }
+.orb-spark-5 { animation-delay: -0.3s; }
+.orb-spark-6 { animation-delay: -1.9s; }
+@keyframes orb-twinkle {
+  from { opacity: 0.2; transform: scale(0.7); }
+  to   { opacity: 1;   transform: scale(1.3); }
+}
+.orb-spark-orbit-1 { animation: orb-spin 17s linear infinite; }
+.orb-spark-orbit-2 { animation: orb-spin-rev 23s linear infinite; }
+.orb-spark-orbit-3 { animation: orb-spin 29s linear infinite; }
+.orb-spark-orbit-4 { animation: orb-spin-rev 37s linear infinite; }
+.orb-spark-orbit-5 { animation: orb-spin 41s linear infinite; }
+.orb-spark-orbit-6 { animation: orb-spin-rev 31s linear infinite; }
+
+/* ---------- inside: float, nebula, core, light band, facets, rim ---------- */
+
+.orb-body { animation: orb-float 7.5s ease-in-out infinite alternate; }
+@keyframes orb-float {
+  from { transform: translateY(2.5px) rotate(-1.2deg); }
+  to   { transform: translateY(-4px) rotate(1.4deg); }
+}
+
+.orb-neb-a {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orb-neb-a 9s ease-in-out infinite alternate;
+}
+.orb-neb-b {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orb-neb-b 13s ease-in-out infinite alternate-reverse;
+}
+@keyframes orb-neb-a {
+  from { transform: translate(-10px, -6px) rotate(-18deg) scale(0.92); }
+  to   { transform: translate(12px, 8px) rotate(24deg) scale(1.16); }
+}
+@keyframes orb-neb-b {
+  from { transform: translate(10px, -8px) rotate(10deg) scale(1.08); }
+  to   { transform: translate(-12px, 10px) rotate(-26deg) scale(0.9); }
+}
+
+/* Level-driven energy heartbeat (--orb-level inherited from #orb-stage). */
+.orb-core {
+  transform: scale(calc(1 + var(--orb-level, 0) * 0.18));
+  transition: transform 90ms linear;
+}
+.orb-island[data-state="listening"] .orb-core {
+  transform: scale(calc(0.94 + var(--orb-level, 0) * 0.24));
+  transition-duration: 70ms;
+}
+.orb-island[data-state="thinking"] .orb-core {
+  transform: scale(calc(0.86 + var(--orb-level, 0) * 0.12));
+  transition-duration: 160ms;
+}
+.orb-island[data-state="speaking"] .orb-core {
+  transform: scale(calc(1 + var(--orb-level, 0) * 0.3));
+  transition-duration: 60ms;
+}
+.orb-core-hot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orb-core-pulse 2.6s ease-in-out infinite alternate;
+}
+@keyframes orb-core-pulse {
+  from { opacity: 0.6; transform: scale(0.8); }
+  to   { opacity: 1;   transform: scale(1.22); }
+}
+
+.orb-band { animation: orb-sweep 6.4s ease-in-out infinite; }
+.orb-island[data-state="listening"] .orb-band { animation-duration: 4.6s; }
+.orb-island[data-state="thinking"] .orb-band  { animation-duration: 2.1s; }
+.orb-island[data-state="speaking"] .orb-band  { animation-duration: 2.8s; }
+@keyframes orb-sweep {
+  0%   { transform: translateX(-84px); opacity: 0; }
+  18%  { opacity: 0.9; }
+  82%  { opacity: 0.9; }
+  100% { transform: translateX(84px); opacity: 0; }
+}
+
+.orb-facet-a  { fill: #ffffff; fill-opacity: 0.045; }
+.orb-facet-b  { fill: #ffffff; fill-opacity: 0.12; }
+.orb-table-a  { fill: #ffffff; fill-opacity: 0.09; }
+.orb-table-b  { fill: #ffffff; fill-opacity: 0.025; }
+.orb-star-a   { fill: var(--orb-a, #b79cff); fill-opacity: 0.16; }
+.orb-star-b   { fill: #ffffff; fill-opacity: 0.05; }
+.orb-facet-edges {
+  fill: none;
+  stroke: #ffffff;
+  stroke-opacity: 0.2;
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+.orb-spec   { fill: url(#orb-grad-spec); opacity: 0.6; }
+.orb-refract {
+  fill: none;
+  stroke: var(--orb-b, #8ee7ff);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.orb-glint {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  animation: orb-glint 4.2s ease-in-out infinite alternate;
+}
+@keyframes orb-glint {
+  from { opacity: 0.3; }
+  to   { opacity: 0.95; }
+}
+.orb-rim {
+  fill: none;
+  stroke: url(#orb-grad-rim);
+  stroke-width: calc(1.6px + var(--orb-level, 0) * 1.2px);
+  stroke-linejoin: round;
+  transition: stroke-width 90ms linear;
+  filter: drop-shadow(0 0 3px var(--orb-a, #b79cff));
+}
+
+/* ---------- reduced motion: static state stills (no keyframes running) ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-crystal, .orb-crystal * { animation: none !important; transition: none !important; }
+  .orb-halo { transform: none; opacity: 0.8; }
+  .orb-body { transform: none; }
+  .orb-band { opacity: 0.5; }
+  .orb-neb-a { transform: translate(4px, -3px) rotate(-12deg); }
+  .orb-neb-b { transform: translate(-3px, 4px) rotate(14deg); }
+  .orb-ripple { opacity: 0; }
+  .orb-island[data-state="listening"] .orb-ripple:nth-child(2) {
+    opacity: calc(0.35 + var(--orb-level, 0) * 0.35);
+    transform: scale(0.92);
+  }
+  .orb-island[data-state="listening"] .orb-ripple:nth-child(3) {
+    opacity: calc(0.18 + var(--orb-level, 0) * 0.25);
+    transform: scale(1.1);
+  }
+  .orb-island[data-state="thinking"] .orb-think-rings { opacity: 0.85; }
+  .orb-island[data-state="thinking"] .orb-think-orbit-a { transform: rotate(28deg); }
+  .orb-island[data-state="thinking"] .orb-think-orbit-b { transform: rotate(-42deg); }
+  .orb-island[data-state="speaking"] .orb-halo { opacity: 1; }
+}
+
+html[data-reduced-motion="true"] .orb-crystal,
+html[data-reduced-motion="true"] .orb-crystal * { animation: none !important; transition: none !important; }
+html[data-reduced-motion="true"] .orb-halo { transform: none; opacity: 0.8; }
+html[data-reduced-motion="true"] .orb-body { transform: none; }
+html[data-reduced-motion="true"] .orb-band { opacity: 0.5; }
+html[data-reduced-motion="true"] .orb-neb-a { transform: translate(4px, -3px) rotate(-12deg); }
+html[data-reduced-motion="true"] .orb-neb-b { transform: translate(-3px, 4px) rotate(14deg); }
+html[data-reduced-motion="true"] .orb-ripple { opacity: 0; }
+html[data-reduced-motion="true"] .orb-island[data-state="listening"] .orb-ripple:nth-child(2) {
+  opacity: calc(0.35 + var(--orb-level, 0) * 0.35);
+  transform: scale(0.92);
+}
+html[data-reduced-motion="true"] .orb-island[data-state="listening"] .orb-ripple:nth-child(3) {
+  opacity: calc(0.18 + var(--orb-level, 0) * 0.25);
+  transform: scale(1.1);
+}
+html[data-reduced-motion="true"] .orb-island[data-state="thinking"] .orb-think-rings { opacity: 0.85; }
+html[data-reduced-motion="true"] .orb-island[data-state="thinking"] .orb-think-orbit-a { transform: rotate(28deg); }
+html[data-reduced-motion="true"] .orb-island[data-state="thinking"] .orb-think-orbit-b { transform: rotate(-42deg); }
+html[data-reduced-motion="true"] .orb-island[data-state="speaking"] .orb-halo { opacity: 1; }
+
+/* ---------- forced colors / high contrast ---------- */
+
+@media (forced-colors: active) {
+  .orb-crystal { display: none; }
+  #orb-stage .orb-ui__surface {
+    background: ButtonFace !important;
+    border: 2px solid ButtonText !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+  }
+}
+
+html[data-contrast="high"] .orb-island {
+  --orb-a: #ffffff;
+  --orb-b: #ffffff;
+  --orb-core: #ffffff;
+}
+html[data-contrast="high"] .orb-facet-a,
+html[data-contrast="high"] .orb-facet-b { fill-opacity: 0.2; }

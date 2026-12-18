@@ -22,6 +22,7 @@ export type ServerSpeak = (
 export type ServerAudioScope = {
   AudioContext?: new () => AudioContext;
   webkitAudioContext?: new () => AudioContext;
+  speechSynthesis?: { speaking?: boolean; cancel?: () => void };
 };
 
 const DEFAULT_RATE = 24000;
@@ -38,7 +39,10 @@ export function createServerTtsProvider(speak: ServerSpeak, scope?: ServerAudioS
     id: "stave-voice-server",
     kind: "tts",
     priority: 5,
-    hedgeMs: 1800,
+    // Give the streaming server voice a generous window before the browser
+    // voice is started as a hedge: a native utterance that loses the race can
+    // still leak a few syllables from `speechSynthesis.cancel()`.
+    hedgeMs: 6000,
     timeoutMs: 25000,
     available: () => true,
     async speak(text, opts, signal) {
@@ -78,6 +82,25 @@ export function createServerTtsProvider(speak: ServerSpeak, scope?: ServerAudioS
       };
       const onAbort = (): void => cleanup();
       signal.addEventListener("abort", onAbort, { once: true });
+
+      // When the server voice wins the hedge, the router aborts the native
+      // caller and calls speechSynthesis.cancel(); in a real browser cancel()
+      // is asynchronous, so the first server buffer waits (bounded) until the
+      // native engine reports silence. This closes the few-ms cancel race
+      // where the first native syllable could paint over the server audio.
+      const waitForNativeSilence = async (): Promise<void> => {
+        const synth = scope?.speechSynthesis ?? host.speechSynthesis;
+        if (!synth || typeof synth.speaking !== "boolean" || !synth.speaking) return;
+        try {
+          synth.cancel?.();
+        } catch {
+          // The engine is already silent.
+        }
+        const deadline = Date.now() + 250;
+        while (synth.speaking && !signal.aborted && Date.now() < deadline) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 16));
+        }
+      };
 
       try {
         try {
@@ -209,6 +232,8 @@ export function createServerTtsProvider(speak: ServerSpeak, scope?: ServerAudioS
           if (first) {
             first = false;
             opts.onFirstAudio?.();
+            await waitForNativeSilence();
+            if (signal.aborted) throw new VoiceCancelledError();
           }
           chunks += 1;
           schedule(pcm);

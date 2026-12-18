@@ -391,36 +391,53 @@ export function browserNativeProvider(hostScope?: VoiceHost): VoiceProvider {
       if (voice) utterance.voice = voice;
       return new Promise<void>((resolve, reject) => {
         let settled = false;
-        const finish = (error?: unknown): void => {
+        const detach = (): void => {
+          utterance.onstart = null;
+          utterance.onboundary = null;
+          utterance.onend = null;
+          utterance.onerror = null;
+        };
+        const finish = (error?: unknown, natural = false): void => {
           if (settled) return;
           settled = true;
           signal.removeEventListener("abort", onAbort);
+          // A settled or cancelled utterance must never fire provider
+          // callbacks: `synth.cancel()` can dispatch `onend` synchronously,
+          // and a losing native voice firing `onEnd` ended the winner's turn.
+          detach();
           if (error !== undefined) reject(error);
           else resolve();
+          if (natural) opts.onEnd?.();
         };
         const onAbort = (): void => {
+          // Settle as cancelled BEFORE cancelling the synthesiser: Chrome may
+          // fire `onend` synchronously inside cancel(), which previously
+          // resolved this provider as a successful native winner.
+          finish(new VoiceCancelledError());
           try {
             synth.cancel();
           } catch {
             // A cancelled synthesiser is already silent.
           }
-          finish(new VoiceCancelledError());
         };
         utterance.onstart = () => {
+          if (settled) return;
           opts.onFirstAudio?.();
           opts.onLevel?.(0.4);
         };
         // Word boundaries give the orb a live envelope while the browser
         // voice speaks; it rests at the base level between words.
         utterance.onboundary = () => {
+          if (settled) return;
           opts.onLevel?.(0.55);
         };
         utterance.onend = () => {
+          if (settled) return;
           opts.onLevel?.(0);
-          finish();
-          opts.onEnd?.();
+          finish(undefined, true);
         };
         utterance.onerror = () => {
+          if (settled) return;
           opts.onLevel?.(0);
           // Pass 508: a failed utterance is not the end of the reply. The
           // router may still hand this sentence to another provider, so the
@@ -429,6 +446,10 @@ export function browserNativeProvider(hostScope?: VoiceHost): VoiceProvider {
           finish(new Error("voice-router: native speech failed"));
         };
         signal.addEventListener("abort", onAbort, { once: true });
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
         try {
           synth.speak(utterance);
         } catch {
@@ -627,6 +648,10 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
       let winner: { value: T; provider: VoiceProvider } | null = null;
       let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
       let hedgeOwner: VoiceProvider | null = null;
+      // Pass 168 (marker: first-audio-wins): the provider whose audio (or
+      // transcript) started first owns the turn. Every other in-flight
+      // provider is aborted at that instant, not when the winner finishes.
+      let winnerProvider: VoiceProvider | null = null;
       const timers = new Set<ReturnType<typeof setTimeout>>();
       const runs = new Map<VoiceProvider, { controller: AbortController; done: boolean; lost: boolean }>();
 
@@ -684,7 +709,7 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
       parent.addEventListener("abort", fail, { once: true });
 
       const startNext = (): void => {
-        if (settled || next >= list.length) return;
+        if (settled || winnerProvider !== null || next >= list.length) return;
         // PASS 90 (marker: perf-2): a race always settles. If the last
         // provider has already been started and its own ceiling later fires
         // (the offline leader hangs, the hedge won, the leader's timer still
@@ -706,8 +731,10 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
             // win (the network fetch hung and ignored the abort), the pending
             // race used to dangle forever: the orb sat on "Speaking." until a
             // reload. Settle it with failure so the caller's text fallback
-            // takes over instead of hanging.
-            if (!settled && next >= list.length) fail();
+            // takes over instead of hanging. When a winner already owns the
+            // turn, only its own ceiling may fail the race; a loser's timer
+            // must not cut the winner off.
+            if (!settled && (winnerProvider === provider || (winnerProvider === null && next >= list.length))) fail();
           },
           Math.max(200, provider.timeoutMs ?? timeoutMs),
         );
@@ -717,12 +744,23 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
         // audio wins and the loser is aborted, so two voices never play.
         armHedge(provider);
         const onFirstUsable = (): void => {
-          if (entry.done || settled) return;
-          if (hedgeOwner === provider && hedgeTimer !== null) {
+          if (entry.done || settled || winnerProvider !== null) return;
+          winnerProvider = provider;
+          // The race is decided the moment usable audio starts. Clear the
+          // hedge so nobody new starts, then abort every other in-flight
+          // provider immediately. Before this, the hedge provider and the
+          // slow server stream could both speak: the loser was only aborted
+          // when the winner's utterance finally resolved.
+          if (hedgeTimer !== null) {
             clearTimeout(hedgeTimer);
             timers.delete(hedgeTimer);
             hedgeTimer = null;
-            hedgeOwner = null;
+          }
+          hedgeOwner = null;
+          for (const [owner, other] of runs) {
+            if (owner === provider || other.done) continue;
+            other.lost = true;
+            other.controller.abort();
           }
         };
         // The provider is invoked synchronously so a stop() issued right after
@@ -761,6 +799,14 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
             clearTimeout(ceiling);
             timers.delete(ceiling);
             if (!entry.lost) recordFailure(provider, Date.now() - begin);
+            if (winnerProvider === provider) {
+              // This provider had already started audio but failed before
+              // finishing. Hand the turn to nobody (that would replay the
+              // sentence); fail so the caller falls back to text instead of
+              // leaving the orb stuck on "Speaking.".
+              fail();
+              return;
+            }
             if (hedgeOwner === provider) {
               // This provider's hedge never fired: start the next one now.
               if (hedgeTimer !== null) {

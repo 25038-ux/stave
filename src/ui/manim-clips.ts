@@ -89,14 +89,36 @@ export function createClipPlayer(
   const reduced = (): boolean => (opts.reducedMotion ?? reducedMotionPreferred)();
   const now = (): number => (opts.now ?? (() => (typeof performance !== "undefined" ? performance.now() : Date.now())))();
 
-  function live(): ElementLike | null { return getDocument()?.querySelector("[data-live-region],[aria-live=polite]") ?? null; }
+  let captionRegion: ElementLike | null = null;
+  /**
+   * Clip captions go to their own region (#manim-caption) so they never
+   * overwrite the orb's role="status" state line (#state-line) or the single
+   * speech live region (#announcer) while the answer is being read aloud.
+   * Fall back to a generic live region only when the shipped markup is absent.
+   */
+  function live(): ElementLike | null {
+    const doc = getDocument();
+    if (!doc) return null;
+    return doc.querySelector("[data-manim-caption-region]")
+      ?? doc.querySelector("[data-live-region]")
+      ?? doc.querySelector("[aria-live=polite]");
+  }
   function say(text: string): void {
     if (announced === text) return;
     announced = text;
     const region = live();
-    if (region) { region.textContent = text; region.setAttribute?.("data-manim-caption", "true"); }
+    if (region) {
+      captionRegion = region;
+      region.textContent = text;
+      region.setAttribute?.("data-manim-caption", "true");
+    }
   }
   function teardown(): void {
+    if (captionRegion) {
+      captionRegion.textContent = "";
+      captionRegion.setAttribute?.("data-manim-caption", "");
+      captionRegion = null;
+    }
     if (el) { if (el.remove) el.remove(); else if (el.parentNode?.children) el.parentNode.children = el.parentNode.children.filter((c) => c !== el); }
     el = null; clip = null; index = 0; announced = null;
   }

@@ -98,12 +98,21 @@ export function lessonMessages(lesson: A2uiLesson, reply?: string, surfaceId?: s
     quiz.options.forEach((opt, i) => add(`option${i}`, opt));
   }
   if (hint) add("hint", hint);
-  const value: Record<string, string> = {};
-  for (const child of children) {
-    const comp = components.find((c) => (c as { id: string }).id === child) as { text: { "@path": string } };
-    const key = comp.text["@path"].slice(1);
-    value[key] = key === "title" ? lesson.title : key === "explanation" ? explanation : key;
+  const value: Record<string, string> = {
+    title: lesson.title,
+    explanation,
+  };
+  steps.forEach((step, i) => {
+    value[`step${i}`] = step;
+  });
+  if (math) value.math = `${math.expression} — ${math.spoken}`;
+  if (quiz) {
+    value.quizQuestion = quiz.question;
+    quiz.options.forEach((option, i) => {
+      value[`option${i}`] = option;
+    });
   }
+  if (hint) value.hint = hint;
   const messages = [
     { version: "1.0", createSurface: { surfaceId: id, catalogId: "@a2ui/basic" } },
     { version: "1.0", updateComponents: { surfaceId: id, components } },
@@ -169,18 +178,31 @@ class OfficialErrorBoundary extends React.Component<
   }
 }
 
+/**
+ * The official v1.0 basic catalog renders only a Column of Text rows: it
+ * cannot express radios, a math block, a hint or a status pill. Use it for
+ * explanation-only lessons; structured lessons render through the accessible
+ * `A2uiLessonView` fallback so no section is reduced to a bare sentence.
+ */
+export function officialSurfaceEligible(lesson: A2uiLesson): boolean {
+  if (lesson.order.length === 0) return true;
+  return lesson.order.every((key: string) => lesson.components[key]?.kind === "explanation");
+}
+
 export function A2uiLessonSurface({
   lesson,
   reply,
-  fallback = <A2uiLessonView lesson={lesson} reply={reply} />,
+  fallback = <A2uiLessonView lesson={lesson} reply={reply} live={false} />,
 }: {
   lesson: A2uiLesson;
   reply?: string;
   fallback?: React.ReactNode;
 }) {
+  const official = officialSurfaceEligible(lesson);
   const [mods, setMods] = React.useState<OfficialModules | null>(null);
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => {
+    if (!official) return;
     let alive = true;
     void loadOfficialA2ui().then((loaded) => {
       if (alive) setMods(loaded);
@@ -188,12 +210,12 @@ export function A2uiLessonSurface({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [official]);
   const surface = React.useMemo(
-    () => (mods && !failed ? buildOfficialSurface(mods, lesson, reply) : null),
-    [mods, failed, lesson, reply],
+    () => (official && mods && !failed ? buildOfficialSurface(mods, lesson, reply) : null),
+    [official, mods, failed, lesson, reply],
   );
-  if (!mods || failed || !surface) return <>{fallback}</>;
+  if (!official || !mods || failed || !surface) return <>{fallback}</>;
   const Surface = mods.A2uiSurface;
   return (
     <div data-a2ui-surface="official">

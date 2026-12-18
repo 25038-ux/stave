@@ -10,6 +10,7 @@ import { createTree } from "../core/tree";
 import { parseSpeciesCounts } from "../core/reaction";
 import type { ChemistryStudio } from "../core/chemistry-studio";
 import { chemistryStudioFor } from "../core/chemistry-studio";
+import { formatNumber } from "../core/physics-studio";
 import { moleculeForFormula } from "./molecule";
 import {
   answerMatches,
@@ -22,7 +23,7 @@ import {
 /** Proof-of-wiring marker for the lesson bank. */
 export const LESSON_BANK_WIRED = "lesson-bank-wired";
 
-export type TeachingReply = { say: string; text: string };
+export type TeachingReply = { say: string; text: string; card?: unknown[] };
 export type TeachingPhase = "idle" | "diagnose" | "explain" | "check" | "quiz" | "answered";
 export type TeachingSubject = "math" | "chemistry" | "physics";
 export type TeachingVisual = { topic: string; equation?: string; alternative: string };
@@ -74,6 +75,8 @@ function checked(replyText: string, allowedText: string): string | null {
 
 /** The learner asked to move on / clear the lesson. */
 const CLEAR_RE = /^(got it|i understand|understand|i got it|next|clear|move on)$/;
+/** The learner asked for the next practice question without clearing. */
+const NEXT_RE = /^(next(?: question| one| practice)?|another(?: question| one)?|keep going|more practice)$/;
 /** The learner asked for the worked example. */
 const EXAMPLE_RE = /\b(example|show me|worked example|walk me through)\b/;
 /** The learner asked for a hint. */
@@ -95,12 +98,61 @@ function scriptLine(lesson: Lesson): string {
 
 /** A short, human reaction to a right answer. */
 function praise(lesson: Lesson): string {
-  return `Correct. ${lesson.title} is coming together. Say got it to clear this, or ask for the next question.`;
+  return `Correct — well done. ${lesson.title} is coming together. Say "next question" for another, or "got it" when you're ready to move on.`;
 }
 
 /** A short, human reaction to a wrong answer: hint first, never a bare "wrong". */
-function retry(lesson: Lesson, question: LessonQuestion): string {
-  return `Not quite. Hint: ${question.hint} Try again, or say example.`;
+function retry(lesson: Lesson, question: LessonQuestion, attempt: number): string {
+  if (attempt >= 2) {
+    return `That's okay — let's do one together. ${lesson.workedExample} Now try again: ${question.prompt}`;
+  }
+  return `Not quite yet. Hint: ${question.hint} Try again, or say example to see one worked through.`;
+}
+
+function formatWithUnit(value: number, unit?: string): string {
+  const rendered = formatNumber(value);
+  return unit ? `${rendered} ${unit}` : rendered;
+}
+
+/** A multiple-choice card from a verified numeric bank question (never invents the answer). */
+function numericQuiz(question: LessonQuestion): unknown | null {
+  if (question.matcher.kind !== "number") return null;
+  const matcher = question.matcher;
+  const candidates = [matcher.value + 2, matcher.value - 1, matcher.value * 2, matcher.value + 1, matcher.value - 2];
+  const seen = new Set<string>([question.answer.trim().toLowerCase()]);
+  const wrongs: string[] = [];
+  for (const candidate of candidates) {
+    if (!Number.isFinite(candidate)) continue;
+    const label = formatWithUnit(candidate, matcher.unit);
+    const key = label.trim().toLowerCase();
+    if (seen.has(key) || answerMatches(matcher, label)) continue;
+    seen.add(key);
+    wrongs.push(label);
+    if (wrongs.length === 2) break;
+  }
+  if (wrongs.length < 2) return null;
+  const labels = [wrongs[0]!, question.answer, wrongs[1]!];
+  // Rotate the order by the prompt length so the answer is not always in the middle.
+  const shift = question.prompt.length % 3;
+  const rotated = [...labels.slice(shift), ...labels.slice(0, shift)];
+  return {
+    kind: "quiz",
+    prompt: question.prompt,
+    options: rotated.map((label, index) => ({
+      id: `option-${index}`,
+      label,
+      correct: label === question.answer,
+    })),
+    feedbackCorrect: "Yes — that's right.",
+    feedbackIncorrect: "Not quite yet. Read the hint, then try again.",
+  };
+}
+
+function questionCard(question: LessonQuestion, label: string): unknown[] {
+  const card: unknown[] = [{ kind: "status", text: label }];
+  const quiz = numericQuiz(question);
+  if (quiz) card.push(quiz);
+  return card;
 }
 
 export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingLoop {
@@ -108,12 +160,13 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
   let subject: TeachingSubject | null = null;
   let phase: TeachingPhase = "idle";
   let skillLevel = 0;
+  let hintLevel = 0;
   let lesson: Lesson | null = null;
   let question: LessonQuestion | null = null;
   let practiceIndex = 0;
   let visual: TeachingVisual | null = null;
-  const emit = (value: string): TeachingReply => {
-    const out = reply(value);
+  const emit = (value: string, card?: unknown[]): TeachingReply => {
+    const out: TeachingReply = { say: value, text: value, ...(card && card.length > 0 ? { card } : {}) };
     try { options.onSpeech?.(out); } catch { /* speech is an optional adapter */ }
     return out;
   };
@@ -147,9 +200,10 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
     practiceIndex = 0;
     phase = "diagnose";
     skillLevel = 0;
+    hintLevel = 0;
     show({ topic: clean, alternative: `Lesson topic: ${clean}.` });
     if (!lesson) return emit(`Let's learn ${clean}. What do you already know about it?`);
-    return emit(`${scriptLine(lesson)} ${lesson.diagnostic.prompt}`);
+    return emit(`${scriptLine(lesson)} ${lesson.diagnostic.prompt}`, questionCard(lesson.diagnostic, "Quick check"));
   };
   const handle = async (input: string): Promise<TeachingReply> => {
     const clean = input.trim();
@@ -159,34 +213,39 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
     if (CLEAR_RE.test(lower)) {
       // smoke-3: the clear leg is only ever explicit; it drops the visual and
       // returns the loop to idle so the next topic starts from a clean stage.
-      show(null); topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle";
+      show(null); topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; hintLevel = 0; phase = "idle";
       return emit("Lesson cleared. Tell me the next topic when you are ready.");
     }
     if (!lesson) return emit("Name a topic in Math, Chemistry, or Physics to begin.");
     if (SLOWER_RE.test(lower)) return emit(`Let's take it slowly. ${scriptLine(lesson)}`);
-    if (EXAMPLE_RE.test(lower)) return emit(lesson.workedExample);
+    if (EXAMPLE_RE.test(lower)) return emit(lesson.workedExample, [{ kind: "status", text: "Worked example" }]);
     if (HINT_RE.test(lower)) {
       const current = question ?? lesson.diagnostic;
+      hintLevel = Math.min(2, hintLevel + 1);
       return emit(`Hint: ${current.hint}`);
     }
     if (REPEAT_RE.test(lower)) return emit(`${scriptLine(lesson)} ${lesson.diagnostic.prompt}`);
-    if (QUIZ_RE.test(lower)) {
+    if (QUIZ_RE.test(lower) || NEXT_RE.test(lower)) {
       phase = "quiz";
       question = nextPractice();
-      return emit(question.prompt);
+      hintLevel = 0;
+      const label = `Practice ${((practiceIndex - 1) % lesson.practice.length) + 1} of ${lesson.practice.length}`;
+      return emit(question.prompt, questionCard(question, label));
     }
     if (phase === "diagnose") {
       // The learner's first answer is checked against the diagnostic.
       question = lesson.diagnostic;
       if (answerMatches(question.matcher, clean)) {
         skillLevel = Math.min(5, skillLevel + 1);
+        hintLevel = 0;
         phase = "answered";
-        return emit(praise(lesson));
+        return emit(praise(lesson), [{ kind: "status", text: "Correct" }]);
       }
       phase = "explain";
+      hintLevel = 1;
       const exposition = await llm(
         `Explain ${topic} briefly, without adding numbers or units.`,
-        scriptLine(lesson),
+        lesson.script.slice(1).join(" ") || scriptLine(lesson),
         `${topic} ${clean} ${lesson.script.join(" ")}`,
       );
       phase = "check";
@@ -196,7 +255,9 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
       if (YES_RE.test(lower)) {
         phase = "quiz";
         question = nextPractice();
-        return emit(`Good. ${question.prompt}`);
+        hintLevel = 0;
+        const label = `Practice ${((practiceIndex - 1) % lesson.practice.length) + 1} of ${lesson.practice.length}`;
+        return emit(`Good. ${question.prompt}`, questionCard(question, label));
       }
       if (NO_RE.test(lower)) {
         return emit(`No problem. ${lesson.diagnostic.hint} Would an example or slower explanation help?`);
@@ -207,11 +268,13 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
       const current = question ?? lesson.diagnostic;
       if (answerMatches(current.matcher, clean)) {
         skillLevel = Math.min(5, skillLevel + 1);
+        hintLevel = 0;
         phase = "answered";
-        return emit(praise(lesson));
+        return emit(praise(lesson), [{ kind: "status", text: "Correct" }]);
       }
       skillLevel = Math.max(0, skillLevel - 1);
-      return emit(retry(lesson, current));
+      hintLevel = Math.min(2, hintLevel + 1);
+      return emit(retry(lesson, current, hintLevel));
     }
     return emit(`I’m ready to help with ${topic}. Ask for an explanation, hint, example, slower pace, or quiz.`);
   };
@@ -233,7 +296,7 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
     return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : null;
   };
   const reset = (): TeachingReply => {
-    topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle"; skillLevel = 0; show(null);
+    topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle"; skillLevel = 0; hintLevel = 0; show(null);
     return emit("Ready when you are. Name a Math, Chemistry, or Physics topic.");
   };
   return { get topic() { return topic; }, get title() { return titleFor(); }, get subject() { return subject; }, get phase() { return phase; }, get skillLevel() { return skillLevel; }, start, handle, reset, snapshot: () => ({ topic, subject, phase, skillLevel, visual }) };

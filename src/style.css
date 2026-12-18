@@ -2548,6 +2548,17 @@ html:not([data-mirror="1"]) #play-button:hover {
   .voice-model-field .hint {
     color: CanvasText;
   }
+
+  /* Lesson card keeps the user's system palette with visible boundaries. */
+  .lesson-surface,
+  .lesson-surface .a2ui-quiz,
+  .lesson-surface .a2ui-quiz-option,
+  .lesson-surface .a2ui-math,
+  .lesson-surface .a2ui-hint { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .lesson-surface .a2ui-quiz-option:has(input:checked) { border-color: Highlight; }
+  .lesson-surface .a2ui-math-expression,
+  .lesson-surface .a2ui-hint p,
+  .lesson-surface .a2ui-quiz-feedback { color: CanvasText; }
 }
 
 
@@ -5019,6 +5030,8 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
 .visual-card{margin:0;padding:.35rem;border:0;border-radius:.8rem;background:color-mix(in srgb,#fff 4%,transparent);min-width:0}
 .visual-canvas{display:block;width:100%;height:auto;aspect-ratio:12/7;border-radius:.45rem;background:color-mix(in srgb,#0c0b16 35%,transparent)}
 .visual-label{display:block;margin-top:.3rem;font:500 .78rem/1.3 var(--sans,system-ui,sans-serif);letter-spacing:.02em;color:#cfc9e6;text-align:center}
+.manim-caption{grid-column:1/-1;margin:.15rem 0 0;font-size:var(--text-xs);line-height:1.35;color:#efeaff;text-align:center}
+.manim-caption:empty{display:none}
 #orb-stage:hover ~ .visual-stage,#orb-stage:focus-visible ~ .visual-stage,#orb-stage[data-state="listening"] ~ .visual-stage,#orb-stage[data-state="thinking"] ~ .visual-stage,#orb-stage[data-state="speaking"] ~ .visual-stage{opacity:1;visibility:visible;transform:translateX(-50%);transition:opacity 180ms ease,transform 220ms cubic-bezier(.2,1.2,.3,1),visibility 0s}
 /* Glass pop-up beside the orb (2026-12-17): on wide viewports the stage
    opens to the RIGHT of the crystal, vertically centred on it, so it never
@@ -5040,6 +5053,7 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
 html[data-contrast="high"] #orb-stage:focus-visible{outline:3px solid #ffffff}
 html[data-contrast="high"] .visual-stage{background:#000000;border:1px solid #ffffff;box-shadow:none}
 html[data-contrast="high"] .visual-label{color:#ffffff}
+html[data-contrast="high"] .manim-caption{color:#ffffff}
 @media (prefers-reduced-motion:reduce){.visual-stage{transition:opacity 180ms linear;transform:translateX(-50%)}#orb-stage #orb{transition:none}}
 @media (prefers-reduced-motion:reduce) and (min-width:52.01rem){.visual-stage,#orb-stage:hover ~ .visual-stage,#orb-stage:focus-visible ~ .visual-stage,#orb-stage[data-state="listening"] ~ .visual-stage,#orb-stage[data-state="thinking"] ~ .visual-stage,#orb-stage[data-state="speaking"] ~ .visual-stage{transform:translateY(-50%);transition:opacity 180ms linear}}
 
@@ -5253,21 +5267,81 @@ html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter
    not a live region (aria-live="off"): the reply is announced once by
    #announcer, and the surface shows the same line as semantic HTML
    (heading, explanation, math with a text alternative, keyboard quiz
-   buttons, hint, status). It sits below #status, never covers the orb or the
-   state line, stays hidden while empty, and keeps only the last reply. */
+   radios, hint, status). It sits below #status, never covers the orb or the
+   state line, stays hidden while empty, and keeps only the last reply.
+   Pass 169: warm, readable lesson card — padded, rounded, measured at 65ch,
+   serif display title, cyan section eyebrows, 44px quiz rows with checked
+   and feedback states, amber hint rail, and high-contrast/forced-colors
+   variants that reuse the same tokens. */
 .lesson-surface {
+  --lesson-bg: #101220;
+  --lesson-panel: #171a29;
+  --lesson-line: #2c2f45;
+  --lesson-edge: rgba(244, 245, 251, 0.4);
+  --lesson-ink: #f4f5fb;
+  --lesson-dim: #c9cbe0;
+  --lesson-accent: #7ff0e0;
+  --lesson-warn: #ffd166;
+  --lesson-warn-ink: #ffecb0;
+  --lesson-ok: #8ff5e6;
+  --lesson-bad: #ffc0b5;
   max-width: min(48rem, 100%);
-  margin: 0.75rem auto 0;
-  color: #f4f6fb;
-  background: #10131a;
+  width: calc(100% - 1.5rem);
+  margin: 1rem auto 0;
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  color: var(--lesson-ink);
+  background: linear-gradient(180deg, var(--lesson-panel) 0%, var(--lesson-bg) 100%);
+  border: 1px solid var(--lesson-line);
+  border-radius: 1rem;
+  box-shadow: 0 20px 44px -28px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
   text-align: left;
-  line-height: 1.55;
+  line-height: 1.6;
+  --a2ui-color-on-background: var(--lesson-ink);
+  --a2ui-text-color-text: var(--lesson-ink);
+  --a2ui-font-family-title: var(--serif);
+  --a2ui-line-height-body: 1.6;
+  --a2ui-font-size-m: 1rem;
 }
 .lesson-surface:empty,
-.lesson-surface[hidden] { display: none; }
+.lesson-surface[hidden],
 .lesson-surface[data-lesson="empty"] { display: none; }
-.lesson-surface h2,
-.lesson-surface h3 { color: #ffffff; margin: 0 0 0.4rem; }
+.lesson-surface [data-a2ui-surface="official"] { display: grid; gap: 0.65rem; }
+.lesson-surface [data-a2ui-surface="official"] .a2ui-text { font-size: 1rem; line-height: 1.6; color: var(--lesson-ink); }
+.lesson-surface [data-a2ui-surface="official"] a2ui-basic-text:first-child .a2ui-text {
+  font-family: var(--serif); font-size: clamp(1.35rem, 1.1vw + 1.05rem, 1.8rem);
+  font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; color: #ffffff;
+}
+.lesson-surface .a2ui-lesson-head { display: flex; flex-direction: column; gap: 0.35rem; padding-bottom: 0.8rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--lesson-line); }
+.lesson-surface .a2ui-lesson-chip { align-self: flex-start; font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #0b0d14; background: var(--lesson-accent); padding: 0.15rem 0.5rem; border-radius: 999px; }
+.lesson-surface .a2ui-lesson h2 { font-family: var(--serif); font-size: clamp(1.35rem, 1.1vw + 1.05rem, 1.8rem); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; color: #ffffff; margin: 0; }
+.lesson-surface .a2ui-explanation > h3,
+.lesson-surface .a2ui-step > h3 { font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lesson-accent); margin: 0 0 0.35rem; }
+.lesson-surface .a2ui-explanation p { max-width: 65ch; font-size: 1.0625rem; line-height: 1.65; margin: 0; }
+.lesson-surface .a2ui-step,
+.lesson-surface .a2ui-math,
+.lesson-surface .a2ui-quiz,
+.lesson-surface .a2ui-hint { margin-top: 1.1rem; }
+.lesson-surface .a2ui-step ol { list-style: none; counter-reset: step; display: grid; gap: 0.5rem; margin: 0.4rem 0 0; padding: 0; }
+.lesson-surface .a2ui-step li { counter-increment: step; display: flex; gap: 0.65rem; align-items: flex-start; }
+.lesson-surface .a2ui-step li::before { content: counter(step); flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-2xs); font-weight: 700; color: #0b0d14; background: var(--lesson-accent); }
+.lesson-surface .a2ui-math { padding: 0.9rem 1rem; background: #0c0e17; border: 1px solid #262a3d; border-radius: 0.75rem; }
+.lesson-surface .a2ui-math-expression { margin: 0; font-family: var(--serif); font-size: clamp(1.15rem, 1vw + 0.75rem, 1.5rem); line-height: 1.4; color: #ffffff; overflow-x: auto; }
+.lesson-surface .a2ui-math-spoken { margin: 0.45rem 0 0; font-size: var(--text-sm); line-height: 1.5; color: var(--lesson-dim); }
+.lesson-surface .a2ui-quiz { padding: 1rem; background: var(--lesson-panel); border: 1px solid var(--lesson-line); border-radius: 0.85rem; }
+.lesson-surface .a2ui-quiz h4 { margin: 0 0 0.65rem; font-size: 1.02rem; font-weight: 600; line-height: 1.35; color: #ffffff; }
+.lesson-surface .a2ui-quiz-option { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0.6rem 0.8rem; background: #12141f; border: 1px solid var(--lesson-edge); border-radius: 0.65rem; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; }
+.lesson-surface .a2ui-quiz-option + .a2ui-quiz-option { margin-top: 0.45rem; }
+.lesson-surface .a2ui-quiz-option input[type="radio"] { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: var(--lesson-accent); }
+.lesson-surface .a2ui-quiz-option:hover { border-color: #8f93b3; background: #1b1e2e; }
+.lesson-surface .a2ui-quiz-option:has(input:checked) { border-color: var(--lesson-accent); background: color-mix(in srgb, var(--lesson-accent) 12%, #12141f); box-shadow: inset 0 0 0 1px var(--lesson-accent); }
+.lesson-surface .a2ui-quiz-option:has(input:focus-visible) { outline: 2px solid var(--accent, #c6f24e); outline-offset: 2px; }
+.lesson-surface .a2ui-quiz-feedback { margin: 0.7rem 0 0; padding: 0.55rem 0.75rem; border-radius: 0.55rem; font-size: var(--text-base); font-weight: 600; color: #d9dbf0; background: rgba(255, 255, 255, 0.05); border-left: 3px solid #9aa0c0; }
+.lesson-surface .a2ui-quiz-feedback[data-tone="correct"] { color: var(--lesson-ok); background: rgba(34, 224, 200, 0.12); border-left-color: #22e0c8; }
+.lesson-surface .a2ui-quiz-feedback[data-tone="incorrect"] { color: var(--lesson-bad); background: rgba(255, 143, 143, 0.12); border-left-color: #ff8f8f; }
+.lesson-surface .a2ui-hint { padding: 0.8rem 0.95rem; background: rgba(255, 209, 102, 0.08); border-left: 3px solid var(--lesson-warn); border-radius: 0 0.65rem 0.65rem 0; }
+.lesson-surface .a2ui-hint > h3 { margin: 0 0 0.3rem; font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--lesson-warn); }
+.lesson-surface .a2ui-hint p { margin: 0; color: var(--lesson-warn-ink); }
+.lesson-surface .a2ui-status { display: inline-flex; margin: 1rem 0 0; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #bfe9ff; background: rgba(133, 221, 255, 0.12); border: 1px solid rgba(133, 221, 255, 0.35); }
 .lesson-surface ul,
 .lesson-surface ol { margin: 0.35rem 0 0.35rem 1.25rem; }
 .lesson-surface button {
@@ -5281,8 +5355,18 @@ html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter
 }
 .lesson-surface button[aria-pressed="true"] { background: #2c4a7a; border-color: #9dc1ff; }
 .lesson-surface button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
-.lesson-surface .a2ui-quiz-feedback,
-.lesson-surface .a2ui-hint { color: #ffe08a; }
+/* High contrast keeps the same structure on pure black with pure white ink. */
+html[data-contrast="high"] .lesson-surface { background: #000000; color: #ffffff; border-color: #ffffff; box-shadow: none; }
+html[data-contrast="high"] .lesson-surface .a2ui-quiz,
+html[data-contrast="high"] .lesson-surface .a2ui-quiz-option,
+html[data-contrast="high"] .lesson-surface .a2ui-math,
+html[data-contrast="high"] .lesson-surface .a2ui-hint,
+html[data-contrast="high"] .lesson-surface .a2ui-quiz-feedback { background: #000000; border-color: #ffffff; color: #ffffff; }
+html[data-contrast="high"] .lesson-surface .a2ui-quiz-option:has(input:checked) { border-color: #ffe45c; box-shadow: inset 0 0 0 1px #ffe45c; }
+html[data-contrast="high"] .lesson-surface .a2ui-lesson-chip { background: #ffe45c; color: #000000; }
+html[data-contrast="high"] .lesson-surface .a2ui-explanation > h3,
+html[data-contrast="high"] .lesson-surface .a2ui-step > h3,
+html[data-contrast="high"] .lesson-surface .a2ui-hint > h3 { color: #ffe45c; }
 @media (prefers-reduced-motion: reduce) {
   .lesson-surface, .lesson-surface * { transition: none !important; animation: none !important; }
 }
@@ -5317,3 +5401,276 @@ html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter
 .sketch-canvas{flex:1 1 auto;min-height:12rem;max-height:24rem;overflow:hidden;border-radius:.5rem;background:#1b1826}
 .sketch-canvas .excalidraw-visual-container,.sketch-canvas .excalidraw{height:100%;width:100%;max-height:24rem;overflow:hidden}
 @media (max-width:30rem){.sketch-host{width:94vw;max-height:min(78vh,32rem)}.sketch-canvas{max-height:20rem}}
+
+/* STAVE "Luminous Cosmos" proposal — append-only override layer.
+   Prefix excludes the instructor mirror and high-contrast mode. */
+
+:root {
+  --cosmos-base: #05050b;
+  --cosmos-violet: #7c5cff;
+  --cosmos-cyan: #48c4dc;
+  --cosmos-amber: #e99254;
+  --glass-top: rgba(24, 21, 48, .86);
+  --glass-bottom: rgba(10, 9, 24, .90);
+  --glass-line: rgba(160, 148, 226, .32);
+  --edge-luminous: #8c82c4;
+  --edge-luminous-hover: #b3a8e8;
+  --ink-luminous: #f3efff;
+  --ink-muted: #c9c3e4;
+  --ring-luminous: #e7dcff;
+  --accent-math: #b9a6ff;
+  --accent-chem: #8fe0b0;
+  --accent-phys: #7fdcff;
+  --shadow-panel: 0 24px 64px -24px rgba(0, 0, 0, .8);
+  --motion-ui: 180ms cubic-bezier(.2, .8, .2, 1);
+}
+
+/* 1. Cosmic field: aurora glows, fixed star points and a dark-veil ramp. */
+html:not([data-mirror="1"]):not([data-contrast="high"]) { background-color: var(--cosmos-base); }
+html:not([data-mirror="1"]):not([data-contrast="high"]) body {
+  background-color: var(--cosmos-base);
+  background-image:
+    radial-gradient(ellipse 70% 55% at 12% 8%, rgba(124, 92, 255, .28) 0%, rgba(124, 92, 255, .09) 36%, rgba(124, 92, 255, 0) 70%),
+    radial-gradient(ellipse 62% 50% at 88% 10%, rgba(72, 196, 220, .18) 0%, rgba(72, 196, 220, 0) 64%),
+    radial-gradient(ellipse 88% 56% at 50% 104%, rgba(233, 146, 84, .16) 0%, rgba(233, 146, 84, 0) 62%),
+    radial-gradient(circle at 14% 22%, rgba(255, 255, 255, .82) 0 1.2px, rgba(255, 255, 255, 0) 1.8px),
+    radial-gradient(circle at 27% 64%, rgba(196, 184, 255, .72) 0 1px, rgba(196, 184, 255, 0) 1.6px),
+    radial-gradient(circle at 41% 16%, rgba(255, 255, 255, .68) 0 1.4px, rgba(255, 255, 255, 0) 2px),
+    radial-gradient(circle at 58% 34%, rgba(160, 224, 255, .7) 0 1px, rgba(160, 224, 255, 0) 1.6px),
+    radial-gradient(circle at 73% 12%, rgba(255, 236, 206, .75) 0 1.6px, rgba(255, 236, 206, 0) 2.2px),
+    radial-gradient(circle at 86% 42%, rgba(255, 255, 255, .65) 0 1px, rgba(255, 255, 255, 0) 1.6px),
+    radial-gradient(circle at 68% 76%, rgba(196, 184, 255, .55) 0 1.3px, rgba(196, 184, 255, 0) 1.9px),
+    radial-gradient(circle at 31% 88%, rgba(255, 255, 255, .5) 0 1px, rgba(255, 255, 255, 0) 1.6px),
+    radial-gradient(circle at 92% 82%, rgba(255, 220, 186, .52) 0 1px, rgba(255, 220, 186, 0) 1.6px),
+    linear-gradient(180deg, #0a0820 0%, #070614 42%, #05050b 100%);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #space-field span:nth-child(3n+1) { color: #b9a6ff; opacity: .24; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #space-field span:nth-child(3n+2) { color: #f0b970; opacity: .2; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #space-field span:nth-child(3n) { color: #7fdcff; opacity: .2; }
+
+/* 2. Wordmark and resting voice stage. */
+html:not([data-mirror="1"]):not([data-contrast="high"]) .brand h1 {
+  font-size: clamp(1.5rem, 5.2vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .02em;
+  text-shadow: 0 0 22px rgba(160, 130, 255, .42), 0 2px 2px rgba(0, 0, 0, .55);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) .wordmark-dot { text-shadow: 0 0 14px rgba(240, 185, 112, .8); }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace .compose #topic-line { text-shadow: 0 2px 14px rgba(4, 3, 12, .85); }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace .compose #state-line {
+  padding: .42rem 1.15rem;
+  border: 1px solid rgba(177, 162, 240, .55);
+  border-radius: 999px;
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+/* 3. Resting Tools pill and the glass Tools sheet. */
+html:not([data-mirror="1"]):not([data-contrast="high"]) #tools-disclosure:not([open]) > #tools-toggle {
+  position: fixed;
+  top: max(.75rem, env(safe-area-inset-top, 0px));
+  left: max(.75rem, env(safe-area-inset-left, 0px));
+  z-index: 10;
+  display: block;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  max-width: clamp(5.25rem, 27vw, 24rem);
+  padding: .8rem .85rem;
+  overflow: hidden;
+  list-style: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid var(--edge-luminous);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(28, 24, 58, .92), rgba(12, 10, 30, .94));
+  color: var(--ink-luminous);
+  font: 600 .8125rem/1.3 var(--sans);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #tools-disclosure:not([open]) > #tools-toggle::marker { content: ""; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #tools-disclosure[open] {
+  border: 0;
+  border-radius: 1.15rem;
+  background: linear-gradient(180deg, rgba(20, 18, 44, .94), rgba(9, 8, 22, .96));
+  box-shadow: inset 0 0 0 1px var(--glass-line), var(--shadow-panel);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #tools-disclosure[open] > #tools-toggle {
+  padding: .9rem 1.05rem;
+  border-bottom: 1px solid rgba(160, 148, 226, .22);
+  border-radius: 1.1rem 1.1rem 0 0;
+  background: linear-gradient(180deg, rgba(27, 23, 58, .94), rgba(17, 14, 40, .9));
+  color: var(--ink-luminous);
+  font: 600 .9375rem/1.25 var(--sans);
+  letter-spacing: .005em;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) .tools-panel {
+  gap: .9rem;
+  padding: 0 .9rem 1rem;
+  border: 0;
+  border-top: 1px solid rgba(160, 148, 226, .22);
+  border-radius: 0 0 1.1rem 1.1rem;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) .tools-panel > .tools-jump-row {
+  border-radius: .85rem;
+  background: linear-gradient(180deg, rgba(21, 18, 46, .94), rgba(12, 10, 30, .92));
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px var(--glass-line), 0 10px 24px rgba(0, 0, 0, .35);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) .tools-panel .panel {
+  margin-block: .75rem;
+  padding: clamp(1.1rem, 2vw, 1.5rem);
+  border: 1px solid rgba(160, 148, 226, .24);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, rgba(25, 22, 50, .72), rgba(12, 11, 28, .82));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace .tools-panel .panel h2 {
+  font: 600 1.05rem/1.3 var(--sans);
+  letter-spacing: -.015em;
+  color: #f4f1ff;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace .tools-panel :is(.inspector-heading, .panel h3) {
+  color: #f0ecff;
+  letter-spacing: -.01em;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace .tools-panel :is(.hint, .eyebrow) { color: var(--ink-muted); }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace .tools-panel label { color: #d7d2ee; }
+
+/* 4. Controls: luminous edges, semantic tutor accents and pressed-state rings. */
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button,
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .tutor-actions button,
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .motion-spoken button,
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-ask,
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-check,
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .palette button {
+  min-height: 44px;
+  padding: .6rem 1rem;
+  border: 1px solid var(--edge-luminous);
+  border-radius: .8rem;
+  background: linear-gradient(180deg, #2a2547, #1a1733);
+  color: var(--ink-luminous);
+  font: 600 .875rem/1.2 var(--sans);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 20px -14px rgba(0, 0, 0, .8);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button:hover:not(:disabled),
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .tutor-actions button:hover:not(:disabled),
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .motion-spoken button:hover:not(:disabled),
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-ask:hover:not(:disabled),
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-check:hover:not(:disabled),
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .palette button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #383166, #221d45);
+  border-color: var(--edge-luminous-hover);
+  color: #fff;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button-accent {
+  background: linear-gradient(180deg, #d9ccff, #b6a0ff);
+  border-color: #d9ccff;
+  color: #180f2c;
+  font-weight: 700;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button-accent:hover:not(:disabled) {
+  background: linear-gradient(180deg, #e6ddff, #c7b5ff);
+  border-color: #e6ddff;
+  color: #180f2c;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button[aria-pressed="true"],
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button[aria-expanded="true"] {
+  background: linear-gradient(180deg, #3d3370, #241d4d);
+  border-color: #b9a6ff;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(185, 166, 255, .35), 0 8px 22px -12px rgba(124, 92, 255, .6);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button:disabled {
+  background: rgba(15, 13, 34, .55);
+  border-color: rgba(160, 148, 226, .22);
+  color: #b9b4d0;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-why { border-color: #a998ff; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-hint { border-color: #e7b87a; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-quiz { border-color: #7fdcff; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-why:hover:not(:disabled) { border-color: #c4b8ff; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-hint:hover:not(:disabled) { border-color: #f3d3a6; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-quiz:hover:not(:disabled) { border-color: #a6e8ff; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel input[type="text"] {
+  min-height: 44px;
+  padding: .55rem .8rem;
+  border: 1px solid var(--edge-luminous);
+  border-radius: .7rem;
+  background: rgba(9, 8, 24, .72);
+  color: var(--ink-luminous);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .45);
+  caret-color: var(--ring-luminous);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel input[type="text"]:focus {
+  border-color: #c9b8ff;
+  background: rgba(13, 12, 34, .88);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel input[type="text"]:not([id^="voice-"])::placeholder { color: #cfc8e6; opacity: 1; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .quick-row button {
+  min-height: 44px;
+  padding: .55rem 1.15rem;
+  border: 1px solid var(--edge-luminous);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2f2a54, #1d1a3a);
+  color: var(--ink-luminous);
+  font: 600 .875rem/1.2 var(--sans);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .quick-row button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3a3468, #252048);
+  border-color: var(--edge-luminous-hover);
+  color: #fff;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .quick-row #quick-play {
+  background: linear-gradient(180deg, #d9ccff, #b6a0ff);
+  border-color: #d9ccff;
+  color: #180f2c;
+  font-weight: 700;
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .quick-row #quick-stop { width: 44px; padding: 0; border-radius: 999px; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects {
+  border: 1px solid rgba(160, 148, 226, .3);
+  background: rgba(12, 11, 28, .72);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects button:hover { color: #fff; background: rgba(124, 92, 255, .2); }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects button[aria-pressed="true"] {
+  --chip-accent: var(--accent-math);
+  background: linear-gradient(180deg, #312a58, #241f48);
+  color: #f8f6ff;
+  box-shadow: inset 0 0 0 1.5px var(--chip-accent), 0 6px 18px -10px rgba(0, 0, 0, .8);
+}
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects #subject-math[aria-pressed="true"] { --chip-accent: #b9a6ff; background: linear-gradient(180deg, #312a58, #241f48); color: #f8f6ff; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects #subject-chem[aria-pressed="true"] { --chip-accent: #8fe0b0; background: linear-gradient(180deg, #143b2e, #0d2a21); color: #f2fff7; }
+html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects #subject-phys[aria-pressed="true"] { --chip-accent: #7fdcff; background: linear-gradient(180deg, #14314c, #0d2338); color: #f2fbff; }
+
+/* 5. Scoped focus ring and motion-preference-only transitions. */
+html:not([data-mirror="1"]):not([data-contrast="high"]) :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--ring-luminous);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #tools-disclosure > #tools-toggle,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .button,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .tutor-actions button,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .motion-spoken button,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-ask,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #tutor-check,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .palette button,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel .quick-row button,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel #subjects button,
+  html:not([data-mirror="1"]):not([data-contrast="high"]) #editor.workspace #tools-panel input[type="text"],
+  html:not([data-mirror="1"]):not([data-contrast="high"]) .tools-panel .panel {
+    transition: background-color var(--motion-ui), border-color var(--motion-ui), color var(--motion-ui), box-shadow var(--motion-ui);
+  }
+}

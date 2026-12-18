@@ -6,17 +6,22 @@
  * Why / Hint / Quiz controls were inert. Now every one of them asks a model,
  * and the model is grounded in facts the app already computed.
  *
+ * Pass 169: the tutor is a warm, caring voice — like a patient parent — and the
+ * learner's actual question always outranks whatever happens to be on screen.
+ *
  * The model never speaks unchecked:
  * - It must return one JSON object: {say, question?, answer?}.
  * - `say` is one or two sentences, no markdown, no provider name.
- * - Every digit it says must already appear in the learner's question or in the
- *   app's own description of the document. A model that invents a number is
- *   rejected and the deterministic local sentence answers instead.
+ * - For screen-grounded intents (explain, why, hint, quiz) every digit it says
+ *   must already appear in the learner's question or the app's own description
+ *   of the document; an invented number is rejected and the deterministic local
+ *   sentence answers instead. Free-form `question` turns may compute freely.
  * - A quiz only ships if it has a question and an expected answer; the answer is
  *   compared in code, never judged by the model.
  *
  * The brain holds the last few turns so "why?" and "and that?" refer to the
- * conversation, not to a blank slate.
+ * conversation, not to a blank slate. History resets when the screen changes so
+ * a previous equation never hijacks the next question.
  */
 import type { ModelReply, ModelRequest, ModelRouter } from "./model-router";
 
@@ -61,16 +66,40 @@ const MAX_SAY = 320;
 const PROVIDER_NAME = /\b(?:opencode|ember|nemotron|gemini|groq|openrouter|noesis|minimax|deepseek)\b/i;
 const MARKDOWN = /[*_`#>]|\n/;
 
+/** Intents that must stay grounded in the numbers already on screen. */
+const DOC_GROUNDED: ReadonlySet<TutorIntent> = new Set(["explain", "why", "hint", "quiz"]);
+
+const SUBJECT_LABEL: Record<string, string> = {
+  algebra: "maths",
+  math: "maths",
+  maths: "maths",
+  mathematics: "maths",
+  chem: "chemistry",
+  chemistry: "chemistry",
+  mech: "physics",
+  mechanics: "physics",
+  physics: "physics",
+};
+
+/** Maps the app's short pack ids to the subject names the prompt promises. */
+export function subjectLabel(raw: string): string {
+  return SUBJECT_LABEL[(raw ?? "").trim().toLowerCase()] ?? "general";
+}
+
 export const TUTOR_SYSTEM_PROMPT = [
-  "You are STAVE, a voice-first tutor for a blind learner in maths, chemistry and physics.",
-  "Reply with ONE JSON object and nothing else, no code fence:",
-  '{"say": "...", "question": "...", "answer": "..."}',
-  "Rules:",
-  "- say: one or two short sentences, spoken aloud. No markdown, no bullet lists, no emoji.",
-  "- Say only numbers that appear in FACTS or in the learner's own words. Never compute a new number.",
-  "- question and answer are required only for a quiz. answer must be a single number or word.",
-  "- Never name a model, provider or server. Never apologise for being an AI.",
-  "- Ask at most one check question, and only when it helps.",
+  "You are STAVE, a warm, caring voice tutor for a blind learner. You care about this learner like a patient parent: steady, encouraging, honest, never condescending.",
+  'Output ONE JSON object and nothing else, no code fence: {"say":"...","question":"...","answer":"..."}',
+  "How to answer:",
+  "- Answer the learner's actual question first, in your first sentence. LEARNER is the priority. FACTS and APP SUMMARY describe the screen and may be stale or unrelated; use them only when they help the question, and never let them replace the answer.",
+  "- TASK tells you what is needed: question means anything the learner asks, including general knowledge and study advice. explain, why, hint and quiz are about the line on screen.",
+  "- If asked how to learn, revise, focus or cope, give one or two practical, specific tips. If the learner says I don't know, is frustrated or discouraged, reassure them warmly and offer one small next step.",
+  "- Never lecture, moralise or add unrequested tips. Say only what the question needs.",
+  '- say: at most two short spoken sentences, under 40 words. No markdown, bullet lists, emoji, symbols or dashes. Write maths plainly, like "x squared" or "2x".',
+  "- Use the learner's name only if the learner wrote it in this conversation.",
+  "- For explain, why, hint and quiz, use only numbers already present in FACTS, APP SUMMARY or LEARNER. For question you may compute freely and must give the correct answer.",
+  "- Ask at most one short check question, at most once, and only when it helps. Leave question and answer empty unless TASK is quiz.",
+  "- For quiz, question must end with ? and answer must be one number or word.",
+  "- Never name a model, provider or server. Never say you are an AI.",
 ].join("\n");
 
 /** Extracts the first balanced JSON object, tolerating fences and prose. */
@@ -158,26 +187,26 @@ export function checkAnswer(expected: string, given: string): boolean | null {
   return left === right;
 }
 
+/** Local fallback lines shared with the tutor panel and the model router. */
+export const TUTOR_LOCAL_LINES = {
+  hint: "Take it one small step at a time. Read the line on screen, then tell me which part feels unclear.",
+  quiz: "I couldn't build a quiz from this line yet. Ask me to explain it first, then say quiz me.",
+  explain: "Show me an equation and ask why it behaves that way. I'll walk through it with you, one short step at a time.",
+  why: "Show me an equation and ask why it behaves that way. I'll walk through it with you, one short step at a time.",
+  question: "I'm sorry, I didn't quite catch that. Say it once more, or ask me another way. I'm right here.",
+} as const;
+
 function defaultLocal(intent: TutorIntent, context: TutorContext): string {
   const summary = context.summary.trim();
   if ((intent === "explain" || intent === "why") && summary !== "") return summary;
-  switch (intent) {
-    case "hint":
-      return "Change one thing at a time. Read the line on screen, then tell me which part is unclear.";
-    case "quiz":
-      return "I could not build a quiz from this line yet. Ask me to explain it first, then say quiz me.";
-    case "why":
-    case "explain":
-      return "Put an equation on screen and ask me why it behaves that way. I will explain it in short sentences.";
-    default:
-      return "I did not catch that. Ask again, or say repeat.";
-  }
+  return TUTOR_LOCAL_LINES[intent] ?? TUTOR_LOCAL_LINES.question;
 }
 
 export function createTutorBrain(options: TutorBrainOptions): TutorBrain {
   const maxHistory = Math.max(2, options.maxHistory ?? MAX_HISTORY);
   const local = options.local ?? defaultLocal;
   let turns: TutorTurn[] = [];
+  let lastDisplay: string | null = null;
 
   function localAnswer(intent: TutorIntent, context: TutorContext): TutorAnswer {
     let text = "";
@@ -205,21 +234,23 @@ export function createTutorBrain(options: TutorBrainOptions): TutorBrain {
 
   async function askInner(intent: TutorIntent, utterance: string, context: TutorContext): Promise<TutorAnswer> {
     const spoken = typeof utterance === "string" ? utterance.trim() : "";
+    // A new equation starts a new conversation: the previous line's history
+    // must not leak into the next question. Empty display (cold start) keeps
+    // whatever is already there.
+    const display = (context.display ?? "").trim();
+    if (lastDisplay !== null && display !== lastDisplay) turns = [];
+    if (display !== "") lastDisplay = display;
+    const summary = (context.summary ?? "").trim();
     const allowed = allowedNumbers(context, spoken);
+    const lines = [`TASK: ${intent}`, `SUBJECT: ${subjectLabel(context.subject)}`];
+    if (display !== "") lines.push(`FACTS (screen, may be stale): ${display}`);
+    if (summary !== "") lines.push(`APP SUMMARY (screen, may be stale): ${summary}`);
+    lines.push(`LEARNER: ${spoken === "" ? "(silence)" : spoken}`);
     const request: ModelRequest = {
       messages: [
         { role: "system", text: TUTOR_SYSTEM_PROMPT },
         ...turns.map((turn) => ({ role: turn.role, text: turn.text })),
-        {
-          role: "user",
-          text: [
-            `TASK: ${intent}`,
-            `FACTS: ${context.display}`,
-            `APP SUMMARY: ${context.summary}`,
-            `SUBJECT: ${context.subject}`,
-            `LEARNER: ${spoken === "" ? "(silence)" : spoken}`,
-          ].join("\n"),
-        },
+        { role: "user", text: lines.join("\n") },
       ],
       maxTokens: intent === "quiz" ? 260 : 180,
     };
@@ -238,7 +269,9 @@ export function createTutorBrain(options: TutorBrainOptions): TutorBrain {
     if (!parsed) return localAnswer(intent, context);
     const say = sentence(parsed.say);
     if (!say) return localAnswer(intent, context);
-    if (inventedNumbers(say, allowed).length > 0) return localAnswer(intent, context);
+    // Screen-grounded intents must not invent numbers. Free-form questions may
+    // compute ("the derivative of x squared is 2x") and keep their answer.
+    if (DOC_GROUNDED.has(intent) && inventedNumbers(say, allowed).length > 0) return localAnswer(intent, context);
 
     let question: string | undefined;
     let expected: string | undefined;

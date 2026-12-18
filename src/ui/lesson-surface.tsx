@@ -34,8 +34,8 @@ export type LessonSurfaceTargets = {
 };
 
 export type LessonSurface = {
-  /** Render and announce one tutor reply. Pure idle lines are ignored. */
-  show: (reply: string, options?: { title?: string | null; components?: unknown[] }) => boolean;
+  /** Render one tutor reply. Pure idle lines are ignored. */
+  show: (reply: string, options?: { title?: string | null; components?: unknown[]; silent?: boolean }) => boolean;
   /** Clear the surface (lesson reset / clear / got it). */
   clear: () => void;
   /** Whether the surface currently shows a lesson. */
@@ -71,18 +71,28 @@ export function lessonForReply(reply: string, title?: string | null, extra: unkn
   const text = capLessonText(reply);
   if (!text || isIdleReply(text)) return null;
   const heading = title?.trim() ? title.trim() : "Lesson";
-  const components: Record<string, unknown> = { explanation: { kind: "explanation", text } };
-  const order = ["explanation"];
-  extra.forEach((candidate, index) => {
+  const parsed: A2uiComponent[] = [];
+  extra.forEach((candidate) => {
     try {
-      const parsed = parseComponent(candidate);
-      const key = `extra-${index}`;
-      components[key] = parsed;
-      order.push(key);
+      parsed.push(parseComponent(candidate));
     } catch {
       /* an invalid component is dropped; the reply line always renders */
     }
   });
+  const components: Record<string, unknown> = {};
+  const order: string[] = [];
+  const add = (key: string, component: A2uiComponent) => {
+    components[key] = component;
+    order.push(key);
+  };
+  // A card may supply its own explanation (the bank's concise idea) or a quiz
+  // whose prompt is the whole reply; otherwise the reply sentence is the
+  // explanation so the eye and the ear always agree.
+  const hasExplanation = parsed.some((c) => c.kind === "explanation");
+  const coversReply = parsed.some((c) => c.kind === "quiz" && c.prompt.trim() === text.trim());
+  if (!hasExplanation && !coversReply) add("explanation", { kind: "explanation", text });
+  parsed.forEach((component, index) => add(`extra-${index}`, component));
+  if (order.length === 0) return null;
   return lessonSlice({ id: "live-lesson", title: heading, components, order });
 }
 
@@ -118,21 +128,25 @@ export function mountLessonSurface(container: HTMLElement, options: MountOptions
     container.hidden = true;
     container.setAttribute("data-lesson", "empty");
   };
-  const show = (reply: string, showOptions: { title?: string | null; components?: unknown[] } = {}): boolean => {
+  const show = (
+    reply: string,
+    showOptions: { title?: string | null; components?: unknown[]; silent?: boolean } = {},
+  ): boolean => {
     const text = capLessonText(reply);
     if (!text || isIdleReply(text)) return false;
-    // The single announcement channel is the existing presenter bridge: the
-    // visible status line plus the one polite live region (#announcer).
-    presentLessonReply(text, { announcer: options.announcer, visible: options.visible });
+    // The caller already announced/spoke this line (orb voice turn or
+    // announceVisible); only run the presenter bridge when the surface is the
+    // speaking entry point itself.
+    if (!showOptions.silent) {
+      presentLessonReply(text, { announcer: options.announcer, visible: options.visible });
+    }
     const lesson = lessonForReply(text, showOptions.title, showOptions.components);
     if (!lesson) return false;
     const mount = ensureRoot();
     if (mount) {
       try {
-        // marker: real-a2ui-surface — official @a2ui/react surface with the
-        // hand-rolled A2uiLessonView as the immediate fallback.
         mount.render(
-          <A2uiLessonSurface lesson={lesson} reply={capLessonText(text)} fallback={<A2uiLessonView lesson={lesson} reply={capLessonText(text)} />} />,
+          <A2uiLessonSurface lesson={lesson} reply={capLessonText(text)} fallback={<A2uiLessonView lesson={lesson} reply={capLessonText(text)} live={false} />} />,
         );
         active = true;
         reveal();

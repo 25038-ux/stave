@@ -8,7 +8,7 @@
  * The controller is DOM-free so it can be tested with a fake view and a fake
  * brain. `bindTutorPanel` is the only DOM code, and it is a thin shell.
  */
-import { checkAnswer, type TutorAnswer, type TutorBrain, type TutorContext } from "./tutor-agent";
+import { checkAnswer, TUTOR_LOCAL_LINES, type TutorAnswer, type TutorBrain, type TutorContext } from "./tutor-agent";
 
 export interface TutorView {
   /** Writes the spoken line into the panel. */
@@ -40,16 +40,7 @@ export interface TutorControllerOptions {
 }
 
 function localLine(intent: "why" | "hint" | "quiz" | "question"): string {
-  switch (intent) {
-    case "hint":
-      return "Change one thing at a time. Read the line on screen, then tell me which part is unclear.";
-    case "quiz":
-      return "I could not build a quiz from this line yet. Ask me to explain it first, then say quiz me.";
-    case "why":
-      return "Put an equation on screen and ask me why it behaves that way. I will explain it in short sentences.";
-    default:
-      return "I did not catch that. Ask again, or say repeat.";
-  }
+  return TUTOR_LOCAL_LINES[intent];
 }
 
 const NOTHING_TO_QUIZ = "There is no quiz open. Choose Quiz me first.";
@@ -76,6 +67,9 @@ export function createTutorController(options: TutorControllerOptions): TutorCon
         if (!answer.question) expected = null;
       }
       say(answer.say);
+      // A blind learner never sees #tutor-question, so the quiz question is
+      // spoken after the lead-in line.
+      if (intent === "quiz" && answer.question) speak(answer.question);
       return answer;
     } catch (error) {
       // typed-turn-resilient: a cancellation/abort is a superseded turn, not an

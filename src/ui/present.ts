@@ -43,6 +43,7 @@ export class Presenter {
   speechSpeed: number;
   haptics: boolean;
   vibrationSupported: boolean;
+  private announceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly options: PresenterOptions) {
     this.mode = options.mode;
@@ -75,12 +76,27 @@ export class Presenter {
       });
     }
     if (route.liveRegionText) {
+      if (this.announceTimer !== null) clearTimeout(this.announceTimer);
       this.options.announcer.textContent = "";
-      setTimeout(() => {
+      this.announceTimer = setTimeout(() => {
+        this.announceTimer = null;
         this.options.announcer.textContent = route.liveRegionText ?? "";
       }, 20);
     }
     if (haptic) this.haptic(haptic);
+  }
+
+  /**
+   * Silences this presenter's browser voice and drops any queued live-region
+   * write. The orb voice loop calls this when it takes over the speaking
+   * channel so two independent speech engines never overlap.
+   */
+  cancelSpeech(): void {
+    this.speech.cancel();
+    if (this.announceTimer !== null) {
+      clearTimeout(this.announceTimer);
+      this.announceTimer = null;
+    }
   }
 
   /** Visible fallback runs even when the platform cannot vibrate. */
@@ -103,7 +119,7 @@ export class Presenter {
 
   setMode(mode: AnnouncementMode): void {
     this.mode = mode;
-    if (mode !== "instrument") this.speech.cancel();
+    if (mode !== "instrument") this.cancelSpeech();
     this.applyLiveMode();
   }
 
@@ -143,7 +159,7 @@ export class Presenter {
   }
 
   destroy(): void {
-    this.speech.cancel();
+    this.cancelSpeech();
     void this.sonify.stop();
     this.tonePlayer.close();
   }
