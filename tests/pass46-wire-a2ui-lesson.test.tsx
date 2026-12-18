@@ -33,6 +33,10 @@ function fakeContainer() {
   return {
     attributes,
     children,
+    // pass 157 (lesson-surface-reveal): the container ships hidden in
+    // index.html, so the bridge must clear/set `hidden` itself.
+    hidden: true,
+    removeAttribute: (k: string) => attributes.delete(k),
     setAttribute: (k: string, v: string) => attributes.set(k, v),
     getAttribute: (k: string) => attributes.get(k) ?? null,
     replaceChildren: (...nodes: unknown[]) => {
@@ -40,6 +44,19 @@ function fakeContainer() {
       children.push(...nodes);
     },
   };
+}
+
+/** Minimal DOM stand-in: a no-DOM environment has no document for the
+ *  plain-text fallback path, and the fallback path is what this test drives. */
+function withFakeDocument<T>(run: () => T): T {
+  const g = globalThis as unknown as { document?: unknown };
+  const before = g.document;
+  g.document = { createElement: (tag: string) => ({ tagName: tag.toUpperCase(), textContent: "" }) };
+  try {
+    return run();
+  } finally {
+    g.document = before;
+  }
 }
 
 describe("pass 46: the A2UI lesson surface is wired into the live reply path", () => {
@@ -81,6 +98,7 @@ describe("pass 46: the A2UI lesson surface is wired into the live reply path", (
   });
 
   it("populates on a tutor reply, ignores pure idle, and empties on clear", () => {
+    return withFakeDocument(() => {
     const container = fakeContainer();
     const announcer = { textContent: "", setAttribute: () => {} };
     const visible = { textContent: "" };
@@ -107,6 +125,9 @@ describe("pass 46: the A2UI lesson surface is wired into the live reply path", (
     expect(ok).toBe(true);
     expect(surface.hasLesson()).toBe(true);
     expect(container.attributes.get("data-lesson")).toBe("shown");
+    // pass 157 (lesson-surface-reveal): "shown" must mean actually visible.
+    expect(container.hidden).toBe(false);
+    expect(container.attributes.has("hidden")).toBe(false);
     expect(rendered.length).toBe(1);
     expect(visible.textContent).toContain("derivative");
 
@@ -118,6 +139,8 @@ describe("pass 46: the A2UI lesson surface is wired into the live reply path", (
     surface.clear();
     expect(surface.hasLesson()).toBe(false);
     expect(container.attributes.get("data-lesson")).toBe("empty");
+    expect(container.hidden).toBe(true);
+    });
   });
 
   it("builds one validated lesson per reply, keeping the reply text as the explanation", () => {

@@ -99,6 +99,14 @@ export function mountLessonSurface(container: HTMLElement, options: MountOptions
     }
     return root;
   };
+  // marker: lesson-surface-reveal — the container ships `hidden` in
+  // index.html, so data-lesson="shown" alone left the surface invisible
+  // (hidden === true, display none, 0x0 box). Reveal/hide it here in one place.
+  const reveal = (): void => {
+    container.hidden = false;
+    container.removeAttribute("hidden");
+    container.setAttribute("data-lesson", "shown");
+  };
   const clear = (): void => {
     active = false;
     try {
@@ -107,6 +115,7 @@ export function mountLessonSurface(container: HTMLElement, options: MountOptions
     } catch {
       /* a failed render never breaks the lesson turn */
     }
+    container.hidden = true;
     container.setAttribute("data-lesson", "empty");
   };
   const show = (reply: string, showOptions: { title?: string | null; components?: unknown[] } = {}): boolean => {
@@ -126,7 +135,7 @@ export function mountLessonSurface(container: HTMLElement, options: MountOptions
           <A2uiLessonSurface lesson={lesson} reply={capLessonText(text)} fallback={<A2uiLessonView lesson={lesson} reply={capLessonText(text)} />} />,
         );
         active = true;
-        container.setAttribute("data-lesson", "shown");
+        reveal();
         return true;
       } catch {
         /* fall through to the plain-text fallback below */
@@ -138,7 +147,7 @@ export function mountLessonSurface(container: HTMLElement, options: MountOptions
     paragraph.textContent = text;
     container.replaceChildren(heading, paragraph);
     active = true;
-    container.setAttribute("data-lesson", "shown");
+    reveal();
     return true;
   };
   clear();
