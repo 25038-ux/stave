@@ -138,3 +138,30 @@ describe("visual factory lifecycle", () => {
     expect((factory.stage() as unknown as StubEl).children[0]!.dataset!.firstPaintMs).toBe(String(record.firstPaintMs));
   });
 });
+
+// Pass 92 (marker: hardening-0): the visual stage is mounted above the orb in
+// the real page. A shown figure was invisible whenever it was never confirmed
+// (aria-hidden="true") or the orb was not hovered/focused/in a voice turn,
+// because style.css only reveals `.visual-stage` for those states. A visual
+// that is on the stage with role="img" must be visible as soon as it has a
+// figure; the stage goes back to hidden only when it is empty again.
+describe("visual stage visibility (hardening-0)", () => {
+  test("a shown figure reveals the stage without a hover/focus/confirm", () => {
+    vi.useFakeTimers();
+    const { doc } = fakeDocument();
+    const factory = createVisualFactory(() => doc as unknown as Parameters<typeof createVisualFactory>[0] extends () => infer R ? R : never);
+    factory.show("plot", { a: 1, b: 0, c: 0 });
+    const stage = factory.stage() as unknown as StubEl;
+    expect(stage.dataset.count).toBe("1");
+    expect(stage.getAttribute("aria-hidden")).toBe("false");
+    expect(stage.style.visibility).toBe("visible");
+    expect(stage.style.opacity).toBe("1");
+    expect(String(stage.style.pointerEvents ?? "")).not.toBe("none");
+    factory.clear();
+    vi.advanceTimersByTime(200);
+    expect(stage.dataset.count).toBe("0");
+    expect(stage.getAttribute("aria-hidden")).toBe("true");
+    expect(stage.style.visibility).toBe("hidden");
+    expect(stage.style.opacity).toBe("0");
+  });
+});

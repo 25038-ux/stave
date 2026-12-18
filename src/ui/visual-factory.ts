@@ -153,6 +153,24 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
   let stageEl: ElementLike | null = null;
   const now = (): number => typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
 
+  // Pass 92 (marker: hardening-0): a visual that is on the stage must be
+  // visible on its own. style.css keeps `.visual-stage` hidden until the orb
+  // is hovered/focused/in a voice turn and until confirm() flips
+  // aria-hidden, so a figure shown at rest (a typed turn, a spoken visual
+  // with no pointer on the orb) was painted into an invisible box. The
+  // factory now owns that state: reveal on the first figure, hide again when
+  // the stage is empty.
+  function revealStage(target: ElementLike): void {
+    target.dataset.count = target.dataset.count ?? "0";
+    target.setAttribute?.("aria-hidden", "false");
+    Object.assign(styleOf(target), { opacity: "1", visibility: "visible", pointerEvents: "auto" });
+  }
+
+  function hideStage(target: ElementLike): void {
+    target.setAttribute?.("aria-hidden", "true");
+    Object.assign(styleOf(target), { opacity: "0", visibility: "hidden", pointerEvents: "none" });
+  }
+
   function ensureStage(): ElementLike | null {
     const doc = getDocument(); if (!doc) return null;
     const existing = doc.querySelector("#visual-stage");
@@ -199,7 +217,7 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
     entries.length = 0;
     if (stageEl) {
       stageEl.dataset.count = "0";
-      stageEl.setAttribute?.("aria-hidden", "true");
+      hideStage(stageEl);
     }
   }
 
@@ -221,6 +239,7 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
       const record = { kind, alternative, firstPaintMs: elapsed, confirmed: false };
       entries.push({ record, element: figure, id });
       markCurrent(); stage.dataset.count = String(entries.length);
+      revealStage(stage);
       return record;
     },
     confirm() {
