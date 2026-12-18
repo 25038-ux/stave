@@ -110,6 +110,17 @@ export function orbIsland(props: OrbIslandProps = {}) {
   return (
     <div
       className="orb-island"
+      // pass 109 (marker: a11y-audit-1): the orb-ui render tree contributes
+      // ~334 AX nodes, of which only ONE is named (the single control with
+      // role=button + aria-label + describedby="state-line") and the rest are
+      // nameless `none` nodes for the crystal's glow/surface layers. Measured
+      // via CDP Accessibility.getFullAXTree on the built app; the marked
+      // wrapper must NOT be aria-hidden because the focusable control lives
+      // inside it (hiding it triggers axe aria-hidden-focus, which was the
+      // only serious violation left in the gate's axe scan). Instead the
+      // decorative crystal is marked data-orb-decorative and the control keeps
+      // the name/role/description, so the tree is one named control deep.
+      data-orb-decorative="true"
       data-orb-island={ORB_ISLAND_MARKER}
       data-state={mapped.state}
     >
