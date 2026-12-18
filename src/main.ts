@@ -26,6 +26,7 @@ import { createTeachingLoop } from "./ui/teaching-loop";
 // accessible A2UI lesson surface (#lesson-surface) in the workspace.
 import { mountLessonSurface } from "./ui/lesson-surface";
 import { voiceLoop, type VoiceLoopDeps } from "./ui/voice-loop";
+import { ORB_ISLAND_CONTROL_SELECTOR, relayOrbA11y } from "./ui/orb-island-a11y";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
 import { createAppState, reduce, reportFor } from "./ui/app";
 import type { AppAction, AppState } from "./ui/app";
@@ -4981,6 +4982,26 @@ function bootStudentWindow(): void {
       }
     };
     void mountOrbIsland();
+    // Pass 97 (marker: a11y-audit-1): the voice loop writes aria-pressed and
+    // the live aria-label onto #orb-stage, but #orb-stage is a role="group"
+    // wrapper (review 560 nested-interactive) and the node that actually takes
+    // focus / is read by the accessibility tree is the island's
+    // <button data-orb-ui-slot="control">. Measured before this relay: the
+    // control kept aria-pressed=null and the resting label while the state
+    // line said "Listening". Relay the loop's state onto that one control and
+    // drop the stage's duplicate aria-pressed so the announced control and the
+    // visible state line never disagree.
+    const relayOrbState = (): void => {
+      const control = orbStage.querySelector(ORB_ISLAND_CONTROL_SELECTOR);
+      relayOrbA11y(orbStage, control ?? null);
+    };
+    new MutationObserver(relayOrbState).observe(orbStage, {
+      attributes: true,
+      attributeFilter: ["aria-pressed", "aria-label", "data-state"],
+      childList: true,
+      subtree: true,
+    });
+    relayOrbState();
     voiceLoop.configure({
       orb: orbStage as unknown as VoiceLoopDeps["orb"],
       stateLine,

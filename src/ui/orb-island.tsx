@@ -49,6 +49,8 @@ export const ORB_TAP_TARGET_MIN_PX = 44;
  *  activate it natively, and the 44x44 floor plus #c4a9ff :focus-visible ring
  *  in src/style.css make the tap target and the focus state visible. */
 
+import { ORB_A11Y_OWNER_SLOT, ORB_ISLAND_CONTROL_SELECTOR } from "./orb-island-a11y";
+
 const STATES: ReadonlySet<string> = new Set<OrbIslandState>([
   "idle",
   "listening",
@@ -130,6 +132,12 @@ export function orbIsland(props: OrbIslandProps = {}) {
         // reader hears the app state without hunting for it.
         aria-describedby="state-line"
         data-state={mapped.state}
+        // pass 97 (marker: a11y-audit-1): this <button> is the node that takes
+        // focus and is read by the accessibility tree, so it is the element
+        // that owns the orb's aria-pressed / live aria-label. #orb-stage
+        // (role=group) relays the voice loop's state onto it instead of
+        // holding a duplicate aria-pressed nobody exposes.
+        {...{ [ORB_A11Y_OWNER_SLOT]: ORB_ISLAND_CONTROL_SELECTOR }}
         onStart={onActivate}
         onStop={onActivate}
       />
