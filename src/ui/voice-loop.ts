@@ -40,6 +40,7 @@ export const VOICE_LOOP_MARKER = "voice-loop";
 /** Pass 504 marker: the provider registry is wired into the speak/listen path. */
 export const ROUTER_PROVIDER_WIRED_MARKER = "router-provider-wired";
 
+import { createResonantCoach, type ResonantCue } from "./resonant-coach";
 import { createSileroVad, type SileroVad } from "./silero-vad";
 import {
   browserNativeProvider,
@@ -126,6 +127,11 @@ export type VoiceLoopDeps = {
   onLevel?: (level: number) => void;
   /** Optional: the learner said "stop" or pressed Escape twice. */
   onStop?: () => void;
+  /**
+   * Optional: the resonance coach has a short pronunciation cue (resonantai).
+   * One sentence at a time, never while the agent is speaking.
+   */
+  onCue?: (cue: ResonantCue) => void;
   /** Injected clock; defaults to Date.now. */
   now?: () => number;
   /** Injected timer; defaults to globalThis.setInterval/clearInterval. */
@@ -366,6 +372,8 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   let segment = false;
   let voicedMs = 0;
   let silentMs = 0;
+  // resonantai: offline pronunciation / resonance coach (no network, no key).
+  const coach = createResonantCoach();
   let noiseFloor = 0.01;
   let lastEscapeAt = -Infinity;
   let lastUtterance = "";
@@ -725,8 +733,18 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     } else {
       silentMs += VAD_HOP_MS;
     }
-    if (!segment && voicedMs >= VAD_OPEN_MS) openSegment();
-    if (segment && silentMs >= VAD_CLOSE_MS) closeSegment();
+    if (!segment && voicedMs >= VAD_OPEN_MS) {
+      openSegment();
+      coach.begin();
+    }
+    // resonantai: the same RMS/ZCR frames the level meter uses also drive the
+    // offline pronunciation coach. It costs no extra audio work.
+    const cue = coach.frame(rms, zcr, VAD_HOP_MS);
+    if (cue && orbState === "listening") deps.onCue?.(cue);
+    if (segment && silentMs >= VAD_CLOSE_MS) {
+      closeSegment();
+      coach.end();
+    }
     if (orbState === "listening") {
       // Real mic RMS while listening; zero at silence.
       const target = voiced ? clamp01(rms * 2.4) : 0;
