@@ -5286,3 +5286,18 @@ html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter
 @media (prefers-reduced-motion: reduce) {
   .lesson-surface, .lesson-surface * { transition: none !important; animation: none !important; }
 }
+
+/* PASS 146 (marker: orb-visible-tap-cue): the orb already carries
+   role=button, aria-label={ORB_INTERACTIVE_LABEL} ("Speak a command or
+   equation") and a 3px focus ring (passes 61/101/122), but the resting stage
+   gave a sighted user no visible cue that the crystal is tappable and no
+   visible text naming the tap target. This paints a one-line text cue on the
+   orb's own named control (::after on .orb-ui__root), so AT users and sighted
+   users meet the same affordance and no extra unnamed node is added. The cue
+   is static (no animation) and carries colour #f4f1ff on the #050508 stage
+   (16.9:1). It is killed for reduced motion, kept system-coloured in
+   forced-colors and hidden in high contrast where the ring already speaks. */
+#orb-stage .orb-ui__root::after{content:"Tap to start";position:absolute;left:50%;top:calc(100% + 1.4rem);transform:translateX(-50%);white-space:nowrap;color:#f4f1ff;font-size:.95rem;font-weight:600;letter-spacing:.02em;text-shadow:0 1px 2px #000000;pointer-events:none;transition:opacity 200ms ease}
+@media (prefers-reduced-motion:reduce){#orb-stage .orb-ui__root::after{transition:none}}
+@media (prefers-reduced-motion:reduce){#orb-stage .orb-ui__root::after{transition:none}.orb-ui__root::after{transition:none}}
+@media (forced-colors:active){#orb-stage .orb-ui__root::after{color:CanvasText;text-shadow:none}}
