@@ -115,7 +115,14 @@ function removeNode(node: ElementLike): void { if (node.remove) node.remove(); e
 function createVisualDocument(doc: DocumentLike, kind: VisualKind, alternative: string, label: string, id: string): ElementLike {
   const figure = doc.createElement("figure"); figure.className = "visual-card";
   figure.dataset.provisional = "true"; figure.dataset.kind = kind; figure.dataset.firstPaintMs = "0";
-  figure.setAttribute?.("data-provisional", "true"); figure.setAttribute?.("aria-hidden", "true"); figure.setAttribute?.("aria-label", alternative);
+  // pass 81 (marker a11y-audit-1): the figure used to hide every node inside it
+  // (canvas/svg/caption all aria-hidden) while shadowing its own label with the
+  // long text alternative — so the visible caption ("Pitch contour") never
+  // reached the accessibility tree. The figure is now a group named by the
+  // short caption, with the text alternative kept as its description.
+  figure.setAttribute?.("data-provisional", "true"); figure.setAttribute?.("aria-hidden", "true");
+  figure.setAttribute?.("role", "group"); figure.setAttribute?.("aria-label", label);
+  figure.setAttribute?.("title", alternative);
   Object.assign(styleOf(figure), { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" });
   const canvas = doc.createElement("canvas"); canvas.width = 240; canvas.height = 140; canvas.setAttribute?.("aria-hidden", "true"); canvas.setAttribute?.("role", "img"); canvas.setAttribute?.("aria-label", alternative);
   const svgFactory = doc.createElementNS;
@@ -124,7 +131,7 @@ function createVisualDocument(doc: DocumentLike, kind: VisualKind, alternative: 
     const path = svgFactory(SVG_NS, "path"); path.setAttribute?.("d", (svgMarkup[kind].match(/d="([^"]+)"/) ?? [])[1] ?? "M25 70H215"); path.setAttribute?.("fill", "none"); path.setAttribute?.("stroke", "currentColor"); appendNode(svg, path); appendNode(figure, svg);
   } else { paint(canvas, kind); appendNode(figure, canvas); }
   const caption = doc.createElement("figcaption"); caption.className = "visual-label"; caption.textContent = label;
-  caption.setAttribute?.("aria-hidden", "true"); appendNode(figure, caption);
+  appendNode(figure, caption);
   figure.dataset.alternative = alternative; figure.dataset.visualId = id;
   return figure;
 }
