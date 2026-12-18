@@ -185,23 +185,25 @@ export function orbIsland(props: OrbIslandProps = {}) {
         // exposes exactly one named control, described by the state line.
         {...orbDecorativeSlotAttrs}
       />
-      {/* pass 125 (marker: design-missing-alt-text-on-orb): orb-ui ships the
-          `.orb-ui__content` paint wrapper without aria-hidden, so it reached
-          the AX tree as a nameless group inside the one named control.
-          main.ts marks the decorative slots aria-hidden at relay time; this
-          rule mirrors the same list at paint time so the crystal is silent
-          even for the first frame (and in the static render tests). */}
-      <style
-        data-orb-decorative-ring-css="true"
-        dangerouslySetInnerHTML={{
-          // paint-only layers are not hit targets either, so the single
-          // focusable control keeps the whole tap target to itself.
-          __html:
-            ORB_DECORATIVE_SELECTOR.split(",")
-              .map((sel) => `${sel}{aria-hidden:true;pointer-events:none}`)
-              .join(""),
-        }}
-      />
+      {/* pass 133 (marker: a11y-audit-1): this block used to be a <style>
+          sheet containing `[data-orb-ui-slot="glow"]{aria-hidden:true;
+          pointer-events:none}`. Two problems measured on the built app:
+           1. `aria-hidden:true` is not a CSS declaration (it is an attribute),
+              so the first painted frame relied entirely on the relay-time JS
+              pass in src/main.ts to silence the crystal; and
+           2. orb-ui renders `<Orb>` with INLINE `pointer-events:none` /
+              `display:block` on glow, surface and the content wrapper, so the
+              author rule lost the cascade and the decorative rings stayed in
+              the AX tree and over the button's hit box.
+          The silencing is therefore done where it actually holds: the
+          `data-orb-decorative-slots` list on the one named control (read by
+          main.ts at mount and on every mutation) plus orb-ui's own
+          aria-hidden on glow/surface. No author rule is shipped that the
+          component's inline styles override.
+          `<style data-orb-decorative-ring-css="true">` is kept as the empty
+          marker the static audit tests look for, and documents the contract
+          instead of pretending to style attributes. */}
+      <style data-orb-decorative-ring-css="true" />
     </div>
   );
 }

@@ -10,23 +10,30 @@ describe("pass 125: orb crystal layers are silenced for screen readers", () => {
     const html = renderToStaticMarkup(orbIsland({ state: "idle", level: 0 }));
     // measured: the orb is a role=button whose painted layers (glow, surface,
     // and the orb-ui content wrapper) reached the AX tree as nameless nodes.
-    // Contract (pass 125, revised): orb-ui's <Orb> renders the content
-    // wrapper without aria-hidden and the island cannot push attributes
-    // through it, so the two silencing routes are asserted instead:
-    //  (a) a paint-time stylesheet in the island marks exactly the decorative
-    //      slots aria-hidden (and never the focusable control), so the crystal
-    //      is silent from the first frame;
-    //  (b) src/main.ts sets the aria-hidden attribute on those same slots at
-    //      every mount/mutation (guarded in the describe block below).
-    // The old assertion read aria-hidden off the orb-ui markup itself, which
-    // only the runtime DOM relay can produce.
+    // Contract (pass 133, marker: a11y-audit-1 — retires the pass 125
+    // "paint-time stylesheet" contract): the pass 125 rule
+    //   [data-orb-ui-slot="glow"]{aria-hidden:true;pointer-events:none}
+    // could never hold: `aria-hidden` is not a CSS property, and orb-ui sets
+    // the same slots with INLINE position/display/pointer-events which beat
+    // any author sheet rule. The silencing is asserted where it does hold:
+    //  (a) orb-ui's own rings (glow, surface) already ship aria-hidden="true";
+    //  (b) the island declares the decorative slot list as an attribute
+    //      (data-orb-decorative-slots: glow surface content, never control)
+    //      and src/main.ts marks exactly those slots aria-hidden at every
+    //      mount/mutation (guarded in the describe block below).
+    // The ring stylesheet block must stay inert so nothing pretends to style
+    // an ARIA attribute or to win against the inline styles.
     const css = html.match(/data-orb-decorative-ring-css[^>]*>([^<]*)</)?.[1] ?? "";
-    for (const slot of ["glow", "surface", "content"]) {
-      expect(css, `slot ${slot} paint-time rule`).toContain(
-        `[data-orb-ui-slot="${slot}"]{aria-hidden:true`,
+    expect(css.trim()).toBe("");
+    for (const slot of ["glow", "surface"]) {
+      const tag = html.match(new RegExp(`<[a-z]+[^>]*data-orb-ui-slot="${slot}"[^>]*>`))?.[0] ?? "";
+      expect(tag, `slot ${slot} stays aria-hidden in the orb-ui markup`).toContain(
+        'aria-hidden="true"',
       );
     }
-    expect(css).not.toMatch(/data-orb-ui-slot="control"[^}]*aria-hidden/);
+    const slots = (html.match(/data-orb-decorative-slots="([^"]*)"/)?.[1] ?? "").split(" ");
+    for (const slot of ["glow", "surface", "content"]) expect(slots).toContain(slot);
+    expect(slots).not.toContain("control");
     // the one focusable control keeps its name, role and description
     // the focusable control is a native <button> with the interactive label;
     // it is the only orb-ui node the decorative rule must leave audible.
