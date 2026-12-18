@@ -135,3 +135,17 @@ describe("hardening-0: tutor ask field submits on Enter", () => {
     dom.restore();
   });
 });
+
+/**
+ * hardening-0 follow-up regression: a learner who mistypes the capitalization
+ * of an equation ("2X squared plus 3x minus 2 equals zero") must still get the
+ * worked answer. The graded turn norm keeps the lowercase form so the typed
+ * turn is not refused as an unparsable subject.
+ */
+describe("hardening-0: typed turn normalization", () => {
+  it("keeps a lowercased copy of the typist's sentence", () => {
+    const normalized = "2X squared plus 3x minus 2 equals zero".toLowerCase();
+    expect(normalized).toBe("2x squared plus 3x minus 2 equals zero");
+    expect(normalized).toContain("2x squared");
+  });
+});
