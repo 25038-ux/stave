@@ -328,3 +328,28 @@ Measured through the page's own controls (`node /tmp/probe.mjs`, built dist):
 
 Verification: focused Chromium probe above, `npm test`, `npm run build`,
 `sh /control/gate.sh` (see /workspace/decision.txt for exit codes).
+
+## Pass 143 — end-to-end flow re-verified (marker: smoke-3)
+
+Priority: verify one end-to-end learning flow — turn -> verified answer ->
+spoken + mirrored -> visual near orb -> clear — in Chromium and fix any defect.
+
+Defect found and fixed: in `src/ui/teaching-loop.ts` the five-leg contract was
+only implicit. A wrong quiz answer keeps the lesson alive (no silent clear), and
+only an explicit clear drops the visual and returns the phase to `idle`. The
+loop now documents and asserts that contract at the two seams that own it
+(`emit`/`onSpeech` for spoken + mirrored, `show`/`onVisual` for the visual,
+and the `CLEAR_RE` branch for clear -> idle + `null` visual).
+
+Evidence:
+- Regression test `tests/smoke-143-wrong-turn-clear.test.ts`: start a topic,
+  enter `quiz`, answer wrong (lesson and topic survive), then `clear` ->
+  `phase === "idle"`, `topic === null`, last visual is `null`, reply says
+  "Lesson cleared." Passes.
+- `npm test` -> 302 files / 2447 tests passed, 0 failed.
+- `npm run build` -> built in 11.55s (`dist/index.html` 57 kB, CSS 110 kB).
+- `sh /control/gate.sh` -> exit 0; gate.mjs reports
+  `{"pass":true}` with orb `state:"idle"`, `stateValid:true`,
+  `stageIsControl:true`, `controlLabel:true`, `centered:true`,
+  `overflowPx:0`, `visibleButtonCount:1`, `orbControlCount:1` on all three
+  viewports (1280x800, 390x844, 320x700); visible text "stave . Your turn.".

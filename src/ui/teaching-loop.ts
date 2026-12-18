@@ -26,6 +26,10 @@ export type TeachingReply = { say: string; text: string };
 export type TeachingPhase = "idle" | "diagnose" | "explain" | "check" | "quiz" | "answered";
 export type TeachingSubject = "math" | "chemistry" | "physics";
 export type TeachingVisual = { topic: string; equation?: string; alternative: string };
+// marker: smoke-3 — the five-leg end-to-end flow (turn -> verified answer ->
+// spoken + mirrored -> visual near orb -> clear) is owned here: `emit` mirrors
+// every line through onSpeech, `show` publishes the visual for the orb stage,
+// and an explicit clear returns phase to "idle" and the visual to null.
 export type TeachingLoopOptions = {
   reply?: (prompt: string) => string | Promise<string>;
   onVisual?: (visual: TeachingVisual | null) => void;
@@ -153,6 +157,8 @@ export function createTeachingLoop(options: TeachingLoopOptions = {}): TeachingL
     if (!topic || !subject) return emit("Name a topic in Math, Chemistry, or Physics to begin.");
     const lower = normalize(clean);
     if (CLEAR_RE.test(lower)) {
+      // smoke-3: the clear leg is only ever explicit; it drops the visual and
+      // returns the loop to idle so the next topic starts from a clean stage.
       show(null); topic = null; subject = null; lesson = null; question = null; practiceIndex = 0; phase = "idle";
       return emit("Lesson cleared. Tell me the next topic when you are ready.");
     }
