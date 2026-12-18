@@ -379,6 +379,29 @@ describe("voice-loop: microphone constraints and graceful fallback", () => {
     h.loop.dispose();
   });
 
+  // Pass 114 (marker: perf-2): a denied microphone must not leave the orb
+  // claiming to listen. The orb's accessible name/pressed state and the human
+  // state line come from one place, so the blocked mic is reported through
+  // setState and the orb stops advertising an open mic.
+  test("a denied microphone leaves the orb pressed=false and never claims to listen", async () => {
+    const h = harness();
+    h.mic.denied = true;
+    await h.loop.start();
+    expect(h.stateLine.textContent).toBe(MIC_BLOCKED_LINE);
+    expect(h.orb.getAttribute("aria-pressed")).toBe("false");
+    expect(h.orb.getAttribute("aria-label")).not.toMatch(/Listening/i);
+    expect(h.states.at(-1)).toBe("idle");
+    // Typed parity survives the blocked mic: the orb becomes live again on
+    // the first typed turn and the reply is spoken.
+    h.loop.submitText("hello");
+    await flush();
+    expect(h.synth.spoken).toHaveLength(1);
+    // The typed turn speaks, then the orb reports the live turn it just ran.
+    expect(h.orb.getAttribute("aria-pressed")).toBe("true");
+    expect(h.orb.getAttribute("aria-label")).not.toMatch(/^Microphone on.*blocked/i);
+    h.loop.dispose();
+  });
+
   test("no getUserMedia at all still speaks every reply", async () => {
     const h = noMicHarness();
     await h.loop.start();

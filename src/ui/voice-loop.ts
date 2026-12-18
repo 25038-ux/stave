@@ -423,6 +423,30 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   }
 
   /**
+   * perf-2 (pass 114): a blocked / missing microphone is a *no-mic* state, not
+   * a listening one. Writing the human line directly left the orb advertising
+   * an open mic (`aria-pressed="true"`, "... Listening") while the state line
+   * said the microphone was blocked — speech and text disagreed. Reporting it
+   * through one place restores the resting label and `false` and drops any
+   * leftover level; typed parity is unaffected (submitText still speaks).
+   */
+  function setMicBlocked(): void {
+    if (saidMicBlocked) return;
+    saidMicBlocked = true;
+    setState("idle");
+    orbState = "idle";
+    deps.orb.setAttribute("data-state", "idle");
+    syncOrbA11y();
+    if (orbLevel !== 0) {
+      // Clearing the level must not re-enter setState while we are aborting a turn.
+      orbLevel = 0;
+      deps.orb.style?.setProperty("--orb-level", "0.000");
+      deps.onLevel?.(0);
+    }
+    if (deps.stateLine) deps.stateLine.textContent = MIC_BLOCKED_LINE;
+  }
+
+  /**
    * F910-5: the orb is the only control, so its accessible name and pressed
    * state must carry the same fact as the visible state line. Idle restores
    * the resting label and `false`; any live turn exposes the current state and
@@ -897,10 +921,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   /** Asks for the microphone with the three audio flags. */
   async function openMic(): Promise<void> {
     if (!getUserMedia || !AudioCtor) {
-      if (!saidMicBlocked) {
-        saidMicBlocked = true;
-        if (deps.stateLine) deps.stateLine.textContent = MIC_BLOCKED_LINE;
-      }
+      setMicBlocked();
       return;
     }
     try {
@@ -951,10 +972,7 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
       // Permission denied or no device: say it once, keep typed parity.
       stream = null;
       analyser = null;
-      if (!saidMicBlocked) {
-        saidMicBlocked = true;
-        if (deps.stateLine) deps.stateLine.textContent = MIC_BLOCKED_LINE;
-      }
+      setMicBlocked();
     }
   }
 
