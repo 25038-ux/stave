@@ -4960,6 +4960,22 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
    orb-active-visual layer: paint the keyboard focus halo on .orb-ui__content
    with !important, which outranks that inline style. */
 #orb-stage .orb-ui__root:focus-visible .orb-ui__content{box-shadow:0 0 0 6px rgba(196,169,255,.5),0 0 34px 10px rgba(196,169,255,.75) !important;filter:brightness(1.14) !important}
+/* PASS 122 (marker: orb-tap-affordance-resting): test lab finding
+   design-unclear-interactive-orb (major). Reproduced on the live build at
+   mobile-390x844 (tools/probe-pass122-affordance.mjs): role=button,
+   aria-label, tabIndex=0 and the :focus-visible ring already hold
+   (10.15:1 vs the page bg rgb(5,5,8)), but AT REST the control computed
+   `border: none 0px` and a 0.28-alpha 2px shadow, and .orb-ui__surface
+   computed `box-shadow: none` because orb-ui writes inline box-shadow, so
+   the orb read as a decorative blob with no tap affordance.
+   Restore the affordance that is always on: an opaque high-contrast ring on
+   the one orb control in #orb-stage (purple #c4a9ff = 10.15:1 on black),
+   restated with !important so it outranks orb-ui's inline box-shadow, plus
+   the matching painted-content glow. Hover/active/focus layers above stay
+   distinct; reduced-motion and forced-colors overrides still win. */
+#orb-stage .orb-ui__root{box-shadow:0 0 0 3px #c4a9ff,0 0 18px 2px rgba(196,169,255,.45) !important}
+#orb-stage .orb-ui__root .orb-ui__content{filter:drop-shadow(0 0 10px rgba(196,169,255,.55)) !important}
+#orb-stage .orb-ui__root:focus-visible{outline:3px solid #c4a9ff !important;outline-offset:8px !important;box-shadow:0 0 0 4px #c4a9ff,0 0 26px 6px rgba(196,169,255,.7) !important}
 .orb-ui__root:focus-visible .orb-ui__surface{filter:brightness(1.12);box-shadow:0 0 0 6px rgba(196,169,255,.22),0 0 28px 6px rgba(196,169,255,.35)}
 .orb-ui__root:hover .orb-ui__surface{filter:brightness(1.12)}
 /* pass 61 (marker: orb-interactive-role): the resting orb must already read
