@@ -16,6 +16,16 @@ export const ORB_ISLAND_SIZE = 220;
 /** The complaint of a missing stage: keep one literal marker in the module. */
 export const ORB_ISLAND_MARKER = "orb-island";
 
+/** PASS 61 (marker: orb-interactive-role): the orb is the page's single
+ *  interactive control. Its interactive semantics are declared here once --
+ *  role=button + tabIndex=0 (the orb-ui root), an accessible name that says
+ *  what activating it does, and a high-contrast :focus-visible ring painted by
+ *  src/style.css on `.orb-ui__root` so keyboard and screen-reader users both
+ *  find it. Do not move role=button onto #orb-stage: the stage is the group
+ *  landmark and nesting two buttons fails review-560. */
+export const ORB_INTERACTIVE_ROLE = "button";
+export const ORB_INTERACTIVE_LABEL = "Talk to STAVE";
+
 const STATES: ReadonlySet<string> = new Set<OrbIslandState>([
   "idle",
   "listening",
@@ -89,9 +99,9 @@ export function orbIsland(props: OrbIslandProps = {}) {
         signal={mapped.signal}
         theme="circle"
         size={px}
-        role="button"
+        role={ORB_INTERACTIVE_ROLE}
         tabIndex={0}
-        aria-label="Talk to STAVE"
+        aria-label={ORB_INTERACTIVE_LABEL}
         // pass 28 (marker: state-line-live-region): the state line is a polite
         // live region and the focusable control points at it, so a screen
         // reader hears the app state without hunting for it.
