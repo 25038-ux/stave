@@ -66,6 +66,12 @@ export function orbIsland(props: OrbIslandProps = {}) {
   const { state, level, size = ORB_ISLAND_SIZE, onActivate } = props;
   const mapped = orbSignal(state, level);
   const px = typeof size === "number" && Number.isFinite(size) ? Math.max(120, size) : ORB_ISLAND_SIZE;
+  // review 560 (axe nested-interactive): the wrapper #orb-stage in index.html
+  // used to be div[role=button][tabindex=0] around this island. Because axe
+  // treats a role=button as children-presentational, the orb-ui <button
+  // data-orb-ui-slot="control"> rendered below was a nested interactive and
+  // flagged serious. The stage is now role=group, so the <Orb> control below
+  // is the stage's one and only interactive element.
   return (
     <div
       className="orb-island"

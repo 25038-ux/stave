@@ -30,7 +30,7 @@ axe-core at `/opt/design/node_modules/axe-core/axe.min.js`.
 ## Smoke checklist (measured against the built bundle)
 
 ### 1. Cold start — resting stage only
-- `#orb-stage` is a `div[role=button][tabindex=0]` with `data-state="idle"`, wrapping the `#orb`
+- `#orb-stage` is a `div[role=group][aria-label]` container with `data-state="idle"`, wrapping the orb-ui island (its `<button>` is the stage's single control; demoted from `role=button` in review 560 to clear axe `nested-interactive`)
   canvas; it sits outside the Tools disclosure.
 - `#state-line` reads **"Your turn"**; `#topic-line` is empty (and `display:none` while `:empty`).
 - `#announcer` is a visually-hidden `aria-live="polite" aria-atomic="true"` region.
