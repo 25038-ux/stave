@@ -4604,6 +4604,94 @@ function bootStudentWindow(): void {
     canvas.focus({ preventScroll: true });
   }
 
+  /**
+   * Pass 62 (marker: wire-excalidraw-panel): the whiteboard is opt-in. The
+   * host starts hidden and empty in index.html so the cold resting stage is
+   * untouched; opening lazily imports the Excalidraw chunk (its CSS travels
+   * inside that chunk, never as an external asset) and unmounts on close,
+   * clear or got-it. The equal text alternative from sketchToText is shown
+   * next to the canvas and announced in the one polite live region.
+   */
+  type SketchModule = typeof import("./ui/excalidraw-visual");
+  let sketchModule: SketchModule | null = null;
+  let sketchUnmount: (() => void) | null = null;
+  let sketchOpen = false;
+
+  function sketchHost(): HTMLElement {
+    return el<HTMLElement>("sketch-host");
+  }
+
+  function sketchTextLine(lines: string[]): string {
+    return lines.length
+      ? `Whiteboard, read-only. ${lines.length} element${lines.length === 1 ? "" : "s"}: ${lines.join("; ")}.`
+      : "Whiteboard, read-only. The sketch is empty.";
+  }
+
+  function closeSketch(announceClose: boolean): void {
+    if (!sketchOpen && !sketchUnmount) return;
+    sketchOpen = false;
+    const unmount = sketchUnmount;
+    sketchUnmount = null;
+    if (unmount) unmount();
+    const host = sketchHost();
+    host.hidden = true;
+    host.innerHTML = "";
+    if (announceClose) announce("Whiteboard closed.");
+  }
+
+  async function openSketch(figure: string): Promise<void> {
+    const host = sketchHost();
+    const mod = sketchModule ?? (await import("./ui/excalidraw-visual"));
+    sketchModule = mod;
+    const [{ createElement }, { createRoot }] = await Promise.all([
+      import("react"),
+      import("react-dom/client"),
+    ]);
+    const result = figure ? mod.autoFigureSketch(figure) : { sketch: [], lines: [] as string[] };
+    const sketch = figure ? result.sketch : [];
+    if (sketchUnmount) {
+      sketchUnmount();
+      sketchUnmount = null;
+    }
+    host.hidden = false;
+    host.innerHTML = "";
+    const bar = el<HTMLElement>("sketch-close").parentElement;
+    const textNode = el<HTMLElement>("sketch-text");
+    const mount = document.createElement("div");
+    mount.className = "sketch-canvas";
+    host.insertBefore(mount, bar ?? null);
+    sketchOpen = true;
+    const root = createRoot(mount);
+    root.render(
+      createElement(mod.ExcalidrawVisual, {
+        open: true,
+        readOnly: mod.isReadOnlyByDefault(),
+        sketch,
+        label: figure ? `Whiteboard sketch of ${figure}` : "Whiteboard",
+      }),
+    );
+    sketchUnmount = () => root.unmount();
+    const text = mod.sketchToText(sketch);
+    const sentence = sketchTextLine(text);
+    if (textNode) textNode.textContent = sentence;
+    announce(sentence);
+    mount.focus?.({ preventScroll: true });
+  }
+
+  /**
+   * Pass 62 (marker: wire-excalidraw-panel): explicit voice phrases only —
+   * "whiteboard", "sketch" or "draw me a <figure>". Anything else returns
+   * null so the ordinary lesson path keeps it.
+   */
+  function voiceSketchFigure(utterance: string): string | null {
+    const parsed = sketchModule ? sketchModule.parseVoiceSketchRequest(utterance) : null;
+    if (parsed !== null) return parsed;
+    const raw = utterance.trim().toLowerCase();
+    if (!raw) return null;
+    if (/^(open|show|close)?\s*(the\s+)?(whiteboard|sketch)\b/.test(raw)) return "";
+    return null;
+  }
+
   function runVoiceCommand(command: VoiceCommand): void {
     switch (command.kind) {
       case "subject":
@@ -4645,6 +4733,7 @@ function bootStudentWindow(): void {
       case "clear":
         visualFactory.clear();
         stopManimClip();
+        closeSketch(false);
         plotWiring.clear();
         lessonSurface.clear();
         lesson.reset();
@@ -4659,6 +4748,7 @@ function bootStudentWindow(): void {
       case "got-it":
         visualFactory.gotIt();
         stopManimClip();
+        closeSketch(false);
         plotWiring.clear();
         lessonSurface.clear();
         lesson.reset();
@@ -4944,6 +5034,8 @@ function bootStudentWindow(): void {
     piecewiseMode = false;
     apply({ type: "dictate", tree });
   }, runVoiceCommand, (text) => {
+    const figure = voiceSketchFigure(text);
+    if (figure !== null) { void openSketch(figure); return; }
     void lesson.handle(text).then(syncTopicLine, syncTopicLine);
   }, {
     // The main voice loop owns the crystal orb: its real-time level (mic RMS
@@ -4951,6 +5043,8 @@ function bootStudentWindow(): void {
     level: () => voiceLoop.level(),
     active: () => voiceLoop.state() !== "idle",
   });
+  el<HTMLButtonElement>("open-sketch").addEventListener("click", () => { void openSketch(""); });
+  el<HTMLButtonElement>("sketch-close").addEventListener("click", () => closeSketch(true));
   status.textContent = loaded
     ? "Saved document restored from this browser."
     : (unreadableNotice ?? "Ready when you are. Name a topic to begin.");

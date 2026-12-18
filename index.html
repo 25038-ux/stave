@@ -109,6 +109,14 @@
             </div>
             <p id="topic-line" class="topic-line" aria-live="off"></p>
             <p id="state-line" class="state-line" role="status" aria-live="polite">Your turn.</p>
+            <!-- Pass 62 (marker: wire-excalidraw-panel): opt-in whiteboard host.
+                 Starts hidden and empty so the cold resting stage is unchanged. -->
+            <div id="sketch-host" class="sketch-host" hidden>
+              <div class="sketch-bar">
+                <p id="sketch-text" class="sketch-text" aria-hidden="false">The sketch is empty.</p>
+                <button id="sketch-close" type="button" class="button button-quiet">Close whiteboard</button>
+              </div>
+            </div>
             <div class="panel-head">
               <h2 id="equation-heading">Equation</h2>
               <p class="eyebrow" id="equation-status">Quadratic demo</p>
@@ -273,6 +281,7 @@
               <button id="voice-apply" type="submit" aria-label="Run command or apply equation" title="Run command or apply equation"><svg width="21" height="21" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M10 17V3M4 9l6-6 6 6"/></svg></button>
             </form>
 <button id="help-open" type="button" class="button button-quiet">Keyboard help <kbd>?</kbd></button>
+<button id="open-sketch" type="button" class="button button-quiet">Open whiteboard</button>
 
 <div class="quick-row">
               <button id="quick-play" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.8Q3 1 4 1.5L14 7.4Q15 8 14 8.6L4 14.5Q3 15 3 14Z" fill="currentColor"/></svg>Play curve</button>
