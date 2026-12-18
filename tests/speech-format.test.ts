@@ -281,7 +281,13 @@ describe("speech-format: wired into the app shell", () => {
     // `speakMath(speakFormula(...))` order so notation is always spelled out
     // before any text is written.
     expect(main).toContain("speakMathSync(");
-    expect(main).toContain("speakMath(speakFormula(raw))");
+    // Pass 38 (marker: release-verify): the local order now lives in
+    // `spokenLineSync` in speech-format.ts, which main.ts aliases as
+    // `speakMathSync`; the order itself is asserted on the seam below.
+    expect(main).toContain("const speakMathSync = spokenLineSync");
+    expect(main).toContain("const speakMathPreferred = spokenLine");
+    const seam = readFileSync("src/ui/speech-format.ts", "utf8");
+    expect(seam).toContain("speakMath(speakFormula(raw))");
     expect(main).toContain("plainText(speakMathSync(");
   });
 });

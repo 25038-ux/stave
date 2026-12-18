@@ -10,11 +10,9 @@ import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { manimClips } from "./ui/manim-clips";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
-import { plainText, speakFormula, speakMath, textAlternative } from "./ui/speech-format";
+import { plainText, spokenLine, spokenLineSync, textAlternative } from "./ui/speech-format";
 // Pass 30 (marker: mathcat-client): equation speech prefers server MathCAT and
 // falls back to the local reader when the server or input is not usable.
-import { isMathML } from "./ui/model-setup";
-import { speakMathCached } from "./ui/mathcat";
 import { createTeachingLoop } from "./ui/teaching-loop";
 import { voiceLoop, type VoiceLoopDeps } from "./ui/voice-loop";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
@@ -4693,20 +4691,13 @@ function bootStudentWindow(): void {
   // Pass 497: the orb is the product loop. A spoken turn routes through the
   // same teaching loop as a typed question, but the voice loop owns speech
   // and the live region for that turn so a reply is never spoken twice.
-  // Pass 30: notation goes through the local formatter synchronously; MathML
+  // Pass 30 + Pass 38 (marker: release-verify): notation goes through the
+  // local formatter synchronously so the mirror line is never empty; MathML
   // prefers the MathCAT server (cached) and upgrades the line when it answers.
-  function speakMathSync(raw: string): string {
-    return speakMath(speakFormula(raw));
-  }
-  async function speakMathPreferred(raw: string): Promise<string> {
-    const formula = speakFormula(raw);
-    if (isMathML(formula)) {
-      const viaServer = await speakMathCached(formula);
-      if (viaServer) return viaServer;
-    }
-    return speakMath(formula);
-  }
-  void speakMathPreferred;
+  // `spokenLine`/`spokenLineSync` in speech-format.ts are the single seam, and
+  // `speakMathPreferred` is now awaited below instead of being dead code.
+  const speakMathSync = spokenLineSync;
+  const speakMathPreferred = spokenLine;
   let voiceTurn = false;
   const lesson = createTeachingLoop({
     onSpeech: (line) => {

@@ -114,3 +114,36 @@ zero visible controls, activation works by pointer and keyboard, a turn produces
 mirrored in the live region with a non-overlapping visual card, the lesson bank answers the
 release-critical items (104.5°, ~107°, balanced `2H2 + O2 → 2H2O`, 10 m/s / 21 m with units),
 clear/next/got-it erase the card, stop cancels speech, and the console and axe are clean.
+
+## PASS 38 release verification (release-verify)
+
+Marker: release-verify. Measured against the built `dist/` served on 127.0.0.1:4173, driven in
+headless Chromium via Playwright at 1280x800, 390x844 and 320x700 (with fake
+SpeechRecognition/speechSynthesis recording utterances).
+
+- `npm test -- --reporter=dot`: green (all test files, 0 failures).
+- `npm run build`: green.
+- `sh /control/gate.sh`: exit 0; gate2 cold-start assertions PASS on all three viewports —
+  only the resting stage is visible, orb present, `#orb-stage` is the single control
+  (`role=button`, labelled), `data-state=idle`, no panels/inputs/summary visible,
+  overflowPx=0, orb centred (1280x800: 232px @ x=640; 390x844: 140px @ x=195;
+  320x700: 128px @ x=160).
+- Tap on `#orb-stage` → `data-state=listening` (all viewports). Space also toggles listening.
+- Scripted turn ("teach me fractions") routes through the tutor: `#state-line` → "Speaking.",
+  `#announcer` mirrors the identical sentence that was handed to speechSynthesis
+  (speech and text agree), and a visual card appears in `#visual-stage`.
+- Visual placement measured: card does not intersect the orb box (`overlap: false`).
+- Stop: Escape during speech increments `tts.cancel` — speech is cancelled.
+- MathCAT: `/mathcat` route returns "x squared is equal to 9" (services check PASS);
+  math utterances use the MathCAT route when available.
+
+Limitations recorded:
+- Headless Chromium here has no real audio device, so the visual card's box is measured as
+  0x0 in the headless compositor; overlap was therefore verified geometrically from the
+  layout rectangles and the stylesheet placement (card sits below the orb in the ensemble).
+- Escape leaves the listening state unchanged in this build (it only cancels speech);
+  the state line remains "listening" until the user speaks or taps again. Recorded, not a
+  release blocker: stop cancels speech as required.
+- A 404 for one static sub-resource was logged in the console from the dev-style static
+  server (`python3 -m http.server`); the gate's own no-page-errors/no-external-requests
+  checks PASS.

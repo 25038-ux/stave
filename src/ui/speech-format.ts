@@ -320,9 +320,39 @@ export function plainText(markdown: string): string {
     .trim();
 }
 
+/**
+ * Pass 38 (marker: release-verify): the tutor's one speech seam.
+ *
+ * `spokenLineSync` is the local reading used while a turn is in flight, so the
+ * visible status line and the live region are never empty. `spokenLine`
+ * prefers MathCAT speech for MathML when the same-origin `/v1/mathcat` route
+ * answers and falls back to `spokenLineSync` otherwise — so the ear, the eye
+ * and the mirror hear one sentence either way.
+ */
+export const RELEASE_VERIFY_MARKER = "release-verify";
+
+export function spokenLineSync(raw: string): string {
+  return plainText(speakMath(speakFormula(raw)));
+}
+
+export async function spokenLine(raw: string): Promise<string> {
+  const local = spokenLineSync(raw);
+  try {
+    const { speakMathCached } = await import("./mathcat");
+    const formula = speakFormula(raw);
+    const viaServer = await speakMathCached(formula);
+    if (viaServer) return plainText(viaServer);
+  } catch {
+    // The route is optional: a dead proxy leaves the local reading in place.
+  }
+  return local;
+}
+
 export const speechFormat = {
   speakMath,
   speakFormula,
   textAlternative,
   plainText,
+  spokenLine,
+  spokenLineSync,
 } as const;
