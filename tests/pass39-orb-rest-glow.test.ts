@@ -47,6 +47,9 @@ describe("pass 39: the resting orb glows (orb-rest-glow)", () => {
     const hit = all.filter(
       (r) =>
         r.selectors.some((s) => s.includes('#orb-stage[data-state="idle"]') && s.includes(".orb-ui__content")) &&
+        // pass 79 (orb-hover-affordance): a `:hover` brightening rule also
+        // targets the idle content; the resting glow is the non-hover one.
+        !r.selectors.some((s) => s.includes(":hover")) &&
         /drop-shadow\(/.test(r.body),
     );
     expect(hit.length).toBeGreaterThan(0);

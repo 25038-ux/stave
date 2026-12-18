@@ -5162,6 +5162,13 @@ html[data-contrast="high"] #orb-stage[data-state="listening"]::after,html[data-c
    loop writes inline transform/filter on .orb-ui__content. No scale-up at
    idle so the pass-22 active states stay visibly distinct. */
 #orb-stage[data-state="idle"] .orb-ui__content{filter:brightness(1.08) saturate(1.15) drop-shadow(0 0 20px rgba(196,169,255,.7)) drop-shadow(0 0 44px rgba(196,169,255,.4)) !important;transition:filter 240ms ease}
+/* PASS 79 (marker: orb-hover-affordance): live probe at 390x844 measured the
+   orb's hover affordance as DEAD -- resting and hovered .orb-ui__content
+   computed the identical filter, because the idle rule above is !important
+   while the plain .orb-ui__root:hover rules carry no !important, so the
+   page's only tappable element gave zero feedback on pointer hover. One
+   brightening declaration (no scale, no layout shift) restores it. */
+#orb-stage[data-state="idle"] .orb-ui__root:hover .orb-ui__content{filter:brightness(1.28) saturate(1.25) drop-shadow(0 0 26px rgba(196,169,255,.85)) drop-shadow(0 0 56px rgba(196,169,255,.5)) !important}
 #orb-stage[data-state="idle"]::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid rgba(196,169,255,.55);box-shadow:0 0 30px 8px rgba(196,169,255,.45);opacity:1;transform:none;pointer-events:none}
 /* pass 39b: the idle halo must climb OUT past the black gap between the crystal
    (r~66px) and the ring (r~130px). Static, no animation. */
