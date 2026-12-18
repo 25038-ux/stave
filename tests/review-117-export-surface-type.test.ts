@@ -81,7 +81,10 @@ describe("no dead class selectors in the stylesheet", () => {
     // pass 22 (marker: orb-active-visual): orb-ui also paints "orb-ui__content"
     // at runtime (the rAF loop writes its inline transform/filter), so the
     // active-state rules that override it are not dead selectors either.
-    "orb-ui__control orb-ui__surface orb-ui__content",
+    // pass 58 (marker: orb-focus-visible): orb-ui paints "orb-ui__root" on the
+    // focusable root div (<div class="orb-ui__root" role="button" tabindex="0">)
+    // that orb-island inserts; the :focus-visible ring now targets it.
+    "orb-ui__control orb-ui__surface orb-ui__content orb-ui__root",
   ].join("\n");
 
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");

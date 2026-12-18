@@ -4930,6 +4930,18 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
    active and keyboard focus. */
 .orb-ui__control{position:relative;overflow:visible;border-radius:50%;cursor:pointer}
 .orb-ui__control:focus-visible{outline:3px solid #c4a9ff;outline-offset:8px}
+/* pass 58 (marker: orb-focus-visible): the focusable element orb-island
+   renders is orb-ui's root <div class="orb-ui__root" role="button"
+   tabindex="0"> -- orb-ui only uses .orb-ui__control for its own <button>s,
+   so the .orb-ui__control ring above never matched the orb that actually
+   takes Tab focus and the ring was invisible. Ring + halo now live on the
+   root: overflow visible so outline-offset paints outside the box, and the
+   halo lands on the painted surface. */
+.orb-ui__root{overflow:visible;border-radius:50%;cursor:pointer}
+#orb-stage .orb-ui__root:focus-visible{outline:3px solid #c4a9ff;outline-offset:8px}
+.orb-ui__root:focus-visible .orb-ui__surface{filter:brightness(1.12);box-shadow:0 0 0 6px rgba(196,169,255,.22),0 0 28px 6px rgba(196,169,255,.35)}
+.orb-ui__root:hover .orb-ui__surface{filter:brightness(1.12)}
+
 .orb-ui__control:hover .orb-ui__surface,.orb-ui__control:focus-visible .orb-ui__surface{filter:brightness(1.12);box-shadow:0 0 0 6px rgba(196,169,255,.22),0 0 28px 6px rgba(196,169,255,.35)}
 .orb-ui__control:active .orb-ui__surface{filter:brightness(.94);box-shadow:0 0 0 4px rgba(196,169,255,.3),0 0 18px 4px rgba(196,169,255,.4)}
 /* orb-affordance: no ancestor of the orb may clip the focus ring. */
@@ -4961,7 +4973,7 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
 #tools-toggle{position:absolute;width:0;height:0;min-height:0;padding:0;overflow:hidden;border:0}
 #tools-toggle:focus-visible,#tools-disclosure[open] #tools-toggle{position:static;width:auto;height:auto;overflow:visible;padding:.85rem 1rem;min-height:44px}
 #tools-panel{position:relative;z-index:2}
-@media (forced-colors:active){#orb-stage:focus-visible{outline:3px solid Highlight}.visual-stage{border:1px solid CanvasText;background:Canvas;box-shadow:none}.visual-label{color:CanvasText}}
+@media (forced-colors:active){#orb-stage .orb-ui__root:focus-visible{outline:3px solid Highlight}html[data-contrast="high"] .orb-ui__root:focus-visible{outline:3px solid #ffffff;outline-offset:8px}#orb-stage:focus-visible{outline:3px solid Highlight}.visual-stage{border:1px solid CanvasText;background:Canvas;box-shadow:none}.visual-label{color:CanvasText}}
 html[data-contrast="high"] #orb-stage:focus-visible{outline:3px solid #ffffff}
 html[data-contrast="high"] .visual-stage{background:#000000;border:1px solid #ffffff;box-shadow:none}
 html[data-contrast="high"] .visual-label{color:#ffffff}
