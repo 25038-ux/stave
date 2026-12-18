@@ -40,6 +40,7 @@ export const VOICE_LOOP_MARKER = "voice-loop";
 /** Pass 504 marker: the provider registry is wired into the speak/listen path. */
 export const ROUTER_PROVIDER_WIRED_MARKER = "router-provider-wired";
 
+import { createSileroVad, type SileroVad } from "./silero-vad";
 import {
   browserNativeProvider,
   createVoiceRouter,
@@ -132,6 +133,12 @@ export type VoiceLoopDeps = {
   clearInterval?: (handle: number) => void;
   /** Injected browser surface; defaults to the real globals. */
   env?: Partial<VoiceLoopEnv>;
+  /**
+   * Optional lazy loader for the always-on Silero VAD (`stave-silero-vad`).
+   * Tests inject a mocked `@ricky0123/vad-web`; production leaves it default
+   * and the model is imported only after the learner's start gesture.
+   */
+  loadMicVad?: () => Promise<unknown>;
   /**
    * Optional provider registry entries (same-origin proxy paths only). The
    * browser-native Web Speech + SpeechSynthesis fallback is always registered
@@ -379,6 +386,8 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
   let webSpeechActive = false;
   let transcribing = false;
   let transcribeAbort: AbortController | null = null;
+  /** Always-on Silero VAD (stave-silero-vad); the RMS frame path is the fallback. */
+  let silero: SileroVad | null = null;
   let capture: {
     proc: ScriptProcessorLike;
     chunks: Float32Array[];
@@ -527,6 +536,34 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
       return;
     }
     await speak(reply);
+  }
+
+  /**
+   * The always-on Silero VAD (stave-silero-vad) drives speech start/end. It is
+   * created once, on the learner's start gesture, and never rejects: a missing
+   * model or a denied mic leaves the RMS frame path in charge.
+   */
+  function ensureSilero(): SileroVad {
+    if (silero) return silero;
+    silero = createSileroVad({
+      ...(deps.loadMicVad ? { loadMicVad: deps.loadMicVad as never } : {}),
+      listeners: {
+        onSpeechStart: () => {
+          if (disposed) return;
+          // Barge-in: the learner talking stops the agent's voice at once.
+          if (speakingNow) {
+            stop();
+            return;
+          }
+          setState("listening");
+        },
+        onSpeechEnd: () => {
+          if (disposed || speakingNow) return;
+          setState("listening");
+        },
+      },
+    });
+    return silero;
   }
 
   /** Opens a speech segment: the learner is talking. */
@@ -904,6 +941,10 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     }
     await openMic();
     if (disposed) return;
+    // stave-silero-vad: the model is imported lazily, only after the gesture.
+    void ensureSilero()
+      .start()
+      .catch(() => "fallback" as const);
     startRecognition();
     timer = setTimer(pump, VAD_HOP_MS);
     deps.orb.addEventListener?.("click", onOrbActivate as (event: never) => void);
@@ -923,6 +964,8 @@ export function createVoiceLoop(deps: VoiceLoopDeps): VoiceLoop {
     deps.orb.removeEventListener?.("keydown", onOrbKeyDown as (event: never) => void);
     doc?.removeEventListener?.("keydown", onKeyDown as (event: never) => void);
     stopRecognition();
+    silero?.dispose();
+    silero = null;
     transcribeAbort?.abort();
     transcribeAbort = null;
     if (capture) {
