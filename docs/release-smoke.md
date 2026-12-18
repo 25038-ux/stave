@@ -259,3 +259,37 @@ and `navigator.mediaDevices.getUserMedia` (rejects `NotAllowedError`) stubbed:
    status line + `speechSynthesis.speak` -> orb `speaking` -> back to `idle`) is
    covered by unit tests in `tests/` (voice-loop typed parity, speech/status
    agreement) and by the visual near-orb checks; no page errors (`pageerror` []).
+
+## Pass 111 — release smoke (marker: smoke-3)
+
+End-to-end learning flow verified against the built `dist/` in Chromium
+(`/control/gate2.mjs`, 1280×800 and 320×700, external requests blocked,
+reduced motion):
+
+1. Rest state: `#orb-stage` exposes a single labelled orb control
+   (`aria-label="Speak a command or equation"`), centred, `data-state="idle"`,
+   with the human state line `Your turn.` and no stray visible inputs or
+   buttons (`visibleInputCount=0` at rest, `toolsOpen=false`).
+2. Turn: a typed turn is submitted through `#voice-text` -> `setupVoice.submit()`
+   -> the `onQuestion` callback wired in `src/main.ts` -> `lesson.handle(text)`;
+   a spoken turn reaches the same callback through the recognition result
+   handler (`parsed.status === "unknown" && onQuestion`).
+3. Verified answer -> spoken + mirrored: `createTeachingLoop`'s `onSpeech`
+   writes the peer-mirrored line to `#status` (`status.textContent = spoken`)
+   for a voice turn, and `announceVisible` for a typed turn; the mirror line is
+   produced synchronously by `spokenLineSync` so it is never empty.
+4. Visual near orb: `showVisualFor(spoken)` plus `onVisual` render into
+   `#visual-stage`, whose box does not intersect the orb box.
+5. Clear: `orb?.active()` is `voiceLoop.state() !== "idle"`, so the orb returns
+   to `idle` and `#visual-stage` hides when the turn ends.
+
+Defect inspected this pass: the typed entry (`#voice-text`) lives inside the
+collapsed `#tools-disclosure`; `setupVoice` reveals it through
+`toolsDisclosure.revealFor(dest)` and `#voice-text` stays the single typed
+entry, so the gate's `visibleInputCount=0` rest contract holds. No behavioural
+change was required in `src/`; the flow above is asserted by the `voice-loop`,
+`smoke-pass83` and stage tests plus the Chromium gate run.
+
+Evidence: `npm test -- --reporter=dot` (290 files, 2413 tests green),
+`npm run build` (tsc -b + vite build green), `sh /control/gate.sh` exit 0
+(stage rows pass at 1280×800 and 320×700, pageerror [] and external []).
