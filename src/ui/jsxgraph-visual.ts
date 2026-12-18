@@ -83,18 +83,36 @@ export function graphAlternative(spec: QuadraticSpec): string {
   return parts.join(", ");
 }
 
-/** Mount a fallback visual element.
- *  Returns a cleanup function that removes the element.
+// real-jsxgraph-board: mountQuadratic mounts an accessible fallback div
+// synchronously and then upgrades it IN PLACE into a live JSXGraph board
+// (dynamic import("jsxgraph") + initBoard + functiongraph). Any failure of the
+// dynamic import or initBoard leaves the fallback untouched and never throws.
+export const REAL_JSXGRAPH_BOARD_MARKER = "real-jsxgraph-board";
+
+export type MountQuadraticOptions = {
+  /** Optional board loader (defaults to the dynamic import of jsxgraph). */
+  loadBoard?: () => Promise<any>;
+};
+
+const defaultLoadBoard = async (): Promise<any> => {
+  const mod: any = await import(/* @vite-ignore */ "jsxgraph");
+  return mod?.default ?? mod;
+};
+
+/** Mount a fallback visual element; asynchronously upgrade it to a real board.
+ *  Returns a (synchronous) cleanup function that tears down board + element.
  */
 export function mountQuadratic(
   root: any,
   coeffs: QuadraticCoeffs,
-  doc: Document
+  doc: Document,
+  options: MountQuadraticOptions = {}
 ): () => void {
+  let current: QuadraticCoeffs = { ...coeffs };
   // Create a container element with role="img" and appropriate ARIA label.
-  const container = doc.createElement("div");
+  let container: any = doc.createElement("div");
   container.setAttribute("role", "img");
-  const spec = quadraticSpec(coeffs);
+  const spec = quadraticSpec(current);
   container.setAttribute("aria-label", graphAlternative(spec));
   // Append to the provided root.
   if (typeof root.appendChild === "function") {
@@ -102,13 +120,113 @@ export function mountQuadratic(
   } else if (typeof root.replaceChildren === "function") {
     root.replaceChildren(container);
   }
-  // Return cleanup that clears the root.
+
+  let disposed = false;
+  let board: any = null;
+  let graph: any = null;
+  let keydown: ((event: any) => void) | null = null;
+
+  const canRenderBoard = (): boolean =>
+    !!doc &&
+    typeof (doc as any).createElementNS === "function" &&
+    !!(doc as any).defaultView;
+
+  const draw = (): void => {
+    if (!board) return;
+    const { a, b, c } = current;
+    const y = (x: number): number => a * x * x + b * x + c;
+    try {
+      if (graph && graph.board) {
+        // Update in place when the board supports it.
+        try { board.removeObject?.(graph); } catch { /* replaced below */ }
+      }
+      graph = board.create("functiongraph", [y], {
+        strokeColor: "#c9a8ff",
+        strokeWidth: 3,
+      });
+      const next = quadraticSpec(current);
+      const points: Array<[number, number]> = next.roots.slice(0, 2).map((r) => [r, 0]);
+      points.push([next.vertex.x, next.vertex.y]);
+      for (const [px, py] of points) {
+        board.create("point", [px, py], { fixed: true, size: 3, name: "" });
+      }
+      container.setAttribute("aria-label", graphAlternative(next));
+      container.dataset.alt = graphAlternative(next);
+      if (typeof container.setAttribute === "function") {
+        container.setAttribute("aria-label", graphAlternative(next));
+      }
+    } catch { /* keep whatever is on screen */ }
+  };
+
+  const upgrade = async (): Promise<void> => {
+    if (disposed || board || !canRenderBoard()) return;
+    try {
+      const load = options.loadBoard ?? defaultLoadBoard;
+      const JXG: any = await load();
+      if (disposed || board) return;
+      const impl = JXG?.JSXGraph ?? JXG?.default?.JSXGraph ?? JXG;
+      if (!impl || typeof impl.initBoard !== "function") return;
+      if (typeof container.replaceChildren === "function") container.replaceChildren();
+      else container.textContent = "";
+      const created = impl.initBoard(container, {
+        boundingbox: [-6, 8, 6, -8],
+        axis: true,
+        grid: false,
+        showCopyright: false,
+        showNavigation: false,
+        pan: { enabled: false },
+        zoom: { enabled: false },
+      });
+      if (!created) return;
+      board = created;
+      container.dataset.jsxgraphBoard = "true";
+      draw();
+      const onKey = (event: any): void => {
+        const key = event?.key;
+        if (key !== "ArrowUp" && key !== "ArrowDown") return;
+        const next = adjustQuadratic(current, key);
+        if (next === current || (next.c === current.c && next.a === current.a && next.b === current.b)) return;
+        current = next;
+        try { event?.preventDefault?.(); } catch { /* ignore */ }
+        container.dataset.alternative = graphAlternative(quadraticSpec(current));
+        container.setAttribute("aria-label", graphAlternative(quadraticSpec(current)));
+        draw();
+      };
+      keydown = onKey;
+      if (typeof container.addEventListener === "function") container.addEventListener("keydown", onKey);
+    } catch {
+      /* keep the accessible fallback div in place */
+    }
+  };
+
+  void upgrade();
+
+  // Return cleanup that tears down the board and clears the root.
   return () => {
+    disposed = true;
+    if (keydown && typeof container.removeEventListener === "function") {
+      try { container.removeEventListener("keydown", keydown); } catch { /* ignore */ }
+    }
+    keydown = null;
+    if (board) {
+      const b = board;
+      board = null;
+      graph = null;
+      try { b.freeBoard?.(); } catch { /* ignore */ }
+      try { (b as any).infobox?.hide?.(); } catch { /* ignore */ }
+      try { b.JXG?.JSXGraph?.freeBoard?.(b); } catch { /* ignore */ }
+      try { (container as any).__board = null; } catch { /* ignore */ }
+      try { delete container.dataset.jsxgraphBoard; } catch { /* ignore */ }
+    }
     if (typeof root.replaceChildren === "function") {
       root.replaceChildren();
     } else if (Array.isArray(root.children)) {
       root.children.length = 0;
     }
+    try {
+      if (typeof container.replaceChildren === "function") container.replaceChildren();
+      else container.children && (container.children.length = 0);
+    } catch { /* ignore */ }
   };
 }
 
