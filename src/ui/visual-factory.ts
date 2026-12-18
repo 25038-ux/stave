@@ -143,10 +143,17 @@ function createVisualDocument(doc: DocumentLike, kind: VisualKind, alternative: 
   figure.setAttribute?.("title", alternative);
   setStyle(figure, { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" });
   const canvas = doc.createElement("canvas"); canvas.width = 240; canvas.height = 140; canvas.setAttribute?.("aria-hidden", "true"); canvas.setAttribute?.("role", "img"); canvas.setAttribute?.("aria-label", alternative);
-  const svgFactory = doc.createElementNS;
+  // pass 147 (marker: visual-factory-illegal-invocation): `document.createElementNS`
+  // read off the document and called bare throws `TypeError: Illegal invocation`
+  // in a real Chromium DOM because the method runs with `this === undefined`.
+  // Bind the document as the receiver so both the real DOM and the lab's fake
+  // object-method document work. The fallback also tolerates a document with no
+  // createElementNS at all (paints into the canvas instead).
+  const svgFactory = typeof doc.createElementNS === "function" ? (namespace: string, tag: string) => doc.createElementNS!(namespace, tag) : null;
   if (svgFactory) {
     const svg = svgFactory(SVG_NS, "svg"); svg.setAttribute?.("viewBox", "0 0 240 140"); svg.setAttribute?.("role", "img"); svg.setAttribute?.("aria-label", alternative); svg.setAttribute?.("aria-hidden", "true");
-    const path = svgFactory(SVG_NS, "path"); path.setAttribute?.("d", (svgMarkup[kind].match(/d="([^"]+)"/) ?? [])[1] ?? "M25 70H215"); path.setAttribute?.("fill", "none"); path.setAttribute?.("stroke", "currentColor"); appendNode(svg, path); appendNode(figure, svg);
+    const markup = String(svgMarkup[kind] ?? "");
+    const path = svgFactory(SVG_NS, "path"); path.setAttribute?.("d", (markup.match(/d="([^"]+)"/) ?? [])[1] ?? "M25 70H215"); path.setAttribute?.("fill", "none"); path.setAttribute?.("stroke", "currentColor"); appendNode(svg, path); appendNode(figure, svg);
   } else { paint(canvas, kind); appendNode(figure, canvas); }
   const caption = doc.createElement("figcaption"); caption.className = "visual-label"; caption.textContent = label;
   appendNode(figure, caption);

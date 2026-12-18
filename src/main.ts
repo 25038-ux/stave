@@ -2324,12 +2324,22 @@ function bootStudentWindow(): void {
     // Pass 500: every visual carries a spoken alternative built from its own
     // data (marker: speech-format-wired) so the eye and the ear agree.
     const alternative = textAlternative(choice.kind, choice.data);
-    visualFactory.show(choice.kind, choice.data, {
-      ...(label ? { label } : {}),
-      ...(alternative ? { alternative } : {}),
-    });
-    showPlotFor(choice.kind, choice.data);
-    playManimClipFor(text);
+    // pass 147 (marker: visual-factory-illegal-invocation): a visual or render
+    // failure must never throw back into announceVisible()/speak(), where the
+    // tutor-panel catch would replace a delivered reply with the
+    // "I could not reach the tutor" fallback. Each renderer is isolated.
+    if (alternative) {
+      try {
+        visualFactory.show(choice.kind, choice.data, {
+          ...(label ? { label } : {}),
+          alternative,
+        });
+      } catch { /* the reply stands even when the figure cannot be drawn */ }
+    } else {
+      try { visualFactory.show(choice.kind, choice.data, label ? { label } : {}); } catch { /* see above */ }
+    }
+    try { showPlotFor(choice.kind, choice.data); } catch { /* the plot never breaks a reply */ }
+    try { playManimClipFor(text); } catch { /* the clip never breaks a reply */ }
   }
 
   // Pass 60 (marker: wire-manim-clips): play a cached Manim clip when the
@@ -4907,7 +4917,7 @@ function bootStudentWindow(): void {
       const spoken = plainText(speakMathSync(line.say));
       if (voiceTurn) {
         status.textContent = spoken;
-        showVisualFor(spoken);
+        try { showVisualFor(spoken); } catch { /* the spoken reply stands */ }
         return;
       }
       announceVisible(spoken);
@@ -4918,10 +4928,14 @@ function bootStudentWindow(): void {
       if (choice.kind === "none") return;
       const label = visualLabelFor(choice);
       const alternative = textAlternative(choice.kind, choice.data);
-      visualFactory.show(choice.kind, choice.data, {
-        ...(label ? { label } : {}),
-        ...(alternative ? { alternative } : {}),
-      });
+      // pass 147 (marker: visual-factory-illegal-invocation): isolate the
+      // visual render so a failure never escapes the teaching loop's onVisual.
+      try {
+        visualFactory.show(choice.kind, choice.data, {
+          ...(label ? { label } : {}),
+          ...(alternative ? { alternative } : {}),
+        });
+      } catch { /* the lesson stands even when the figure cannot be drawn */ }
     },
   });
   // Pass 508: Directive v9 gives the learner one small topic line, and it
