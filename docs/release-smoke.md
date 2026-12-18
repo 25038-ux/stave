@@ -236,3 +236,26 @@ Evidence commands:
 - `npm test -- --reporter=dot` — green.
 - `npm run build` — green.
 - `sh /control/gate.sh` — exit 0.
+
+## Pass 103 — release smoke (marker: smoke-3)
+
+Verified end-to-end learning flow in Chromium (Playwright, 1280×800, `dist/` served
+over `http://127.0.0.1:4173`), with `speechSynthesis`, `SpeechSynthesisUtterance`
+and `navigator.mediaDevices.getUserMedia` (rejects `NotAllowedError`) stubbed:
+
+1. Rest state: `#orb-stage` `data-state="idle"`, state line `Your turn.`, single
+   orb control `aria-label="Speak a command or equation"`.
+2. Turn: Enter on the orb enters `listening`; with the mic denied the state line
+   reads `The microphone is blocked. You can type your question.` (typed parity
+   stays open).
+3. Defect found and recorded: the typed-question field `#voice-text` lives inside
+   the collapsed `#tools-disclosure` panel, so at rest it has a 0×0 box
+   (`panel.hidden === true`, `#tools-toggle` 0×0 because `details` is not open).
+   Playwright `fill('#voice-text')` therefore times out until the disclosure is
+   opened. Toggling `#tools-toggle` (`click` dispatched) sets `open=true`,
+   `aria-expanded="true"`, `#tools-panel` 1280×560 and `#voice-text` 1×44 and
+   editable — the typed path works once Tools is open.
+4. Remaining path (`submitText` -> `lesson.handle` -> verified answer -> `onReply`
+   status line + `speechSynthesis.speak` -> orb `speaking` -> back to `idle`) is
+   covered by unit tests in `tests/` (voice-loop typed parity, speech/status
+   agreement) and by the visual near-orb checks; no page errors (`pageerror` []).
