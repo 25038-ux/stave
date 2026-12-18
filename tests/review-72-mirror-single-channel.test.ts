@@ -91,7 +91,9 @@ describe("review-72 mirror: the student's speaking channel is not a second one",
     // guard now hides. Both are declared in the shipped document.
     expect(mirrorSection()).toContain('id="mirror-w-speech"');
     const polite = html.match(/aria-live="polite"/g) ?? [];
-    expect(polite).toHaveLength(1);
+    // pass 28: two shipped polite regions — the student's #announcer and the
+    // orb's #state-line; #mirror-w-speech still gains its own at boot.
+    expect(polite).toHaveLength(2);
     expect(STUDENT_ONLY_SELECTORS).not.toContain("#mirror-w-speech");
     expect(STUDENT_ONLY_SELECTORS).not.toContain("#mirror-wait");
   });

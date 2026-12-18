@@ -93,7 +93,7 @@
             <div class="compose">
             <!-- orb-stage: chrome-less crystal (div[role=button]) floating directly on #space-field; no disc, no backing -->
             <div class="orb-ensemble">
-              <div id="orb-stage" role="group" aria-label="Speak a command or equation" data-state="idle">
+              <div id="orb-stage" role="group" aria-label="Speak a command or equation" aria-describedby="state-line" data-state="idle">
                 <canvas id="orb" width="240" height="240" aria-hidden="true"></canvas>
               </div>
               <div id="visual-stage" class="visual-stage" aria-hidden="true">
@@ -108,7 +108,7 @@
               </div>
             </div>
             <p id="topic-line" class="topic-line" aria-live="off"></p>
-            <p id="state-line" class="state-line" role="status" aria-live="off">Your turn.</p>
+            <p id="state-line" class="state-line" role="status" aria-live="polite">Your turn.</p>
             <div class="panel-head">
               <h2 id="equation-heading">Equation</h2>
               <p class="eyebrow" id="equation-status">Quadratic demo</p>

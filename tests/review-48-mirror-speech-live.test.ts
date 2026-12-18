@@ -73,7 +73,9 @@ describe("review-48 mirror speech is an announced, churn-free live region", () =
     const live = [...html.matchAll(/aria-live="([^"]+)"/g)]
       .map((m) => m[1])
       .filter((value) => value !== "off");
-    expect(live).toEqual(["polite"]);
+    // pass 28: #state-line (app state) joins #announcer as a polite region;
+    // both are listed here so a third, accidental one still fails.
+    expect(live).toEqual(["polite", "polite"]);
     expect(elementTag("mirror-w-speech")).not.toContain("aria-live");
     // ...and the mirror promotes its received line at boot, where the student
     // #announcer is inside the hidden, inert app.

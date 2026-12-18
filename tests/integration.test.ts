@@ -174,7 +174,9 @@ describe("integration: accessible warnings", () => {
     expect(mainText).toContain('"validation-speak"');
     expect(mainText).toContain("validationSummary(");
     const live = Array.from(htmlText.matchAll(/aria-live="([^"]*)"/g), (match) => match[1]);
-    expect(live.filter((value) => value !== "off")).toEqual(["polite"]);
+    // pass 28 (state-line-live-region): #state-line is a second, deliberately
+    // polite region carrying app state, so the warnings control stays on-demand.
+    expect(live.filter((value) => value !== "off")).toEqual(["polite", "polite"]);
   });
 });
 

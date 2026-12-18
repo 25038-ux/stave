@@ -61,7 +61,10 @@ describe("C surface: palette and assets", () => {
 describe("C surface: one speaking channel", () => {
   it("marks exactly one live region as speaking", () => {
     const live = attrs(html, "aria-live").filter((value) => value !== "off");
-    expect(live).toEqual(["polite"]);
+    // pass 28: the orb's state rail (#state-line) is a deliberate second polite
+    // region; the speech channel itself stays #announcer.
+    expect(live).toEqual(["polite", "polite"]);
+    expect(html).toMatch(/id="state-line"[^>]*aria-live="polite"/);
     expect(present).toContain('this.options.status.setAttribute("aria-live", "off")');
   });
 

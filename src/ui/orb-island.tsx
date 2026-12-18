@@ -92,6 +92,10 @@ export function orbIsland(props: OrbIslandProps = {}) {
         role="button"
         tabIndex={0}
         aria-label="Talk to STAVE"
+        // pass 28 (marker: state-line-live-region): the state line is a polite
+        // live region and the focusable control points at it, so a screen
+        // reader hears the app state without hunting for it.
+        aria-describedby="state-line"
         data-state={mapped.state}
         onStart={onActivate}
         onStop={onActivate}
