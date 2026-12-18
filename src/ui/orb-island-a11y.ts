@@ -12,7 +12,7 @@
  * `#orb-stage` is a `role="group"` wrapper (review 560 nested-interactive), so
  * neither attribute is exposed as a pressed state, and the node that actually
  * takes focus and is read by the accessibility tree is the island's own
- * `<button data-orb-ui-slot="control">`. Result: the visible state line said
+ * `<button data-orb-ui-slot="root" data-orb-a11y-owner=...>`. Result: the visible state line said
  * "Listening" while the announced control still said "Speak a command or
  * equation", pressed=false — speech and text disagreed.
  *
@@ -27,8 +27,11 @@
 /** Marks the element that legitimately owns the orb's accessible state. */
 export const ORB_A11Y_OWNER_SLOT = "data-orb-a11y-owner";
 
-/** The one focusable control inside the orb island. */
-export const ORB_ISLAND_CONTROL_SELECTOR = "[data-orb-ui-slot=\"control\"]";
+/** The one focusable control inside the orb island: orb-island marks the
+ *  orb-ui root <button> with ORB_A11Y_OWNER_SLOT, so the selector matches by
+ *  that marker (orb-ui@0.10.2 renders slots root/content/glow/surface, not
+ *  a "control" slot). */
+export const ORB_ISLAND_CONTROL_SELECTOR = "[data-orb-a11y-owner]";
 
 /** Only a real `aria-pressed` value and a non-empty label are structure-bound. */
 export function orbA11yPayload(input: { pressed: string | null; label: string | null }): Record<string, string> {

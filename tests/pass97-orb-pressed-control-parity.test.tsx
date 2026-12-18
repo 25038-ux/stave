@@ -36,14 +36,15 @@ async function source(path: string): Promise<string> {
 describe("pass 97 — the orb control, not the wrapper, carries the a11y state", () => {
   test("the island's rendered button is the single declared control", async () => {
     const island = await source("../src/ui/orb-island.tsx");
-    // The island <Orb> must keep supplying the one focusable control...
-    expect(island).toContain("data-orb-ui-slot=\"control\"");
+    // The island <Orb> must keep supplying the one focusable control, marked
+    // with the owner attribute the relay selector matches...
+    expect(island).toMatch(/\[ORB_A11Y_OWNER_SLOT\]:\s*ORB_ISLAND_CONTROL_SELECTOR/);
     // ...and the host must be told it is the a11y owner, so #orb-stage drops
     // its duplicate aria-pressed (a <div role=group> with aria-pressed is not
     // exposed as a pressed state by any screen reader).
     expect(island).toContain("[ORB_A11Y_OWNER_SLOT]");
     expect(ORB_A11Y_OWNER_SLOT).toBe("data-orb-a11y-owner");
-    expect(ORB_ISLAND_CONTROL_SELECTOR).toContain("data-orb-ui-slot=\"control\"");
+    expect(ORB_ISLAND_CONTROL_SELECTOR).toBe("[data-orb-a11y-owner]");
   });
 
   test("main.ts hands the loop's pressed state and live label to the focusable control", async () => {
