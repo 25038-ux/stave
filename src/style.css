@@ -5146,3 +5146,10 @@ html[data-contrast="high"] #orb-stage[data-state="idle"] .orb-ui__content{filter
 @media (prefers-reduced-motion:reduce){
   #orb-stage[data-state="idle"] .orb-ui__content{transition:none}
 }
+
+/* Pass 43 (marker: wire-jsxgraph-plot): the interactive board sits inside the
+   visual layer under the orb/state line, never covering them. */
+.jsxgraph-host{position:relative;max-width:min(22rem,calc(100vw - 2rem));height:220px;z-index:0;pointer-events:auto;grid-column:1 / -1;box-sizing:border-box}
+.jsxgraph-host[hidden]{display:none}
+.jsxgraph-host:focus-visible{outline:3px solid Highlight}
+@media (forced-colors:active){.jsxgraph-host{border:1px solid CanvasText}}

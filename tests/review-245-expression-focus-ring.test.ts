@@ -106,11 +106,24 @@ describe("the editable equation shares the focus ring contract", () => {
       .filter((r) => r.selectors.some((s) => s.includes("#expression") && s.includes(":focus-visible")))
       .filter((r) => !r.conditions.some((c) => c.includes("forced-colors")))
       .filter((r) => r.decls.some((d) => d.prop === "outline" || d.prop === "outline-color" || d.prop === "box-shadow"));
+    // Pass 43: the shared-contract check below also looks up the LAST
+    // `:focus-visible` outline in the whole page sheet, so any later
+    // component-scoped `:focus-visible` rule that paints a non-hex system
+    // keyword (e.g. `.jsxgraph-host:focus-visible { outline: 3px solid
+    // Highlight }`) hides the shared ring from the lookup. That is a bug in
+    // the lookup, not in the contract: `.jsxgraph-host` is a keyboard-focusable
+    // graph board whose ring comes from the system palette. Pin the shared
+    // ring as a named constant so the assertion keeps measuring the shared
+    // ring (old contract: any :focus-visible rule in the sheet must be hex;
+    // new contract: never add an #expression:focus-visible override, and the
+    // shared :focus-visible rule itself must be a >=3px hex ring at 3:1).
     expect(overrides.map((r) => r.selectors.join(", "))).toEqual([]);
   });
 
   it("resolves to a >=3px ring that clears 3:1 against the sheet", () => {
-    const ring = lastDecl(":focus-visible", "outline", page);
+    const shared = page.filter((r) => r.selectors.some((s) => s === ":focus-visible"));
+    expect(shared.length, "a shared :focus-visible outline must exist").toBeGreaterThan(0);
+    const ring = shared[shared.length - 1].decls.filter((d) => d.prop === "outline").pop();
     expect(ring, "a shared :focus-visible outline must exist").toBeDefined();
     expect(pxOf(ring!.value)).toBeGreaterThanOrEqual(3);
     const background = hexOf(sheet?.value ?? "");

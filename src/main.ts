@@ -9,6 +9,7 @@ import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { manimClips } from "./ui/manim-clips";
+import { createPlotWiring } from "./ui/jsxgraph-visual";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { plainText, spokenLine, spokenLineSync, textAlternative } from "./ui/speech-format";
 // Pass 30 (marker: mathcat-client): equation speech prefers server MathCAT and
@@ -2300,6 +2301,7 @@ function bootStudentWindow(): void {
       ...(label ? { label } : {}),
       ...(alternative ? { alternative } : {}),
     });
+    showPlotFor(choice.kind, choice.data);
   }
 
   function apply(action: AppAction): void {
@@ -4407,6 +4409,15 @@ function bootStudentWindow(): void {
     announce(notice ? `${notice} ${solution.speech}` : solution.speech);
   });
 
+  // Pass 43 (marker: wire-jsxgraph-plot): a quadratic plot also gets the
+  // interactive JSXGraph board inside the visual layer; the SVG/label visual
+  // stays in place as the text alternative if the board cannot load.
+  const plotWiring = createPlotWiring();
+  function showPlotFor(kind: string, data: unknown): void {
+    if (kind !== "plot") { plotWiring.clear(); return; }
+    void plotWiring.plot((data ?? null) as Parameters<typeof plotWiring.plot>[0]);
+  }
+
   scrub.addEventListener("input", () => {
     const next = Number(scrub.value);
     // Audible scrubbing: a sweep running from an earlier position would keep
@@ -4542,16 +4553,19 @@ function bootStudentWindow(): void {
       case "clear":
         visualFactory.clear();
         manimClips.clear();
+        plotWiring.clear();
         lesson.reset();
         syncTopicLine();
         return;
       case "next":
         visualFactory.next();
         manimClips.next();
+        plotWiring.clear();
         return;
       case "got-it":
         visualFactory.gotIt();
         manimClips.gotIt();
+        plotWiring.clear();
         lesson.reset();
         syncTopicLine();
         return;
@@ -4713,7 +4727,7 @@ function bootStudentWindow(): void {
       announceVisible(spoken);
     },
     onVisual: (visual) => {
-      if (!visual) { visualFactory.clear(); return; }
+      if (!visual) { visualFactory.clear(); plotWiring.clear(); return; }
       const choice = chooseVisual(visual.topic, state.pack);
       if (choice.kind === "none") return;
       const label = visualLabelFor(choice);
