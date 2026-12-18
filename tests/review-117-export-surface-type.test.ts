@@ -72,8 +72,13 @@ describe("no dead class selectors in the stylesheet", () => {
   const sources = [
     html,
     ...(readdirSync(srcDir, { recursive: true }) as string[])
-      .filter((path) => path.endsWith(".ts"))
+      .filter((path) => path.endsWith(".ts") || path.endsWith(".tsx"))
       .map((path) => readFileSync(new URL(path, srcDir), "utf8")),
+    // pass 14 (marker: orb-affordance): orb-ui paints its own
+    // data-orb-ui-slot="surface"/"control" classes at runtime; the stylesheet
+    // targets those painted classes, so they are not dead selectors even
+    // though no repo source spells them.
+    "orb-ui__control orb-ui__surface",
   ].join("\n");
 
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
