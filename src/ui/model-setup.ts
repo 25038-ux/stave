@@ -78,6 +78,74 @@ export async function serverSpeak(
   };
 }
 
+/**
+ * Pass 30 (marker: mathcat-client): same-origin MathML -> speech/braille.
+ *
+ * The browser never talks to MathCAT directly; it posts the MathML to the
+ * `/v1/mathcat` proxy in `server.py`, which forwards to the local MathCAT
+ * service and answers `{ text, output, provider }`. The call is abortable and
+ * self-timing so a hung upstream can never stall the orb.
+ */
+export type MathcatOptions = {
+  language?: string;
+  output?: "text" | "braille";
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+export type MathcatSpeech = { text: string; output: string; provider: string };
+
+const MATHCAT_PATH = "/v1/mathcat";
+const MATHCAT_TIMEOUT_MS = 4000;
+
+/** True when the input looks like MathML rather than plain notation. */
+export function isMathML(input: unknown): boolean {
+  if (typeof input !== "string") return false;
+  const trimmed = input.trim();
+  if (!/^<math[\s>]/i.test(trimmed)) return false;
+  if (!/<\/math>\s*$/i.test(trimmed)) return false;
+  // An empty <math></math> carries no notation to read.
+  return /<(mi|mn|mo|mfrac|msup|msub|msqrt|mroot|mtext|mtable|mrow)[\s>/]/i.test(trimmed);
+}
+
+export async function mathcatSpeak(mathml: string, opts: MathcatOptions = {}): Promise<MathcatSpeech> {
+  const trimmed = typeof mathml === "string" ? mathml.trim() : "";
+  if (!isMathML(trimmed)) throw new Error("mathcat: input is not MathML");
+
+  const payload: Record<string, unknown> = { mathml: trimmed };
+  if (opts.language) payload.language = opts.language;
+  if (opts.output) payload.output = opts.output;
+
+  const controller = new AbortController();
+  const timeoutMs = Number.isFinite(opts.timeoutMs) && (opts.timeoutMs ?? 0) > 0 ? opts.timeoutMs! : MATHCAT_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  opts.signal?.addEventListener("abort", onAbort);
+  if (opts.signal?.aborted) controller.abort();
+
+  try {
+    const response = await fetch(MATHCAT_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`mathcat: unavailable (${response.status})`);
+    const body = (await response.json()) as { text?: unknown; output?: unknown; provider?: unknown };
+    const text = typeof body?.text === "string" ? body.text.trim() : "";
+    if (!text) throw new Error("mathcat: empty speech");
+    return {
+      text,
+      output: typeof body?.output === "string" ? body.output : (opts.output ?? "text"),
+      provider: typeof body?.provider === "string" && body.provider ? body.provider : "mathcat",
+    };
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener("abort", onAbort);
+  }
+}
+
 /** Sends a WAV clip to the same-origin Whisper transcription proxy. */
 export async function serverTranscribe(
   wav: Blob,

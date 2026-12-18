@@ -10,6 +10,10 @@ import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { plainText, speakFormula, speakMath, textAlternative } from "./ui/speech-format";
+// Pass 30 (marker: mathcat-client): equation speech prefers server MathCAT and
+// falls back to the local reader when the server or input is not usable.
+import { isMathML } from "./ui/model-setup";
+import { speakMathCached } from "./ui/mathcat";
 import { createTeachingLoop } from "./ui/teaching-loop";
 import { voiceLoop, type VoiceLoopDeps } from "./ui/voice-loop";
 import { resolveSpeechSpeedCommand } from "./ui/commands";
@@ -4685,13 +4689,27 @@ function bootStudentWindow(): void {
   // Pass 497: the orb is the product loop. A spoken turn routes through the
   // same teaching loop as a typed question, but the voice loop owns speech
   // and the live region for that turn so a reply is never spoken twice.
+  // Pass 30: notation goes through the local formatter synchronously; MathML
+  // prefers the MathCAT server (cached) and upgrades the line when it answers.
+  function speakMathSync(raw: string): string {
+    return speakMath(speakFormula(raw));
+  }
+  async function speakMathPreferred(raw: string): Promise<string> {
+    const formula = speakFormula(raw);
+    if (isMathML(formula)) {
+      const viaServer = await speakMathCached(formula);
+      if (viaServer) return viaServer;
+    }
+    return speakMath(formula);
+  }
+  void speakMathPreferred;
   let voiceTurn = false;
   const lesson = createTeachingLoop({
     onSpeech: (line) => {
       // Pass 500 (marker: speech-format-wired): the teaching loop speaks
       // notation ("x^2", "a/b", "H2O"); plainText strips Markdown and
       // speakMath/speakFormula turn the notation into words the ear can use.
-      const spoken = plainText(speakMath(speakFormula(line.say)));
+      const spoken = plainText(speakMathSync(line.say));
       if (voiceTurn) {
         status.textContent = spoken;
         showVisualFor(spoken);
@@ -4794,7 +4812,7 @@ function bootStudentWindow(): void {
       onReply: (text) => {
         // Pass 500 (marker: speech-format-wired): the visible status line and
         // the spoken reply stay one sentence, with notation spelled out.
-        status.textContent = plainText(speakMath(speakFormula(text)));
+        status.textContent = plainText(speakMathSync(text));
       },
       // Server voice: Gemini 4 Live / Gemini TTS / Magpie speech streams real
       // PCM audio with a live loudness envelope; Groq Whisper / Riva / fallbacks

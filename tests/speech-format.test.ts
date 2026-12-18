@@ -276,7 +276,13 @@ describe("speech-format: wired into the app shell", () => {
   });
 
   it("speaks notation through speakMath and speakFormula before writing text", () => {
-    expect(main).toContain("plainText(speakMath(speakFormula(");
+    // Pass 30 (marker: mathcat-client): the two speech paths go through the
+    // local-notation helper `speakMathSync`, which itself keeps the
+    // `speakMath(speakFormula(...))` order so notation is always spelled out
+    // before any text is written.
+    expect(main).toContain("speakMathSync(");
+    expect(main).toContain("speakMath(speakFormula(raw))");
+    expect(main).toContain("plainText(speakMathSync(");
   });
 });
 
