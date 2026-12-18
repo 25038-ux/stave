@@ -37,7 +37,7 @@ describe("pass 58: keyboard focus is visible on the orb", () => {
   it("orb-island's focusable element is orb-ui's root, not a .orb-ui__control button", () => {
     const html = renderToStaticMarkup(orbIsland({ state: "idle", level: 0 }));
     // the element that receives Tab focus
-    expect(html).toMatch(/<div[^>]*role="button"[^>]*aria-label="Your turn. Tap to begin."/);
+    expect(html).toMatch(/<div[^>]*role="button"[^>]*aria-label="Speak a command or equation"/);
     expect(html).toMatch(/class="orb-ui__root[^"]*"/);
     expect(html).toContain('data-orb-ui-slot="root"');
     // orb-ui renders no <button> in the controlled "circle" theme, so the

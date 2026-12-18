@@ -70,7 +70,7 @@ describe("review 560: #orb-stage no longer nests an interactive control", () => 
     const island = renderToStaticMarkup(orbIsland({ state: "listening", level: 0.4 }));
     expect(island.match(/role="button"/g)?.length).toBe(1);
     expect(island.match(/tabindex="0"/g)?.length).toBe(1);
-    expect(island).toContain('aria-label="Your turn. Tap to begin."');
+    expect(island).toContain('aria-label="Speak a command or equation"');
   });
 
   it("declares the demotion in source so the contract cannot silently regress", () => {

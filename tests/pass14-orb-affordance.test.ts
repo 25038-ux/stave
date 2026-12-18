@@ -1,7 +1,7 @@
 // PASS 14 (testlab: design-orb-affordance)
 // Measured: the orb-ui control inside #orb-stage rendered as
 //   <button class="orb-ui__root orb-ui--circle orb-ui__control" role="button"
-//           tabindex="0" aria-label="Your turn. Tap to begin."> with painted child
+//           tabindex="0" aria-label="Speak a command or equation"> with painted child
 //   span[data-orb-ui-slot="surface"] (121x121)
 // and there was NO focus ring, hover or active affordance anywhere: grep of
 // src/*.css for .orb-ui__control / .orb-ui__surface / focus-visible returned
@@ -59,11 +59,11 @@ describe("pass 14: orb affordance (focus ring + hover/active halo, unclipped)", 
     expect(ruleBodies(".orb-island").join(" ")).toMatch(/overflow:\s*visible/);
   });
 
-  it("keeps orb-island's single control: role=button, tabIndex=0, aria-label Your turn. Tap to begin.", () => {
+  it("keeps orb-island's single control: role=button, tabIndex=0, aria-label Speak a command or equation", () => {
     const html = renderToStaticMarkup(orbIsland({ state: "idle", level: 0 }));
     expect(html).toContain('role="button"');
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain('aria-label="Your turn. Tap to begin."');
+    expect(html).toContain('aria-label="Speak a command or equation"');
     expect(html.match(/role="button"/g)?.length).toBe(1);
   });
 });

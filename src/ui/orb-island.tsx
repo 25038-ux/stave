@@ -28,7 +28,13 @@ export const ORB_ISLAND_MARKER = "orb-island";
  *  find it. Do not move role=button onto #orb-stage: the stage is the group
  *  landmark and nesting two buttons fails review-560. */
 export const ORB_INTERACTIVE_ROLE = "button";
-export const ORB_INTERACTIVE_LABEL = "Your turn. Tap to begin.";
+// PASS 89 (marker: a11y-audit-1): the audit's aria snapshot read
+//   button "Your turn. Tap to begin." next to `status: Your turn.`
+// The name repeated the state the polite live region already announces, and it
+// changed with the loop state -- a moveable accessible name. The name is now
+// the invariant affordance ("what activating this does"); the state lives in
+// #state-line only, which stays linked through aria-describedby.
+export const ORB_INTERACTIVE_LABEL = "Speak a command or equation";
 
 /** PASS 65 (marker: orb-tap-target): the same control is floored at a 44x44
  *  CSS px tap target by src/style.css (`.orb-ui__root{min-width:44px;

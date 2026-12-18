@@ -189,10 +189,10 @@ Flow probe result (cold `index.html`, no SpeechRecognition available):
 
 | step | observed |
 | --- | --- |
-| orb focus | `BUTTON` — the stage exposes one focusable control (role=button, aria-label "Your turn. Tap to begin.") |
+| orb focus | `BUTTON` — the stage exposes one focusable control (role=button, aria-label "Speak a command or equation") |
 | Enter on orb | `#orb-stage[data-state]` -> `listening` |
 | state line | "The microphone is blocked. You can type your question." — the typed-turn fallback is announced, not silent |
-| spoken echo | `speechSynthesis.speak` receives the same state text ("Your turn. Tap to begin., button") — speech and text agree |
+| spoken echo | `speechSynthesis.speak` receives the same state text ("Speak a command or equation, button") — speech and text agree |
 | page errors | none |
 
 Conclusion: activating the orb enters listening and announces the typed

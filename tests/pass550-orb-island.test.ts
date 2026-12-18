@@ -51,7 +51,7 @@ describe("pass 550: orb-island mounts the official orb-ui orb", () => {
     // one interactive control: the orb-ui root carries role=button/tabIndex=0
     expect(html).toContain('role="button"');
     expect(html).toContain('tabindex="0"');
-    expect(html).toContain('aria-label="Your turn. Tap to begin."');
+    expect(html).toContain('aria-label="Speak a command or equation"');
     // and it is the only control in the island
     expect(html.match(/role="button"/g)?.length).toBe(1);
     // 220px default, never below the 120px root-contract floor
@@ -65,6 +65,6 @@ describe("pass 550: orb-island mounts the official orb-ui orb", () => {
   it("an unknown state still renders the resting orb", () => {
     const html = renderToStaticMarkup(orbIsland({ state: "connecting", level: undefined }));
     expect(html).toContain('data-state="idle"');
-    expect(html).toContain('aria-label="Your turn. Tap to begin."');
+    expect(html).toContain('aria-label="Speak a command or equation"');
   });
 });

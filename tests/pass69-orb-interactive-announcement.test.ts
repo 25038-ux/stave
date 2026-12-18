@@ -37,7 +37,7 @@ describe("pass69: the orb is announced as an interactive control in every state"
   it("the interactive root carries an explicit name and a per-state announcement", () => {
     const idle = renderToStaticMarkup(orbIsland({ state: "idle", level: 0 }));
     const busy = renderToStaticMarkup(orbIsland({ state: "listening", level: 0.5 }));
-    expect(idle).toMatch(/aria-label="Your turn. Tap to begin."/);
+    expect(idle).toMatch(/aria-label="Speak a command or equation"/);
     // an in-flight turn must not rename the button to something empty
     expect(busy).toMatch(/aria-label="[^"]{3,}"/);
   });

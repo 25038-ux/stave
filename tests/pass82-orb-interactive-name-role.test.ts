@@ -29,9 +29,14 @@ describe("pass 82: the orb is announced as a named, activateable control", () =>
   it("names the turn affordance, not a bare glyph", () => {
     // The accessible name must tell a screen-reader learner what activating
     // the orb does (take a turn); "Talk to STAVE" alone reads as a logo.
+    // PASS 89 (marker: a11y-audit-1) changed the contract: the name no longer
+    // repeats the resting state ("Your turn.") that #state-line already
+    // announces as a polite live region -- it states the affordance only, so
+    // the name never changes with the loop state.
     expect(ORB_INTERACTIVE_ROLE).toBe("button");
-    expect(ORB_INTERACTIVE_LABEL).toMatch(/\byour turn\b/i);
-    expect(ORB_INTERACTIVE_LABEL).toMatch(/tap|press|activate|begin/i);
+    expect(ORB_INTERACTIVE_LABEL).toMatch(/speak|talk|ask|say/i);
+    expect(ORB_INTERACTIVE_LABEL).toMatch(/command|equation|question/i);
+    expect(ORB_INTERACTIVE_LABEL).not.toMatch(/\byour turn\b/i);
   });
 
   for (const state of STATES) {

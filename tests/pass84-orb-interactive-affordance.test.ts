@@ -2,7 +2,7 @@
 // Test lab finding: "The central orb is the only actionable element but shows
 // no hover/focus ring, cursor pointer, or ARIA role". Reproduced against the
 // live build at mobile-390x844 (probe tools/probe-pass84.mjs):
-//   - role="button", aria-label="Your turn. Tap to begin.", tabindex="0"
+//   - role="button", aria-label="Speak a command or equation", tabindex="0"
 //   - computed cursor: pointer on #orb-stage / .orb-ui__control / .orb-ui__root
 //   - :focus-visible -> outline: 3px solid rgb(196,169,255), outline-offset 8px
 //   - :hover -> .orb-ui__content brightness 1.08 -> 1.28 (beats the idle
@@ -31,7 +31,7 @@ describe("pass84: the orb advertises itself as interactive", () => {
   it("the orb is a named, keyboard-reachable control, not a bare blob", () => {
     // The island declares the button role and the spoken name exactly once.
     expect(islandSrc).toContain('export const ORB_INTERACTIVE_ROLE = "button"');
-    expect(islandSrc).toContain('export const ORB_INTERACTIVE_LABEL = "Your turn. Tap to begin."');
+    expect(islandSrc).toContain('export const ORB_INTERACTIVE_LABEL = "Speak a command or equation"');
     expect(islandSrc).toMatch(/tabIndex=\{0\}|tabindex/);
     expect(css).toContain("#orb-stage{");
   });

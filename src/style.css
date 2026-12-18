@@ -4974,7 +4974,7 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
    a 3px solid #c4a9ff ring at 8px offset on .orb-ui__root:focus-visible (no
    ancestor clips it, see orb-affordance below); :active darkens for
    switch/AT confirmation. Live probe at 390x844: role=button,
-   aria-label="Your turn. Tap to begin.", tabindex=0, cursor:pointer. */
+   aria-label="Speak a command or equation", tabindex=0, cursor:pointer. */
 /* orb-affordance: no ancestor of the orb may clip the focus ring. */
 #orb-stage{overflow:visible}
 .orb-island{overflow:visible}
