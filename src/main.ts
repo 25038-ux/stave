@@ -1292,6 +1292,10 @@ function bootStudentWindow(): void {
     zoomOutEl: el<HTMLButtonElement>("molecule-zoom-out"),
     resetEl: el<HTMLButtonElement>("molecule-reset"),
     onAnnounce: (text) => announceVisible(text),
+    // Pass 351 wire-three-molecule: the 3D molecule is lazily imported only
+    // when a species with a formula is actually shown, so the Three chunk
+    // never blocks first paint and a missing WebGL falls back to text.
+    loadThree: () => import("./ui/three-visual") as never,
   });
   const CHEM_BALANCE_HELP =
     "Finds the smallest whole-number coefficients when the reaction has exactly one balance.";

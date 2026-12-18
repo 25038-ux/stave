@@ -318,6 +318,38 @@ const ATOM_FILL: Readonly<Record<string, string>> = { H: "#f4f1e8", O: "#e0483a"
 const ATOM_TEXT: Readonly<Record<string, string>> = { H: "#26212e", O: "#ffffff" };
 
 /**
+ * Pass 351 `wire-three-molecule`: the Three.js 3D molecule visual
+ * (./three-visual) is mounted lazily inside #molecule-stage next to the 2D
+ * canvas. When WebGL is unavailable (or the module throws) the existing
+ * canvas plus the visible text alternative from threeAlternative() stay in
+ * place, so speech and text always agree.
+ */
+export type ThreeVisualLike = {
+  marker: string;
+  show(formula: string): void;
+  gotIt(): void;
+  active(): boolean;
+  dispose?: () => void;
+};
+
+export type ThreeVisualModuleLike = {
+  // The real ./three-visual module accepts a narrower Host surface, so the
+  // loader contract stays structural: any opts object the module tolerates
+  // is assignable here without a cast at the main.ts call site.
+  createThreeVisual(opts: {
+    doc: Document;
+    root: any;
+    webgl: boolean;
+    reducedMotion: boolean;
+  }): ThreeVisualLike;
+  threeMolecule(formula: string): unknown;
+  threeAlternative(mol: never): string;
+  applyThreeKey(view: any, key: string): any;
+};
+
+const THREE_ALT_ID = "three-molecule-alt";
+
+/**
  * Binds a model to the #molecule-stage elements. Rendering is on demand:
  * drag, wheel, keys and buttons redraw once per change; there is no loop to
  * pause, and an IntersectionObserver only defers a draw while off-screen.
@@ -333,6 +365,8 @@ export function createMoleculeViewer(opts: {
   zoomOutEl: HTMLButtonElement;
   resetEl: HTMLButtonElement;
   onAnnounce(text: string): void;
+  /** Pass 351 wire-three-molecule: lazy loader for the Three.js visual. */
+  loadThree?: () => Promise<ThreeVisualModuleLike>;
 }): MoleculeViewer {
   const { canvas, labelEl, shapeEl, statusEl, speciesEl } = opts;
   let list: MoleculeSpeciesRef[] = [];
@@ -344,6 +378,14 @@ export function createMoleculeViewer(opts: {
   const pointers = new Map<number, PointerGesture>();
   let pinchDistance = 0;
   let wheelZoomTimer: ReturnType<typeof setTimeout> | null = null;
+  // Pass 351 wire-three-molecule: lazy Three.js visual state.
+  let threeMod: ThreeVisualModuleLike | null = null;
+  let threeVisual: ThreeVisualLike | null = null;
+  let threeHost: HTMLElement | null = null;
+  let threeAlt: HTMLElement | null = null;
+  let threeView = { yawDeg: 0, pitchDeg: 0, zoom: 1 };
+  let threeLoading = false;
+  let threeDisposed = false;
 
   function currentRef(): MoleculeSpeciesRef | null {
     return list.find((entry) => entry.nodeId === selectedNode) ?? null;
@@ -484,6 +526,169 @@ export function createMoleculeViewer(opts: {
     syncLabels();
   }
 
+  // Pass 351 wire-three-molecule -------------------------------------------------
+  function threeDoc(): Document | null {
+    const direct = typeof document !== "undefined" ? document : null;
+    const owner = (opts.stage as { ownerDocument?: Document } | null)?.ownerDocument ?? null;
+    return (owner ?? direct) as Document | null;
+  }
+
+  function ensureThreeHost(doc: Document): HTMLElement | null {
+    if (threeHost) return threeHost;
+    const make = (doc as { createElement?: (tag: string) => HTMLElement }).createElement;
+    if (typeof make !== "function") return null;
+    const host = make.call(doc, "div");
+    host.id = "three-molecule-host";
+    host.className = "three-molecule-host";
+    host.setAttribute("data-three-visual", "wire-three-molecule");
+    host.setAttribute("tabindex", "0");
+    host.setAttribute("role", "img");
+    if (typeof host.addEventListener === "function") {
+      host.addEventListener("keydown", onThreeKey as never);
+    }
+    opts.stage.appendChild(host);
+    threeHost = host;
+    return host;
+  }
+
+  function showThreeAlt(doc: Document, text: string): void {
+    if (!threeAlt) {
+      const make = (doc as { createElement?: (tag: string) => HTMLElement }).createElement;
+      if (typeof make !== "function") return;
+      const el = make.call(doc, "p");
+      el.id = THREE_ALT_ID;
+      el.className = "three-molecule-alt";
+      el.hidden = true;
+      // Pass 351 wire-three-molecule: some test doubles / constrained hosts
+      // expose only the bare stage surface, so attach defensively and prefer
+      // the host container when it can take the text node.
+      const attach = (node: unknown): void => {
+        const parent = (threeHost && typeof threeHost.appendChild === "function"
+          ? threeHost
+          : opts.stage) as { appendChild?: (child: never) => void; append?: (child: never) => void } | null;
+        if (!parent) return;
+        if (typeof parent.appendChild === "function") parent.appendChild(node as never);
+        else if (typeof parent.append === "function") parent.append(node as never);
+      };
+      attach(el);
+      threeAlt = el;
+    }
+    threeAlt.hidden = false;
+    threeAlt.textContent = text;
+    threeHost?.setAttribute("aria-describedby", THREE_ALT_ID);
+    threeHost?.setAttribute("aria-label", text);
+  }
+
+  function onThreeKey(event: KeyboardEvent): void {
+    if (!threeMod || !threeHost) return;
+    const key = event.key;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-", "r", "R"].includes(key)) return;
+    threeView = threeMod.applyThreeKey(threeView, key);
+    threeHost.dataset.yawDeg = String(threeView.yawDeg);
+    threeHost.dataset.pitchDeg = String(threeView.pitchDeg);
+    threeHost.dataset.zoom = String(threeView.zoom);
+    event.preventDefault?.();
+  }
+
+  function disposeThree(): void {
+    try {
+      threeVisual?.dispose?.();
+      if (threeVisual && !threeVisual.dispose) threeVisual.gotIt();
+    } catch { /* a broken visual must never break the text path */ }
+    threeVisual = null;
+    if (threeHost) threeHost.hidden = true;
+  }
+
+  function syncThree(): void {
+    const formula = model?.formula ?? null;
+    const doc = threeDoc();
+    if (!doc || !opts.loadThree) {
+      // No lazy loader available: keep the canvas and describe the species
+      // in text, which is the documented fallback when WebGL is missing.
+      if (formula) {
+        const text = `${model?.display ?? formula}: ${model?.shape ?? ""}`.trim();
+        if (doc && typeof doc.createElement === "function") showThreeAlt(doc, text);
+      } else {
+        disposeThree();
+        if (threeAlt) threeAlt.hidden = true;
+      }
+      return;
+    }
+    if (!formula) {
+      disposeThree();
+      if (threeAlt) threeAlt.hidden = true;
+      return;
+    }
+    if (threeMod && threeVisual) {
+      threeHost?.removeAttribute("data-three-fallback");
+      threeVisual.show(formula);
+      const mol = threeMod.threeMolecule(formula);
+      if (mol) {
+        const alt = threeMod.threeAlternative(mol as never);
+        if (threeAlt) threeAlt.textContent = alt;
+        threeHost?.setAttribute("aria-label", alt);
+        threeHost?.setAttribute("aria-describedby", THREE_ALT_ID);
+      }
+      return;
+    }
+    if (threeLoading || threeDisposed) return;
+    threeLoading = true;
+    const reducedMotion = Boolean(
+      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
+    opts
+      .loadThree()
+      .then((mod) => {
+        threeLoading = false;
+        if (threeDisposed || !model) return;
+        threeMod = mod;
+        const host = ensureThreeHost(doc);
+        if (!host) return;
+        try {
+          threeVisual = mod.createThreeVisual({ doc, root: host, webgl: true, reducedMotion });
+          const current = model?.formula;
+          if (current) threeVisual.show(current);
+          const mol = current ? mod.threeMolecule(current) : null;
+          const alt = mol
+            ? mod.threeAlternative(mol as never)
+            : `${model?.display ?? ""}: ${model?.shape ?? ""}`;
+          showThreeAlt(doc, alt);
+          host.dataset.mount = "three";
+        } catch {
+          // WebGL unavailable: keep the 2D canvas, expose the text alternative.
+          threeVisual = null;
+          const mol = current_mol();
+          showThreeAlt(doc, mol ? mod.threeAlternative(mol as never) : "3D view unavailable.");
+          host.dataset.mount = "fallback";
+          host.setAttribute("data-three-fallback", "true");
+        }
+      })
+      .catch(() => {
+        threeLoading = false;
+        const mol = current_mol();
+        showThreeAlt(doc, mol ? fallbackAlternative(mol) : "3D view unavailable.");
+        threeHost?.setAttribute("data-three-fallback", "true");
+      });
+  }
+
+  function current_mol(): never | null {
+    const formula = model?.formula;
+    if (!formula) return null;
+    try {
+      return (threeMod?.threeMolecule(formula) ?? null) as never | null;
+    } catch {
+      return null;
+    }
+  }
+
+  function fallbackAlternative(mol: never): string {
+    try {
+      return threeMod ? threeMod.threeAlternative(mol) : "3D view unavailable.";
+    } catch {
+      return "3D view unavailable.";
+    }
+  }
+
   function applySpecies(ref: MoleculeSpeciesRef | null, announce: boolean): void {
     // main.ts re-selects the cursor species on every chemistry render with
     // announce:false. That silent re-sync must not spin the learner's
@@ -498,6 +703,7 @@ export function createMoleculeViewer(opts: {
     model = ref ? moleculeForFormula(ref.formula) : null;
     if (!sameSilentReselect) view = { ...DEFAULT_MOLECULE_VIEW, selected: 0 };
     draw();
+    syncThree();
     if (announce) {
       opts.onAnnounce(model ? `${ref?.phrase ?? model.display}: ${model.speech}` : ref ? moleculeRefusal(ref.formula) : "No molecule selected.");
     }
@@ -809,6 +1015,8 @@ export function createMoleculeViewer(opts: {
       opts.resetEl.removeEventListener("click", onReset);
       if (wheelZoomTimer !== null) clearTimeout(wheelZoomTimer);
       observer?.disconnect();
+      threeDisposed = true;
+      disposeThree();
     },
   };
 

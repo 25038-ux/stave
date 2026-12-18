@@ -2872,6 +2872,10 @@ html:not([data-mirror="1"]) #expression:focus-within .math-surface .m-node[data-
 .molecule-canvas:active{cursor:grabbing}
 .molecule-canvas:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
 .molecule-controls{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
+.three-molecule-host{width:min(100%,40rem);height:320px;margin-top:.55rem;border-radius:.45rem;background:#100d18}
+.three-molecule-host[hidden]{display:none}
+.three-molecule-host:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
+.three-molecule-alt{margin:.4rem 0 0;font-size:.72rem;line-height:1.45;color:#b9b2d2}
 .molecule-controls button{min-height:2.2rem;padding:0 .65rem;font:600 .78rem var(--sans);color:#e6dfff;background:#292138;border:1px solid #4a3f68;border-radius:.5rem;cursor:pointer}
 .molecule-controls button:hover:not(:disabled){background:#3a3054}
 .molecule-controls button:focus-visible{outline:2px solid #c8b2ff;outline-offset:2px}
