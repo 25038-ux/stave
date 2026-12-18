@@ -39,6 +39,19 @@ export interface TutorControllerOptions {
   view: TutorView;
 }
 
+function localLine(intent: "why" | "hint" | "quiz" | "question"): string {
+  switch (intent) {
+    case "hint":
+      return "Change one thing at a time. Read the line on screen, then tell me which part is unclear.";
+    case "quiz":
+      return "I could not build a quiz from this line yet. Ask me to explain it first, then say quiz me.";
+    case "why":
+      return "Put an equation on screen and ask me why it behaves that way. I will explain it in short sentences.";
+    default:
+      return "I did not catch that. Ask again, or say repeat.";
+  }
+}
+
 const NOTHING_TO_QUIZ = "There is no quiz open. Choose Quiz me first.";
 const NO_ANSWER = "Type an answer first, then choose Check answer.";
 
@@ -64,7 +77,18 @@ export function createTutorController(options: TutorControllerOptions): TutorCon
       }
       say(answer.say);
       return answer;
-    } catch {
+    } catch (error) {
+      // typed-turn-resilient: a cancellation/abort is a superseded turn, not an
+      // unreachable tutor. Never claim the tutor is unreachable for it; speak a
+      // local line only when the turn was not superseded by a newer one.
+      const name = error instanceof Error ? error.name : "";
+      const cancelled = /cancel|abort/i.test(name) || (error instanceof Error && /cancel|abort/i.test(error.message));
+      if (cancelled) {
+        if (pending > 1) return null;
+        const line = localLine(intent);
+        say(line);
+        return { say: line, source: "local" };
+      }
       const fallback = "I could not reach the tutor just now. The line on screen is unchanged; ask again.";
       say(fallback);
       return null;

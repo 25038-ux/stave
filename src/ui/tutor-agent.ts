@@ -190,7 +190,20 @@ export function createTutorBrain(options: TutorBrainOptions): TutorBrain {
     return { say, source: "local" };
   }
 
+  // typed-turn-resilient: the router aborts an in-flight ask when a newer turn
+  // starts (cancelAll at the top of ask()), so a superseded turn can reject with
+  // RouterCancelledError. The whole body is wrapped so brain.ask never rejects
+  // and always yields an intent-appropriate grounded sentence instead of the
+  // panel's "could not reach the tutor" fallback.
   async function ask(intent: TutorIntent, utterance: string, context: TutorContext): Promise<TutorAnswer> {
+    try {
+      return await askInner(intent, utterance, context);
+    } catch {
+      return localAnswer(intent, context);
+    }
+  }
+
+  async function askInner(intent: TutorIntent, utterance: string, context: TutorContext): Promise<TutorAnswer> {
     const spoken = typeof utterance === "string" ? utterance.trim() : "";
     const allowed = allowedNumbers(context, spoken);
     const request: ModelRequest = {
