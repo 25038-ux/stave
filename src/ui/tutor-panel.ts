@@ -207,12 +207,20 @@ export function bindTutorPanel(options: TutorPanelOptions): TutorPanel | null {
     event.preventDefault();
     void controller.check(answer.value);
   });
-  on(askButton, "click", () => {
+  // hardening-0: Enter in the ask field submits the typed turn, exactly like
+  // pressing Ask. Before this, Enter was swallowed and the learner got no answer.
+  const submitAsk = () => {
     if (!askInput) return;
     const text = askInput.value.trim();
     if (text === "") return;
     askInput.value = "";
     void controller.askQuestion(text);
+  };
+  on(askButton, "click", submitAsk);
+  on(askInput, "keydown", (event) => {
+    if ((event as KeyboardEvent).key !== "Enter") return;
+    event.preventDefault();
+    submitAsk();
   });
 
   return {
