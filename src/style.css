@@ -4953,6 +4953,16 @@ html[data-contrast="high"] #voice-form #voice-apply { position: static; width: 4
 .orb-ui__root{box-shadow:0 0 0 2px rgba(196,169,255,.28)}
 .orb-ui__root:focus-visible{box-shadow:0 0 0 2px rgba(196,169,255,.55)}
 .orb-ui__root:active .orb-ui__surface{filter:brightness(.94)}
+/* PASS 86 (marker: orb-surface-focus-halo): live probe of the built page at
+   390x844 measured the resting, hovered and keyboard-focused .orb-ui__surface
+   all computing box-shadow: none -- orb-ui writes an inline filter/box-shadow
+   on the painted surface, so the plain .orb-ui__root:focus-visible rule never
+   painted the halo and the orb's only focus cue was a brightness change. The
+   ring + halo are restated with !important on the surface so hover, keyboard
+   focus and :active all keep a visible affordance. */
+.orb-ui__root:hover .orb-ui__surface{box-shadow:0 0 0 6px rgba(196,169,255,.22),0 0 28px 6px rgba(196,169,255,.35) !important}
+.orb-ui__root:focus-visible .orb-ui__surface{box-shadow:0 0 0 6px rgba(196,169,255,.45),0 0 30px 8px rgba(196,169,255,.5) !important}
+.orb-ui__root:active .orb-ui__surface{box-shadow:0 0 0 4px rgba(196,169,255,.35),0 0 18px 4px rgba(196,169,255,.45) !important}
 
 .orb-ui__control:hover .orb-ui__surface,.orb-ui__control:focus-visible .orb-ui__surface{filter:brightness(1.12);box-shadow:0 0 0 6px rgba(196,169,255,.22),0 0 28px 6px rgba(196,169,255,.35)}
 .orb-ui__control:active .orb-ui__surface{filter:brightness(.94);box-shadow:0 0 0 4px rgba(196,169,255,.3),0 0 18px 4px rgba(196,169,255,.4)}
