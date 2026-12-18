@@ -685,6 +685,11 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
 
       const startNext = (): void => {
         if (settled || next >= list.length) return;
+        // PASS 90 (marker: perf-2): a race always settles. If the last
+        // provider has already been started and its own ceiling later fires
+        // (the offline leader hangs, the hedge won, the leader's timer still
+        // fires), there is nobody left to win — reject instead of leaving the
+        // pending promise dangling and the orb stuck on "Speaking.".
         const provider = list[next++];
         const controller = new AbortController();
         const entry = { controller, done: false, lost: false };
@@ -693,7 +698,17 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
         const abortOnParent = (): void => controller.abort();
         parent.addEventListener("abort", abortOnParent, { once: true });
         const ceiling = setTimeout(
-          () => { controller.abort(); startNext(); },
+          () => {
+            controller.abort();
+            startNext();
+            // PASS 90 (marker: perf-2) — offline voice fallback must settle.
+            // When the last provider's ceiling fires and nobody is left to
+            // win (the network fetch hung and ignored the abort), the pending
+            // race used to dangle forever: the orb sat on "Speaking." until a
+            // reload. Settle it with failure so the caller's text fallback
+            // takes over instead of hanging.
+            if (!settled && next >= list.length) fail();
+          },
           Math.max(200, provider.timeoutMs ?? timeoutMs),
         );
         timers.add(ceiling);
@@ -718,8 +733,6 @@ export function createVoiceRouter(config: VoiceRouterConfig = {}): VoiceRouter {
         } catch (error) {
           running = Promise.reject(error);
         }
-        running
-
         running
           .then((value) => {
             if (entry.done || settled) return;
