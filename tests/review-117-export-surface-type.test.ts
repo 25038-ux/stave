@@ -78,7 +78,10 @@ describe("no dead class selectors in the stylesheet", () => {
     // data-orb-ui-slot="surface"/"control" classes at runtime; the stylesheet
     // targets those painted classes, so they are not dead selectors even
     // though no repo source spells them.
-    "orb-ui__control orb-ui__surface",
+    // pass 22 (marker: orb-active-visual): orb-ui also paints "orb-ui__content"
+    // at runtime (the rAF loop writes its inline transform/filter), so the
+    // active-state rules that override it are not dead selectors either.
+    "orb-ui__control orb-ui__surface orb-ui__content",
   ].join("\n");
 
   const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");

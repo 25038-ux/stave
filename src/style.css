@@ -4989,6 +4989,7 @@ html[data-contrast="high"] .visual-label{color:#ffffff}
   #orb-stage #orb{transform:none;transition:none}
   #orb-stage[data-state] #orb{--orb-tilt:0deg;--orb-lift:0px;--orb-scale:1;transform:none;transition:none}
   #orb-stage[data-state]::after{transform:none;transition:none}
+  #orb-stage[data-state="listening"] .orb-ui__content,#orb-stage[data-state="thinking"] .orb-ui__content,#orb-stage[data-state="speaking"] .orb-ui__content{transition:none}
 }
 html[data-reduced-motion="true"] #orb-stage #orb{transform:none;transition:none}
 html[data-reduced-motion="true"] #orb-stage[data-state]::after{transform:none;transition:none}
@@ -5093,5 +5094,25 @@ html[data-contrast="high"] #editor.workspace .compose #orb-stage:focus-visible {
 #orb-stage .orb-ui__surface{transition:filter 240ms ease,box-shadow 240ms ease,opacity 240ms ease}
 #orb-stage[data-state="listening"] .orb-ui__surface,#orb-stage[data-state="thinking"] .orb-ui__surface,#orb-stage[data-state="speaking"] .orb-ui__surface{filter:brightness(1.35) saturate(1.15);box-shadow:0 0 46px 14px rgba(196,169,255,.55),0 0 0 2px rgba(196,169,255,.85)}
 #orb-stage[data-state="speaking"] .orb-ui__surface{box-shadow:0 0 52px 16px rgba(133,221,255,.6),0 0 0 2px rgba(133,221,255,.9)}
-#orb-stage[data-state="listening"]::after,#orb-stage[data-state="thinking"]::after,#orb-stage[data-state="speaking"]::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(196,169,255,.85);box-shadow:0 0 18px 2px rgba(196,169,255,.6);pointer-events:none}
+/* marker: orb-active-visual (testlab hercules-step-6, pass 22)
+   Measured on the live build with Playwright computed styles (state=listening,
+   --orb-level:0, after clicking the orb): `#orb-stage::after` picked up the
+   pass-17 border but ALSO inherited the older rule at ~line 4982
+   (`opacity:calc(.18 + var(--orb-level)*.62)` / `transform:scale(calc(.94 +
+   var(--orb-level)*.14))`), so the ring computed to opacity 0.18 and
+   matrix(0.94): 18%-opaque, scaled DOWN, invisible in the 1024px screenshot
+   (pixel scan: 0 purple pixels). The painted orb is orb-ui's island
+   (`... .orb-ui__control > span.orb-ui__content > span.orb-ui__surface`), and
+   orb-ui's rAF loop writes INLINE style on `.orb-ui__content`
+   (`transform:scale(1.06)`, `filter:brightness(1.12)`), so the pass-17
+   `.orb-ui__surface` filter/box-shadow never won — the active orb measured
+   SMALLER and DIMMER than at rest (centre 209 vs 204; radial 35px 124 vs 204,
+   bright>90 6474 vs 8437). Fix: pin the ring fully opaque/unscaled on the
+   LAST matching rule, and scale/brighten `.orb-ui__content` with !important
+   so it beats the inline rAF style. Static properties only, so reduced motion
+   (the kill switch) still shows the same still picture. */
+#orb-stage[data-state="listening"]::after,#orb-stage[data-state="thinking"]::after,#orb-stage[data-state="speaking"]::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:4px solid #d7c4ff;box-shadow:0 0 36px 10px rgba(196,169,255,.85);opacity:1;transform:none;pointer-events:none}
+#orb-stage[data-state="speaking"]::after{border-color:#85ddff;box-shadow:0 0 36px 10px rgba(133,221,255,.85)}
+#orb-stage[data-state="listening"] .orb-ui__content,#orb-stage[data-state="thinking"] .orb-ui__content{transform:scale(1.22) !important;filter:brightness(1.5) saturate(1.2) !important;box-shadow:0 0 54px 18px rgba(196,169,255,.8) !important;transition:transform 240ms ease,filter 240ms ease,box-shadow 240ms ease}
+#orb-stage[data-state="speaking"] .orb-ui__content{transform:scale(1.26) !important;filter:brightness(1.5) saturate(1.2) !important;box-shadow:0 0 54px 18px rgba(133,221,255,.85) !important;transition:transform 240ms ease,filter 240ms ease,box-shadow 240ms ease}
 html[data-contrast="high"] #orb-stage[data-state="listening"]::after,html[data-contrast="high"] #orb-stage[data-state="thinking"]::after,html[data-contrast="high"] #orb-stage[data-state="speaking"]::after{border-color:#ffffff;box-shadow:none}

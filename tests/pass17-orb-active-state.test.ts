@@ -45,7 +45,13 @@ describe("pass 17: the orb shows it is active (orb-active-state layer)", () => {
     for (const state of ACTIVE) {
       const body = ruleBody(`#orb-stage[data-state="${state}"]::after`);
       expect(body).toMatch(/content:\s*""/);
-      expect(body).toMatch(/border:\s*2px solid rgba\(\s*(?:196,\s*169,\s*255|133,\s*221,\s*255)/);
+      // pass 22 (orb-active-visual): the ring was measured at computed opacity
+      // 0.18 / transform matrix(0.94) (it inherited the level-driven rule) and
+      // was invisible in the screenshot, so the thinner `1px/2px` border contract
+      // became a full 4px ring pinned opaque and unscaled.
+      expect(body).toMatch(/border:\s*4px solid (#(?:d7c4ff|85ddff)|rgba\(\s*(?:196,\s*169,\s*255|133,\s*221,\s*255))/);
+      expect(body).toMatch(/opacity:\s*1(?![.\d])/);
+      expect(body).toMatch(/transform:\s*none/);
     }
     // idle must not inherit the ring: the only ::after rule matching idle is
     // the resting one (no content), so no idle-active ambiguity.
