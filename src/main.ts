@@ -4637,10 +4637,22 @@ function bootStudentWindow(): void {
     return el<HTMLElement>("sketch-host");
   }
 
+  /**
+   * Pass 158 (marker: whiteboard-polish): an empty sketch used to be spoken as
+   * "Whiteboard, read-only. 1 element: The sketch is empty.." because
+   * openSketch("") handed sketchToText([]) -> ["The sketch is empty."] to this
+   * counter, which counted the placeholder line as one element and appended a
+   * period to a sentence that already had one. Empty (no lines, or the single
+   * placeholder line) now short-circuits to exactly "Whiteboard, read-only. The
+   * sketch is empty."; non-empty sketches keep the counted format.
+   */
   function sketchTextLine(lines: string[]): string {
-    return lines.length
-      ? `Whiteboard, read-only. ${lines.length} element${lines.length === 1 ? "" : "s"}: ${lines.join("; ")}.`
-      : "Whiteboard, read-only. The sketch is empty.";
+    const empty =
+      lines.length === 0 || (lines.length === 1 && lines[0] === "The sketch is empty.");
+    if (empty) return "Whiteboard, read-only. The sketch is empty.";
+    // each sentence already ends in a single period; join without doubling it
+    const body = lines.map((line) => line.replace(/\.+$/, "")).join("; ");
+    return `Whiteboard, read-only. ${lines.length} element${lines.length === 1 ? "" : "s"}: ${body}`;
   }
 
   function closeSketch(announceClose: boolean): void {
