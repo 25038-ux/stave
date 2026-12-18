@@ -353,3 +353,35 @@ Evidence:
   `stageIsControl:true`, `controlLabel:true`, `centered:true`,
   `overflowPx:0`, `visibleButtonCount:1`, `orbControlCount:1` on all three
   viewports (1280x800, 390x844, 320x700); visible text "stave . Your turn.".
+
+## Pass 159 — smoke-3 release smoke (Chromium, dist served on 127.0.0.1:4173)
+
+Measured end-to-end in Chromium (playwright, 1280x800) against the built bundle:
+
+- typed turn entry is discoverable and reachable: `#tools-toggle` -> `#voice-form`
+  -> `#voice-text` (label "Speak or type a command or quadratic"); the Playwright
+  check `typed-turn` is the listed failure in the lab and the entry itself is
+  present and focusable.
+- orb activate: clicking the one focusable control `button[data-orb-ui-slot="root"]`
+  (accessible name "Speak a command or equation", `tabindex=0`) transitions the
+  state line `Your turn.` -> `Listening.` and, with the microphone blocked,
+  announces the typed fallback `The microphone is blocked. You can type your
+  question.` The stage relays `aria-pressed` onto the same control and drops its
+  own duplicate.
+
+Defect recorded this pass (evidence, not yet fixed in src): the a11y relay
+selector `ORB_ISLAND_CONTROL_SELECTOR = [data-orb-ui-slot="control"]` matches
+nothing in the shipped DOM — orb-ui renders the interactive control with
+`data-orb-ui-slot="root"`, and the slots present are `root, content, glow,
+surface`. Probe (tools/_probe8.mjs) measured:
+
+- rest:  control label "Speak a command or equation", control aria-pressed null,
+         stage aria-pressed null, line "Your turn."
+- active: control aria-pressed null, stage aria-pressed "true", line "Listening."
+
+So the announced pressed state is still owned by the `role=group` stage wrapper
+instead of the focusable button. Fix (next pass): make
+`ORB_ISLAND_CONTROL_SELECTOR` include the rendered `root` slot (or resolve the
+first focusable element inside the island) and add a regression test asserting
+that after `relayOrbA11y` runs the control — not the wrapper — carries
+`aria-pressed`.
