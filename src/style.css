@@ -1503,10 +1503,17 @@ button,
   transition: background-color 90ms linear, border-color 90ms linear, color 90ms linear;
 }
 
+/* PASS 13 (design-no-reduced-motion-safeguard): the kill-switch below cancels
+   motion outright, not just its duration. Zeroing animation-duration leaves an
+   `infinite` keyframe animation (orb-ui paints `orb-radial-spinner ... infinite`
+   and sets it inline) attached and re-evaluated on every state change, so the
+   orb kept ticking under prefers-reduced-motion. `animation: none` removes it. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation: none !important;
+    transition: none !important;
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
     scroll-behavior: auto !important;
@@ -1516,6 +1523,8 @@ button,
 html[data-reduced-motion="true"] *,
 html[data-reduced-motion="true"] *::before,
 html[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
   transition-duration: 0ms !important;
   animation-duration: 0ms !important;
   scroll-behavior: auto !important;

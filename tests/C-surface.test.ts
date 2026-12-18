@@ -42,7 +42,19 @@ describe("C surface: palette and assets", () => {
   it("declares no keyframe or decorative animation", () => {
     expect(css).not.toMatch(/@keyframes/i);
     expect(css).not.toMatch(/animation-name/i);
-    expect(css).not.toMatch(/animation:\s*[a-z]/i);
+    // PASS 13: the sheet must not start an animation. The one allowed
+    // `animation:` declaration is the reduced-motion kill-switch in the
+    // `@media (prefers-reduced-motion: reduce)` block, which cancels motion
+    // (`animation: none !important`) rather than starting it; the orb's slow
+    // infinite spin is inline CSS painted by orb-ui itself. Old contract:
+    // the bare /animation:\s*[a-z]/ scan, which also matched `animation: none`.
+    const started = Array.from(css.matchAll(/animation:\s*([a-z-]+)/gi), (match: RegExpMatchArray) => match[1].toLowerCase());
+    expect(started.filter((value) => value !== "none")).toEqual([]);
+    const killSwitch = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/.exec(css);
+    expect(killSwitch, "a prefers-reduced-motion: reduce block must exist").not.toBeNull();
+    expect(killSwitch![1]).toMatch(/animation:\s*none\s*!important/i);
+    expect(killSwitch![1]).toMatch(/transition:\s*none\s*!important/i);
+    expect(killSwitch![1]).toMatch(/(^|\s)\*\s*,/);
   });
 });
 
