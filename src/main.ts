@@ -16,6 +16,7 @@ import { createTutorBrain } from "./ui/tutor-agent";
 import type { VoiceCommand } from "./ui/commands";
 import { visualFactory } from "./ui/visual-factory";
 import { manimClips, validateManifest, type ClipManifest, type ManimClip } from "./ui/manim-clips";
+import { manimClipForText as matchManimClip } from "./ui/manim-clip-match";
 import { createPlotWiring } from "./ui/jsxgraph-visual";
 import { chooseVisual, visualLabelFor } from "./ui/visual-choice";
 import { plainText, spokenLine, spokenLineSync, textAlternative } from "./ui/speech-format";
@@ -2360,15 +2361,11 @@ function bootStudentWindow(): void {
     if (clipsTimer !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(clipsTimer);
     clipsTimer = null;
   }
+  // Pass 150 (marker: manim-clip-matching): clip selection lives in the pure
+  // matcher src/ui/manim-clip-match.ts so it is unit-testable and honest about
+  // the real manifest (x-squared-roots, slope-rise-over-run; no fraction clip).
   function manimClipForText(manifest: ClipManifest, text: string): ManimClip | null {
-    const lower = text.toLowerCase();
-    for (const clip of manifest.clips) {
-      if (/fraction|numerator|denominator/.test(lower) && /fraction/.test(clip.id)) return clip;
-      if (/slope|graph|line\b/.test(lower) && /slope/.test(clip.id)) return clip;
-      if (/unit circle|trig|angle/.test(lower) && /unit-circle/.test(clip.id)) return clip;
-      if (clip.topic && lower.includes(clip.topic.toLowerCase())) return clip;
-    }
-    return null;
+    return matchManimClip(manifest, text);
   }
   function stopManimClip(): void {
     stopManimLoop();
