@@ -2320,6 +2320,13 @@ function bootStudentWindow(): void {
    */
   function showVisualFor(text: string): void {
     const choice = chooseVisual(text, state.pack);
+    // Pass 154 (marker: manim-clip-none-path): the cached Manim clip plays for
+    // EVERY non-empty reply with a matching clip, independent of the
+    // provisional visual choice. Playwright probe pass 150 measured a slope
+    // reply ("The slope is rise over run ...") matching the slope clip but
+    // drawing no figure[data-manim-clips] in #visual-stage, because the
+    // `choice.kind === "none"` early return below ran first.
+    try { playManimClipFor(text); } catch { /* the clip never breaks a reply */ }
     if (choice.kind === "none") return;
     const label = visualLabelFor(choice);
     // Pass 500: every visual carries a spoken alternative built from its own
@@ -2339,8 +2346,9 @@ function bootStudentWindow(): void {
     } else {
       try { visualFactory.show(choice.kind, choice.data, label ? { label } : {}); } catch { /* see above */ }
     }
+    // The plot stays visible alongside the clip: playManimClipFor() above
+    // never clears plotWiring.
     try { showPlotFor(choice.kind, choice.data); } catch { /* the plot never breaks a reply */ }
-    try { playManimClipFor(text); } catch { /* the clip never breaks a reply */ }
   }
 
   // Pass 60 (marker: wire-manim-clips): play a cached Manim clip when the
@@ -2376,7 +2384,7 @@ function bootStudentWindow(): void {
     void loadManimManifest().then((manifest) => {
       if (!manifest) return;
       const clip = manimClipForText(manifest, text);
-      if (!clip) return;
+      if (!clip) { stopManimClip(); return; }
       manimClips.show(clip);
       if (state.settings.reducedMotion) {
         manimClips.tick(clip.durationMs);
