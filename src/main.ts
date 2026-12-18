@@ -1,6 +1,7 @@
 import "./style.css";
 import { setupVoice, type VoiceControl } from "./ui/voice";
 import { toolsDisclosure } from "./ui/tools-disclosure";
+import { escapeStopsVoiceLoop } from "./ui/escape-exits-listening";
 import { bindControlSpeech } from "./ui/control-speech";
 import { createStaveRouter, serverSpeak, serverTranscribe, serverVoiceReady } from "./ui/model-setup";
 import { createServerTtsProvider } from "./ui/voice-server";
@@ -3953,12 +3954,21 @@ function bootStudentWindow(): void {
     // the learner's lesson. Dialogs and fields above keep their own Escape
     // handling and the equation surface keeps its own, so only the orb owns
     // Escape here.
+    // Pass 547: Escape leaves the voice turn (marker: escape-exits-listening)
+    // instead of only cancelling speech. Pressing it on the orb stage (or
+    // anywhere outside a dialog, the Tools panel or the equation while the
+    // loop is live) stops the loop: #orb-stage goes back to data-state="idle",
+    // the state line to "Your turn.", aria-pressed false, --orb-level 0.
     if (
       shortcut === "escape" &&
       orbVoiceReady &&
       !inExpression &&
       (Boolean(target?.closest("#orb-stage")) || voiceLoop.state() !== "idle")
     ) {
+      escapeStopsVoiceLoop(
+        { key: "Escape", target, preventDefault: () => event.preventDefault() },
+        voiceLoop,
+      );
       return;
     }
     if ((shortcut === "tab" || shortcut === "shiftTab") && !inExpression) return;
