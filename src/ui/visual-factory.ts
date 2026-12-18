@@ -107,6 +107,24 @@ function styleOf(el: ElementLike): Record<string, string | number | undefined> {
   if (!el.style) el.style = {};
   return el.style;
 }
+// Pass 136 (marker hardening-0): a real DOM `CSSStyleDeclaration` is a native
+// host object — the bulk `Object.assign(el.style, {...})` path raises
+// "TypeError: Illegal invocation" in Chromium (it aborted the whole visual
+// stage on the first learner turn that painted a figure). Every style write
+// now goes through `setProperty(...)`, with a plain-assignment fallback for
+// the tiny object literals the unit tests pass in.
+function setStyle(el: ElementLike, styles: Record<string, string>): void {
+  const style = styleOf(el);
+  for (const name of Object.keys(styles)) {
+    const value = styles[name];
+    const setProperty = (style as { setProperty?: (n: string, v: string) => void }).setProperty;
+    if (typeof setProperty === "function") setProperty.call(style, cssName(name), value);
+    else style[name] = value;
+  }
+}
+function cssName(name: string): string {
+  return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+}
 function appendNode(parent: ElementLike, child: ElementLike): void {
   if (parent.append) parent.append(child); else parent.appendChild?.(child);
 }
@@ -123,7 +141,7 @@ function createVisualDocument(doc: DocumentLike, kind: VisualKind, alternative: 
   figure.setAttribute?.("data-provisional", "true"); figure.setAttribute?.("aria-hidden", "true");
   figure.setAttribute?.("role", "group"); figure.setAttribute?.("aria-label", label);
   figure.setAttribute?.("title", alternative);
-  Object.assign(styleOf(figure), { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" });
+  setStyle(figure, { margin: "0", padding: "0.5rem", opacity: "1", transition: "opacity 180ms ease, transform 200ms ease", transform: "scale(1)", minWidth: "0" });
   const canvas = doc.createElement("canvas"); canvas.width = 240; canvas.height = 140; canvas.setAttribute?.("aria-hidden", "true"); canvas.setAttribute?.("role", "img"); canvas.setAttribute?.("aria-label", alternative);
   const svgFactory = doc.createElementNS;
   if (svgFactory) {
@@ -163,12 +181,12 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
   function revealStage(target: ElementLike): void {
     target.dataset.count = target.dataset.count ?? "0";
     target.setAttribute?.("aria-hidden", "false");
-    Object.assign(styleOf(target), { opacity: "1", visibility: "visible", pointerEvents: "auto" });
+    setStyle(target, { opacity: "1", visibility: "visible", pointerEvents: "auto" });
   }
 
   function hideStage(target: ElementLike): void {
     target.setAttribute?.("aria-hidden", "true");
-    Object.assign(styleOf(target), { opacity: "0", visibility: "hidden", pointerEvents: "none" });
+    setStyle(target, { opacity: "0", visibility: "hidden", pointerEvents: "none" });
   }
 
   function ensureStage(): ElementLike | null {
@@ -177,7 +195,7 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
     if (existing) { stageEl = existing; return existing; }
     const stage = doc.createElement("div"); stage.id = "visual-stage"; stage.className = "visual-stage";
     stage.dataset.visualFactory = "visual-factory"; stage.setAttribute?.("aria-hidden", "true");
-    Object.assign(styleOf(stage), { position: "absolute", left: "50%", top: "calc(var(--orb-size, 14rem) + 1rem)", transform: "translateX(-50%)", width: "min(21rem, calc(100vw - 2rem))", maxHeight: "min(42vh, 18rem)", overflow: "auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.5rem", zIndex: "0" });
+    setStyle(stage, { position: "absolute", left: "50%", top: "calc(var(--orb-size, 14rem) + 1rem)", transform: "translateX(-50%)", width: "min(21rem, calc(100vw - 2rem))", maxHeight: "min(42vh, 18rem)", overflow: "auto", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "0.5rem", zIndex: "0" });
     const orb = doc.querySelector("#orb-stage");
     if (orb?.parentNode) appendNode(orb.parentNode, stage); else appendNode(doc.body ?? doc.documentElement ?? stage, stage);
     stageEl = stage; return stage;
@@ -185,9 +203,10 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
 
   function markCurrent(): void {
     entries.forEach((entry, index) => {
-      const style = styleOf(entry.element);
-      style.opacity = index === entries.length - 1 ? "1" : "0.5";
-      style.transform = index === entries.length - 1 ? "scale(1)" : "scale(0.96)";
+      setStyle(entry.element, {
+        opacity: index === entries.length - 1 ? "1" : "0.5",
+        transform: index === entries.length - 1 ? "scale(1)" : "scale(0.96)",
+      });
       entry.element.dataset.primary = index === entries.length - 1 ? "true" : "false";
     });
   }
@@ -201,15 +220,13 @@ export function createVisualFactory(getDocument: () => DocumentLike | null = () 
     el.setAttribute?.("aria-hidden", "true");
     el.setAttribute?.("data-erasing", "true");
     el.setAttribute?.("tabindex", "-1");
-    if (el.style) el.style.pointerEvents = "none";
+    setStyle(el, { pointerEvents: "none" });
   }
 
   function erase(): void {
     for (const entry of entries) {
       const el = entry.element;
-      const style = styleOf(el);
-      style.opacity = "0";
-      style.transitionDuration = "180ms";
+      setStyle(el, { opacity: "0", transitionDuration: "180ms" });
       el.dataset.erasing = "true";
       retire(el);
       setTimeout(() => removeNode(el), 180);
