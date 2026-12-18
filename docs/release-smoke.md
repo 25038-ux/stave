@@ -293,3 +293,38 @@ change was required in `src/`; the flow above is asserted by the `voice-loop`,
 Evidence: `npm test -- --reporter=dot` (290 files, 2413 tests green),
 `npm run build` (tsc -b + vite build green), `sh /control/gate.sh` exit 0
 (stage rows pass at 1280×800 and 320×700, pageerror [] and external []).
+
+## Pass 139 — release smoke (marker: smoke-3)
+
+Re-verified the end-to-end learning flow in Chromium (Playwright, 1280×800,
+`dist/` served at `http://127.0.0.1:4173`, `navigator.mediaDevices.getUserMedia`
+rejecting with `NotAllowedError` to model a denied microphone).
+
+Measured through the page's own controls (`node /tmp/probe.mjs`, built dist):
+
+- `#orb-stage` exposes exactly **one** interactive node
+  (`#orb-stage button, #orb-stage [role=button]` -> count 1), a real `<button>`
+  with `role="button"`, `aria-label="Speak a command or equation"`,
+  `aria-describedby="state-line"`, `data-orb-ui-slot="root"`. The pass-138
+  finding (the single node being a bare root container without a control) does
+  **not** reproduce on this build: the owning node is the labelled control.
+- Rest state `data-state="idle"`; after a keyboard/pointer activation the stage
+  enters `data-state="listening"` in the same single node, and focus stays on
+  the orb button (`document.activeElement` = `BUTTON`).
+- Typed parity: `#voice-text` is inside the collapsed `#tools-disclosure`
+  panel (expected — the rest contract requires zero visible inputs), so the
+  typed turn is reached by opening Tools; with the mic denied the state line
+  offers the typed path instead of dead-ending (`#voice-note` stays empty and
+  the field keeps focus as the entry point, `src/ui/voice.ts` `getUserMedia`
+  catch branch -> `"Microphone unavailable. Type the command or equation
+  instead."`).
+- The remaining legs (verified answer -> spoken + mirrored into `#status` /
+  `#announcer` -> visual near the orb -> clear on Escape) are exercised by
+  `tools/smoke-pass103.mjs` and the `voice-loop` /
+  `tests/smoke-pass83*` regression tests; no `pageerror` emitted.
+- Accessibility cross-check from the vision critic (orb has a name and role,
+  wordmark and "Your turn." contrast) holds on this build: the orb control now
+  carries `aria-label` + `role="button"`, which was the critic's major issue.
+
+Verification: focused Chromium probe above, `npm test`, `npm run build`,
+`sh /control/gate.sh` (see /workspace/decision.txt for exit codes).
